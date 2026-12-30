@@ -2,7 +2,7 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Draft 0.2 · 2026-12-30 · P0 specification under discussion**
+**Draft 0.3 · 2026-12-30 · P0 specification under discussion**
 
 kirima-lint is a proposed static analysis tool for Verilog and SystemVerilog RTL intended for synthesis and for SystemVerilog verification code. It aims to flag code that compiles but may behave differently from what the author intended.
 
@@ -165,10 +165,14 @@ kirima-lint --profile tb --top tb_top -f tb.f --lang ja --format json
 kirima-lint --profile mixed --config lint.toml --baseline baseline.json --format sarif
 ```
 
+<a name="lint-report"></a>
+
 ### Sample output
 
+Save the `check_example` module from §2 as `tb/check.sv` in UTF-8 without a BOM, with LF after every line including the last. In this proposed report, the range covers exactly `got != exp` on line 3.
+
 ```text
-tb/check.sv:18:9: warning [KL-TB-001] A four-state comparison may miss a mismatch.
+tb/check.sv:3:9: warning [KL-TB-001] A four-state comparison may miss a mismatch.
   Evidence  got is four-state. If the comparison returns X, the error branch does not run.
   Check     Should any X/Z be an error? Should identical X/Z values match?
 ```
@@ -177,6 +181,9 @@ tb/check.sv:18:9: warning [KL-TB-001] A four-state comparison may miss a mismatc
 {
   "schema": "kirima-lint.report/1",
   "profile": "tb",
+  "inputs": [
+    { "path": "tb/check.sv", "sha256": "6de8102efe7e6f506e4dce370bd6e0b53de7f6a834a69d3c131c0d88106f049f" }
+  ],
   "complete": true,
   "clean": false,
   "gate": "fail",
@@ -186,9 +193,12 @@ tb/check.sv:18:9: warning [KL-TB-001] A four-state comparison may miss a mismatc
       "origin": "kirima-lint",
       "severity": "warning",
       "confidence": "high",
-      "location": { "path": "tb/check.sv", "line": 18, "column": 9 },
+      "location": {
+        "path": "tb/check.sv",
+        "line": 3, "column": 9, "endLine": 3, "endColumn": 19
+      },
       "message": "A four-state comparison may miss a mismatch.",
-      "evidence": { "operator": "!=", "operand": "got", "fourState": true },
+      "evidence": { "operator": "!=", "operand": "got", "fourState": true, "example": "8'b0000_000x != 8'b0000_0000 → X" },
       "status": "new"
     }
   ]
@@ -199,6 +209,12 @@ tb/check.sv:18:9: warning [KL-TB-001] A four-state comparison may miss a mismatc
 - Proposed severity levels are `error`, `warning` and `advice`. Confidence levels are `high`, `medium` and `low`. Confidence reflects the strength of the evidence for the detection conditions. It does not estimate the likelihood of intent or harm. English and Japanese output should share IDs and verdicts and retain the evidence, related locations and steps to check each finding.
 - The JSON above is an excerpt. The full report should also include tool and rule set versions, configuration, input identifiers, analysis scope, reasons for skipped checks and original diagnostic IDs. When writing JSON or SARIF to standard output, send progress to standard error. Verify conversion to SARIF 2.1.0.
 
+### Locating a finding in the editor
+
+- Resolve `path` relative to the selected workspace folder. Lines and UTF-8 byte columns start at 1. Include the start and exclude the end. A tab occupies one byte, a leading UTF-8 BOM occupies three bytes on line 1 and CRLF counts as one line break. Use only character boundaries. Convert both ends to the editor's UTF-16 offsets after verifying the source.
+- For each source and its dependencies, record the SHA-256 of the exact file bytes in `inputs`. The full report also carries `configSha256` for the effective configuration. In P0, specify its serialization and a test vector covering source order, top, defines, include search order, parameters and rule settings. Compare with the configuration digest pinned for the selected run and check all input hashes locally.
+- If the configuration, inputs or range cannot be verified, keep the finding in the report and omit the editor mark and fix. Preserve the original coordinates for review.
+
 ### Known findings, waivers and exit codes
 
 Following the [handbook's guidance on findings](https://github.com/kurochan001/lsi-verification-handbook/blob/affc0b2ef950b20a3215d2fd6978d7621a86fd2d/docs/method/lint-and-waivers.ja.md), distinguish unresolved findings already acknowledged (`known-debt`) from narrowly scoped exceptions with a reviewed justification (`waived`).
@@ -206,7 +222,7 @@ Following the [handbook's guidance on findings](https://github.com/kurochan001/l
 1. Show all findings on the first run and output a proposed baseline separately. Adopt it after review. Even in differential mode, analyze the target configuration to catch new findings caused by dependency changes.
 2. Match findings by ID, configuration, relative path and features of the declaration or expression. Moving a line alone should not create a new finding. Flag ambiguous matches for review. If a check fails or a rule is disabled, leave any resulting missing findings unresolved.
 3. Require each waiver to specify the rule, scope, reason, reviewer and expiration date or condition for reassessment. Report expired waivers, changes to their targets and unused waivers. Prevent source directives from suppressing syntax errors or analysis failures.
-4. `complete` indicates that the requested analysis finished. `clean` requires completion with zero findings before waivers. `gate` reports the outcome under the selected policy. A differential check can pass with `clean: false`. By default, any new `warning` or `error` fails the gate. An `advice` finding is informational.
+4. `complete` indicates that the requested analysis finished. `clean` requires completion with zero findings before waivers. `gate` reports the outcome under the selected policy. A differential check can pass with `clean: false`. By default, any new `warning` or `error` fails the gate. An `advice` finding is informational. A partial report must carry `complete: false`, `clean: false` and `gate: "incomplete"`.
 
 Proposed exit codes are 0 for a pass, 1 for a completed analysis that fails the policy, 2 for incomplete analysis due to configuration, input, syntax or elaboration problems, and 3 for an internal error or failure to run a requested external check. If several codes apply, use the first in the order 3, 2, 1, 0. Never report incomplete analysis as zero warnings.
 
@@ -217,13 +233,28 @@ Each phase advances when it meets its exit criteria. This document starts P0. Wo
 | Phase | Deliverables | Exit criteria |
 |---|---|---|
 | P0 Specification | First drafts of language scope, profiles, rule catalog, output schema and exit codes | Review when the four examples should and should not trigger findings, map them to existing diagnostics and agree on implementation scope. |
-| P1 Analysis infrastructure | Pinned slang revision, CLI, file lists, diagnostic merging, text and JSON output, CI | Analyze small RTL and testbench examples. Distinguish syntax errors, unresolved tops and failed external checks. Reproduce types and locations in English and Japanese. |
+| P1 Analysis infrastructure | Pinned slang revision, CLI, file lists, diagnostic merging, text and JSON output, CI and the [VS Code prototype](#vscode-plan) | Analyze small RTL and testbench examples. Distinguish syntax errors, unresolved tops and failed external checks. Reproduce types and locations in English and Japanese. |
 | P2 RTL and synthesis | `KL-RTL-001`, connection, width, signedness and latch checks, synthesis policy and a tidy integration prototype | Run controls covering parameter variations, intentional exceptions and duplicate reports of a common cause. Check the RTL in the teaching examples. |
 | P3 Testbench and randomization | `KL-TB-001`, `KL-RAND-001`, `KL-RAND-002`, format checks, suppression and differential analysis | Verify positive and negative cases for all four examples, macro locations, waiver expiration and partial failures in CI. Consider a first trial release for users. |
 | P4 UVM, SVA and coverage | Type-aware UVM checks, sampling and history advisories, coverage scope checks | Analyze pinned revisions of the UVM template and DDR. Document false positives, unsupported syntax and exceptions per rule where disclosure is permitted. |
-| P5 External integration | JSON compatibility tests, SARIF and interfaces to VS Code, regress and kirima-db | Check samples with actual consumers. Unsupported versions, missing data and corrupt reports must never appear successful. Decide separately on registration with kirima-meta. |
+| P5 External integration | JSON compatibility tests, SARIF, project-wide lint in VS Code, regress and kirima-db integration | Check samples with actual consumers. Unsupported versions, missing data and corrupt reports must never appear successful. Decide separately on registration with kirima-meta. |
 | P6 AI assistance | Review output limited to evidence, related locations, verification steps and suggested fixes | Obtain the same diagnostics and verdict for identical inputs with or without AI. Use hidden cases to evaluate incorrect fixes, weakened checks and decisions to defer judgment. |
 | P7 Advanced analysis | Prototypes for data flow, races between processes and path analysis for resets and objections | Show the basis and limits of each finding with minimal examples and counterexamples. Measure time, memory and false positives. Keep experimental rules off by default. |
+
+<a name="vscode-plan"></a>
+
+### VS Code integration from P1
+
+kirima-lint owns the [report format](#lint-report) and the examples. The [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/main/docs/lint.md) covers the editor, execution and user confirmation. The phase numbers below belong to kirima-lint.
+
+| Phase | What the analyzer provides | How to check the integration |
+|---|---|---|
+| P1 | Saved JSON for the RTL and testbench prototypes in §2 with ranges, short messages, evidence and example values | Open a report manually. Check the underline, end-of-line summary, hover detail and Problems entry for each finding. |
+| P2 | A reproducible configuration and `relatedLocations` for resolved declarations using the same coordinates | Opt in to lint on save. Follow the part-select to the declaration of `sample`. A late result after another edit must leave no stale marks. |
+| P3 | `remedies` with the intent and side effects of each choice, plus `new`, `known-debt` and `waived` status | Preview a Quick Fix for the chosen X/Z policy. Cancel without editing, or confirm and rerun. Keep acknowledged findings and waivers distinct. |
+| P5 | Project-wide reports by configuration and a separate lint outcome for regression runs | Compare the CLI and editor across multiple files. Keep incomplete analyses, policy failures and DUT test failures distinct. |
+
+**Shared acceptance case.** Pin both revisions. Import the P1 sample reports, then repeat with fresh CLI output. Expect one `KL-TB-001` on `got != exp` in `check` and one `KL-RTL-001` on `sample[7:0]` in the assignment to `a`. Expect neither rule on the controls `check_known` and `b`. Repeat in both languages with Japanese text and an emoji in a comment before the expression, a BOM and CRLF. The same expressions must be marked exactly once.
 
 ### First implementation steps
 
@@ -256,7 +287,7 @@ These are candidate cases. There are no detection results from kirima-lint yet.
 | Consumer | What kirima-lint provides | Responsibility boundary |
 |---|---|---|
 | kirimasim / slang | Reproducible input configuration, original diagnostic IDs and locations | Preserve simulation verdicts. |
-| kirimasim-vscode | Diagnostic ranges, related declarations, explanations and possible fixes | Avoid duplicating language diagnostics. Let users choose fixes. |
+| [kirimasim-vscode](#vscode-plan) | Diagnostic ranges, related declarations, explanations and possible fixes | Avoid duplicating language diagnostics. Let users choose fixes. |
 | kirimasim-regress | Static checks before execution, target configuration, differences and exit status | Distinguish a run skipped because of lint from a DUT failure. |
 | kirima-db | References linking findings to design revisions and configurations | A warning at the same location as a runtime error does not establish causation. |
 | kirimasim-formal tools / kirimasim-unr | Locations of antecedents and potentially missed points, assumptions and target configurations | Leave proof and exclusion approval to the responsible tools and reviewers. |
