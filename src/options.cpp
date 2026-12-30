@@ -162,18 +162,25 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             o.timescale = arg.substr(12);
             if (o.timescale.empty())
                 throw BadInput("missing value for --timescale");
-        } else if (arg == "--external-dir") {
-            auto dir = path(value());
-            std::error_code ec;
-            if (!fs::is_directory(dir, ec))
-                throw BadInput("cannot open external directory " + dir);
-            o.externalDirs.push_back(dir);
-        } else if (arg == "--rtl-dir" || arg == "--tb-dir" || arg == "--shared-dir") {
+        } else if (arg == "--external-dir" || arg == "--rtl-dir" || arg == "--tb-dir" ||
+                   arg == "--shared-dir") {
             auto dir = path(value());
             std::error_code ec;
             auto canonical = fs::canonical(dir, ec);
             if (ec || !fs::is_directory(canonical, ec))
-                throw BadInput("cannot open profile directory " + dir);
+                throw BadInput((arg == "--external-dir" ? "cannot open external directory "
+                                                        : "cannot open profile directory ") +
+                               dir);
+            auto requested = workspacePath(dir);
+            if (requested.size() > 1 && requested.back() == '/')
+                requested.pop_back();
+            auto actual = workspacePath(canonical);
+            if (requested != actual)
+                o.directoryAliases.emplace(requested, actual);
+            if (arg == "--external-dir") {
+                o.externalDirs.push_back(canonical.generic_string());
+                continue;
+            }
             auto role = arg.substr(2, arg.size() - 6);
             auto [it, added] = o.roleDirs.emplace(canonical.generic_string(), role);
             if (!added && it->second != role)

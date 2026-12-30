@@ -89,9 +89,8 @@ void Context::indexSource(const syntax::SyntaxTree &tree) {
             file.lines.push_back(i + 1);
         }
         for (const auto &dir : report.opts.externalDirs) {
-            std::error_code ec;
-            auto rel = std::filesystem::relative(path, dir, ec);
-            if (!ec && !rel.empty() && !rel.is_absolute() && *rel.begin() != "..") {
+            auto rel = path.lexically_relative(dir);
+            if (!rel.empty() && !rel.is_absolute() && *rel.begin() != "..") {
                 file.external = true;
                 break;
             }

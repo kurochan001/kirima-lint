@@ -75,6 +75,42 @@ class MixedTest(CliTestCase):
         for f in r['findings']:
             self.assertEqual(f['role'], 'tb' if f['ruleId'] == 'KL-COV-001' else 'rtl')
 
+    def test_retargeted_profile_directories(self):
+        sources = [self.write('module a; endmodule\n', 'a/check.sv'),
+                   self.write((CASES / 'compare.sv').read_text(), 'b/check.sv')]
+        selected = self.work / 'selected'
+        for old, new, flags in [('a', 'b', ('--tb-dir', 'selected/')),
+                                ('b', 'a', ('--tb-dir', '.', '--external-dir', 'selected'))]:
+            with self.subTest(flags=flags):
+                selected.symlink_to(old, target_is_directory=True)
+                args = (*MIXED, *flags, *sources)
+                good = self.check(0, *args)
+                self.assertEqual(good['configuration']['directoryAliases'], {'selected': old})
+                verify(good, selection(good), self.work)
+                selected.unlink()
+                selected.symlink_to(new, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, 'directory alias changed'):
+                    verify(good, selection(good), self.work)
+                fresh = self.check(1, *args)
+                self.assertEqual(ids(fresh), ['KL-TB-001'])
+                self.assertNotEqual(fresh['configSha256'], good['configSha256'])
+                verify(fresh, selection(fresh), self.work)
+                selected.unlink()
+
+    def test_check_reported_scope(self):
+        src = self.write((CASES / 'shift.sv').read_text(), 'rtl/core/a.sv')
+        r = self.check(1, *MIXED, '--tb-dir', '.', '--rtl-dir', 'rtl',
+                       '--external-dir', 'rtl/core', src,
+                       self.write('module t; endmodule\n', 't.sv'),
+                       self.write('module r; endmodule\n', 'rtl/r.sv'))
+        verify(r, selection(r), self.work)
+        f, = r['findings']
+        self.assertEqual(f['scope'], 'external')
+        f['scope'] = 'project'
+        r['counts'] = {'project': 1, 'external': 0}
+        with self.assertRaisesRegex(ValueError, 'finding scope'):
+            verify(r, selection(r), self.work)
+
     def test_errors_stay_visible(self):
         s = self.write('module m; no_such dut(); endmodule', 'vendor/m.sv')
         broken = self.check(2, *MIXED, '--external-dir', 'vendor', '--rtl-dir', '.', s)

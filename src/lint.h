@@ -26,6 +26,7 @@ struct Options {
     std::set<std::string, std::less<>> optionalChecks;
     // Physical source directories for mixed analysis, canonicalized at parse time.
     std::map<std::string, std::string> roleDirs;
+    std::map<std::string, std::string> directoryAliases;
     std::map<std::string, std::string> setupFiles;
     bool selects(std::string_view role) const;
     bool enabled(std::string_view id) const { return optionalChecks.contains(id); }

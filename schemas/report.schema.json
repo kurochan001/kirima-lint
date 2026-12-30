@@ -21,8 +21,8 @@
                    "externalDirs","synthesis","parameters","singleUnit","optionalChecks","tidy"],
       "properties": {
         "sources":{"$ref":"#/$defs/strings"},
-        "sourceAliases":{"type":"object","minProperties":1,
-                         "additionalProperties":{"type":"string","minLength":1}},
+        "sourceAliases":{"$ref":"#/$defs/aliases"},
+        "directoryAliases":{"$ref":"#/$defs/aliases"},
         "top":{"type":"string"},
         "standard":{"type":"string"},
         "defines":{"$ref":"#/$defs/strings"},
@@ -98,6 +98,8 @@
   "$defs": {
     "role": {"enum":["rtl","tb","shared","external","unclassified"]},
     "strings": {"type":"array","items":{"type":"string"}},
+    "aliases": {"type":"object","minProperties":1,
+                "additionalProperties":{"type":"string","minLength":1}},
     "input": {
       "type":"object","required":["path","sha256"],
       "properties":{

@@ -54,15 +54,21 @@ def config_hash(report):
     return sha256(raw.encode('utf-8'))
 
 
-def workspace_file(root, name):
+def workspace_path(root, name, *, directory=False):
+    if directory and name == '.':
+        return root
     path = PurePosixPath(name)
     if (not path.parts or path.is_absolute() or '..' in path.parts or name != str(path)
             or '\\' in name or PureWindowsPath(name).drive or ':' in name):
         raise ValueError('expected a normalized workspace path')
     target = (root / path).resolve(strict=True)
-    if not target.is_relative_to(root) or not target.is_file():
-        raise ValueError('file outside workspace or not a regular file')
+    if not target.is_relative_to(root) or not (target.is_dir() if directory else target.is_file()):
+        raise ValueError('unexpected workspace path or file type')
     return target
+
+
+def workspace_file(root, name):
+    return workspace_path(root, name)
 
 
 def check_bytes(root, entry, *, physical=False):
@@ -93,6 +99,34 @@ def resolve_header(root, parent, name, directories):
         if target.is_file():
             return target.relative_to(root).as_posix()
     raise ValueError('unresolved include: ' + name)
+
+
+def check_roles(root, report):
+    config = report['configuration']
+    roles = config.get('roleDirs', {})
+    external = set(config['externalDirs'])
+    directories = set(roles) | external
+    for name in directories:
+        if workspace_path(root, name, directory=True) != root / name:
+            raise ValueError('classification directory moved: ' + name)
+    for alias, target in config.get('directoryAliases', {}).items():
+        if (target not in directories or alias == target or
+                workspace_path(root, alias, directory=True) != root / target):
+            raise ValueError('directory alias changed: ' + alias)
+
+    scopes = {}
+    for entry in report['inputs']:
+        path = entry['path']
+        # Walk from the nearest ancestor to the project root. External
+        # directories take precedence even over a more specific role.
+        parents = [str(parent) for parent in PurePosixPath(path).parents]
+        is_external = any(p in external for p in parents)
+        scopes[path] = 'external' if is_external else 'project'
+        if report['profile'] == 'mixed':
+            role = next((roles[p] for p in parents if p in roles), 'unclassified')
+            if entry['role'] != ('external' if is_external else role):
+                raise ValueError('input classification changed: ' + path)
+    return scopes
 
 
 def check_includes(root, config, inputs):
@@ -239,6 +273,7 @@ def verify(report, selected, workspace):
             raise ValueError('unverified source')
         if name in aliases and (name == actual or workspace_file(root, name) != root / actual):
             raise ValueError('source alias changed: ' + name)
+    scopes = check_roles(root, report)
     check_includes(root, config, report['inputs'])
     for entry in report.get('setupFiles', []):
         check_bytes(root, entry)
@@ -254,6 +289,8 @@ def verify(report, selected, workspace):
     roles = {item['path']: item.get('role') for item in report['inputs']}
     for finding in findings:
         loc = position(documents, finding['location'])
+        if 'path' in loc and finding['scope'] != scopes[loc['path']]:
+            raise ValueError('inconsistent finding scope')
         if 'path' in loc and finding.get('role') != roles[loc['path']]:
             raise ValueError('inconsistent finding role')
         if 'remedies' in finding and report['profile'] == 'rtl':
