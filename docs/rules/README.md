@@ -130,3 +130,9 @@ Replacing one assignment in the [example](../../tests/cases/cross.sv) with `y = 
 In the [example](../../tests/cases/transfer.sv), let the old `stage` be 0 and `d` be 1. Depending on which process runs first, the scheduled value of `q` can be 0 or 1. See [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/), clause 4.7. For a pipeline that reads the prior value, consider a nonblocking write. Check latency and effects on other reads in the same time slot.
 
 The [controls](../../tests/test_sequential.py) include opposite edges, different clocks, a nonblocking writer and a transfer within one process. Conditions, delays, selections, multiple statements or events and hierarchical transfers are outside this check. It cannot establish actual ordering or failure. Enabling it added no findings to either pinned RTL-only project.
+
+## Partial asynchronous reset (experimental, off by default)
+
+`--profile rtl --check KL-RTL-013` flags each register assigned only in the normal branch when the asynchronous reset branch of an `always_ff` writes a nonempty subset of the same registers. The [example](../../tests/cases/reset.sv) clears only `valid`. Omitting a data reset may be intentional if downstream logic ignores `q` until `valid` is asserted. The check never inserts assignments.
+
+The clock and reset must be distinct one-bit signals. The top-level `if` must match the reset edge (`rst`, `!rst_n` or `~rst_n`). Both branches must use whole-variable nonblocking assignments driven by this process alone, with known constant reset values. Nested conditions, initialized targets, part selects, synchronous resets and downstream usage are outside the model. See the [controls](../../tests/test_sequential.py) and [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) §9.2.2.4. Resetting every register is a design decision.

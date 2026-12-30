@@ -33,7 +33,7 @@ void usage() {
   --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
-                           rtl: KL-RTL-004 through KL-RTL-012
+                           rtl: KL-RTL-004 through KL-RTL-013
                            tb: KL-TB-004 through KL-TB-009, KL-UVM-001, KL-UVM-002,
                                KL-SVA-001, KL-SVA-002, KL-COV-001
   --time-order FILE        Compare delay scales with the same files reordered
@@ -267,9 +267,9 @@ void parse(Options &o, const Strings &args) {
     if (!o.roleDirs.empty() && o.profile != "mixed")
         throw BadInput("profile directories require --profile mixed");
     for (const auto &id : o.optionalChecks) {
-        static const std::set<std::string> rtl = {"KL-RTL-004", "KL-RTL-005", "KL-RTL-006",
-                                                  "KL-RTL-007", "KL-RTL-008", "KL-RTL-009",
-                                                  "KL-RTL-010", "KL-RTL-011", "KL-RTL-012"};
+        static const std::set<std::string> rtl = {
+            "KL-RTL-004", "KL-RTL-005", "KL-RTL-006", "KL-RTL-007", "KL-RTL-008",
+            "KL-RTL-009", "KL-RTL-010", "KL-RTL-011", "KL-RTL-012", "KL-RTL-013"};
         static const std::set<std::string> tb = {
             "KL-TB-004",  "KL-TB-005",  "KL-TB-006",  "KL-TB-007",  "KL-TB-008", "KL-TB-009",
             "KL-UVM-001", "KL-UVM-002", "KL-SVA-001", "KL-SVA-002", "KL-COV-001"};

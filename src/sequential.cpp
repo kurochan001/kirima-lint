@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "optional.h"
+#include <algorithm>
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
 #include <slang/ast/TimingControl.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
+#include <slang/ast/expressions/OperatorExpressions.h>
+#include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/BlockSymbols.h>
 #include <slang/ast/symbols/CompilationUnitSymbols.h>
@@ -134,6 +137,123 @@ void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const 
              site.end()});
     }
 }
+
+struct Write {
+    const VariableSymbol *var;
+    SourceRange site;
+};
+
+// Reject the entire branch if any statement can affect control flow, write
+// indirectly or update only a selection. No inference through nested guards.
+std::optional<std::vector<Write>> branchWrites(const Statement &statement, bool reset,
+                                               const InstanceBodySymbol &body,
+                                               const ProceduralBlockSymbol &proc,
+                                               const analysis::AnalysisManager &manager) {
+    std::vector<Write> writes;
+    std::set<const VariableSymbol *> seen;
+    auto append = [&](const Statement &s) {
+        auto assign = directAssignment(s);
+        if (!assign || !assign->isNonBlocking())
+            return false;
+        auto sym = localSignal(assign->left(), body);
+        if (!sym || sym->kind != SymbolKind::Variable)
+            return false;
+        auto &var = sym->as<VariableSymbol>();
+        if (var.getInitializer() || !seen.insert(&var).second)
+            return false;
+        auto &rhs = assign->right().unwrapImplicitConversions();
+        auto constant = rhs.getConstant();
+        if (constant && !constant->bad()) {
+            if (!constant->isInteger() || constant->hasUnknown())
+                return false;
+        } else if (reset || !localSignal(rhs, body) || rhs.getSymbolReference() == sym)
+            return false;
+
+        auto drivers = manager.getDrivers(var);
+        if (drivers.empty() || std::any_of(drivers.begin(), drivers.end(), [&](const auto *d) {
+                return d->containingSymbol != &proc || d->flags != analysis::DriverFlags::None;
+            }))
+            return false;
+        writes.push_back({&var, assign->left().sourceRange});
+        return true;
+    };
+    auto &s = unwrap(statement);
+    if (auto list = s.as_if<StatementList>()) {
+        for (auto item : list->list)
+            if (!append(*item))
+                return {};
+    } else if (!append(s))
+        return {};
+    return writes;
+}
+
+void inspectReset(AdviceList &result, const InstanceBodySymbol &body, const Context &ctx,
+                  const analysis::AnalysisManager &manager, const ProceduralBlockSymbol &proc) {
+    if (proc.procedureKind != ProceduralBlockKind::AlwaysFF || proc.isFromAssertion)
+        return;
+    auto timed = unwrap(proc.getBody()).as_if<TimedStatement>();
+    if (!timed)
+        return;
+    auto events = timed->timing.as_if<EventListControl>();
+    auto branch = unwrap(timed->stmt).as_if<ConditionalStatement>();
+    if (!events || events->events.size() != 2 || !branch || !branch->ifFalse ||
+        branch->conditions.size() != 1 || branch->conditions.front().pattern)
+        return;
+    auto reset = edgeOf(*events->events[0], body);
+    auto clock = edgeOf(*events->events[1], body);
+    if (!reset || !clock || reset->clock == clock->clock)
+        return;
+    auto condition = &branch->conditions.front().expr->unwrapImplicitConversions();
+    bool activeLow = false;
+    if (auto unary = condition->as_if<UnaryExpression>()) {
+        if (unary->op != UnaryOperator::LogicalNot && unary->op != UnaryOperator::BitwiseNot)
+            return;
+        activeLow = true;
+        condition = &unary->operand().unwrapImplicitConversions();
+    }
+    auto signal = localSignal(*condition, body);
+    if (signal == clock->clock)
+        std::swap(clock, reset);
+    if (signal != reset->clock || activeLow != (reset->edge == EdgeKind::NegEdge))
+        return;
+    auto cleared = branchWrites(branch->ifTrue, true, body, proc, manager);
+    auto normal = branchWrites(*branch->ifFalse, false, body, proc, manager);
+    if (!cleared || !normal || cleared->empty() || cleared->size() >= normal->size())
+        return;
+
+    std::set<const Symbol *> targets;
+    for (const auto &write : *normal)
+        targets.insert(write.var);
+    Strings assigned;
+    for (const auto &write : *cleared) {
+        if (!targets.erase(write.var))
+            return;
+        assigned.emplace_back(write.var->name);
+    }
+    const auto &report = ctx.report;
+    for (const auto &write : *normal) {
+        if (!targets.contains(write.var))
+            continue;
+        result.push_back(
+            {"KL-RTL-013",
+             write.site.start(),
+             report.local(
+                 "Only some registers have an asynchronous reset assignment. Check whether "
+                 "this register is read before the first valid update.",
+                 "非同期リセット側で一部のレジスタだけに代入しています。"
+                 "このレジスタが最初の有効な更新より前に読まれないか確認してください。"),
+             {{"clock", clock->clock->name},
+              {"edge", clock->edge == EdgeKind::PosEdge ? "posedge" : "negedge"},
+              {"reset", signal->name},
+              {"activeLow", activeLow},
+              {"variable", write.var->name},
+              {"assignedInReset", assigned}},
+             {{condition->sourceRange.start(), report.local("reset condition", "リセット条件")},
+              {reset->site, report.local("asynchronous edge", "非同期エッジ")},
+              {write.var->location, report.local("register declaration", "レジスタの宣言")}},
+             write.site.end()});
+    }
+}
 } // namespace
 
 AdviceList inspectSequential(const InstanceBodySymbol &body, const Context &ctx,
@@ -143,6 +263,9 @@ AdviceList inspectSequential(const InstanceBodySymbol &body, const Context &ctx,
         return result;
     if (ctx.report.opts.enabled("KL-RTL-012"))
         inspectTransfers(result, body, ctx, manager);
+    if (ctx.report.opts.enabled("KL-RTL-013"))
+        for (const auto &proc : body.membersOfType<ProceduralBlockSymbol>())
+            inspectReset(result, body, ctx, manager, proc);
     return result;
 }
 } // namespace kl

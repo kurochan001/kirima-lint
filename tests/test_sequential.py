@@ -8,6 +8,8 @@ from test_editor import span
 
 TRANSFER = (CASES / 'transfer.sv').read_text()
 RACE = 'KL-RTL-012'
+RESET = (CASES / 'reset.sv').read_text()
+PARTIAL = 'KL-RTL-013'
 
 
 class SequentialTest(CliTestCase):
@@ -64,6 +66,53 @@ endmodule
         f, = self.check(0, '--check', RACE, self.write(src))['findings']
         self.assertEqual(set(f['instances']), {'top.a', 'top.b'})
         self.assertEqual(f['ruleId'], RACE)
+
+    def test_partial_reset(self):
+        path = self.write(RESET)
+        self.assertTrue(self.check(0, path)['clean'])
+        self.check(2, '--profile', 'tb', '--check', PARTIAL, path)
+        for active_low in (True, False):
+            for swapped in (True, False):
+                src = RESET
+                if swapped:
+                    src = src.replace('posedge clk or negedge rst_n', 'negedge rst_n, posedge clk')
+                if not active_low:
+                    src = src.replace('negedge rst_n', 'posedge rst_n').replace('!rst_n', 'rst_n')
+                with self.subTest(low=active_low, swapped=swapped):
+                    f, = self.check(0, '--check', PARTIAL, self.write(src))['findings']
+                    self.assertEqual(f['ruleId'], PARTIAL)
+                    self.assertEqual(f['severity'], 'advice')
+                    self.assertEqual(f['evidence'], dict(reset='rst_n', activeLow=active_low,
+                                                         clock='clk', edge='posedge',
+                                                         variable='q', assignedInReset=['valid']))
+                    self.assertEqual(span(src.encode(), f['location']), 'q')
+                    self.assertEqual([p['line'] for p in f['relatedLocations']], [3, 2, 1])
+
+    def test_reset_multiple_registers(self):
+        src = RESET.replace('q, valid', 'q, q2, valid').replace('q <= d;', 'q <= d; q2 <= d;')
+        f = self.check(0, '--check', PARTIAL, '--lang', 'ja', self.write(src))['findings']
+        self.assertEqual([x['evidence']['variable'] for x in f], ['q', 'q2'])
+        src = src.replace("valid <= 1'b0;", "begin valid <= 1'b0; q <= 1'b0; end")
+        one, = self.check(0, '--check', PARTIAL, self.write(src))['findings']
+        self.assertEqual(one['evidence']['variable'], 'q2')
+        self.assertEqual(one['evidence']['assignedInReset'], ['valid', 'q'])
+
+    def test_reset_controls(self):
+        for before, after in [
+                ("valid <= 1'b0;", "begin valid <= 1'b0; q <= 1'b0; end"),
+                (' or negedge rst_n', ''),
+                ('always_ff', 'always'),
+                ('q <= d;', 'if (d) q <= d;'),
+                ('q <= d;', 'q <= q;'),
+                ('q <= d;', 'q <= #1 d;'),
+                ('!rst_n', 'rst_n'),
+                ('!rst_n', '!rst_n && !d'),
+                ("1'b0", "1'bx"),
+                ("1'b0", 'd'),
+                ("valid <= 1'b0", '')]:
+            with self.subTest(change=after):
+                src = RESET.replace(before, after)
+                self.assertEqual(ids(self.check(0, '--check', PARTIAL, self.write(src))), [])
 
 
 if __name__ == '__main__':
