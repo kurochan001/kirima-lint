@@ -15,13 +15,31 @@
       }
     },
     "profile": {"enum": ["rtl","tb","mixed"]},
-    "configuration": {"type": "object", "required": ["sources","top","standard","defines","includeDirs"]},
-    "inputs": {
-      "type":"array", "uniqueItems":true,
-      "items":{"type":"object","required":["path","sha256"],"properties":{
-        "path":{"type":"string","minLength":1}, "sha256":{"$ref":"#/$defs/sha256"}
-      }}
+    "configuration": {
+      "type": "object",
+      "required": ["sources","top","standard","defines","includeDirs","timeOrder","timescale",
+                   "externalDirs","synthesis","parameters","singleUnit","optionalChecks","tidy"],
+      "properties": {
+        "sources":{"$ref":"#/$defs/strings"},
+        "top":{"type":"string"},
+        "standard":{"type":"string"},
+        "defines":{"$ref":"#/$defs/strings"},
+        "includeDirs":{"$ref":"#/$defs/strings"},
+        "timeOrder":{"$ref":"#/$defs/strings"},
+        "timescale":{"type":"string"},
+        "externalDirs":{"$ref":"#/$defs/strings"},
+        "synthesis":{"type":"string"},
+        "parameters":{"$ref":"#/$defs/strings"},
+        "singleUnit":{"type":"boolean"},
+        "optionalChecks":{"$ref":"#/$defs/strings"},
+        "tidy":{"$ref":"#/$defs/strings"},
+        "policyFiles":{
+          "type":"object", "minProperties":1, "additionalProperties":false,
+          "properties":{"baseline":{"$ref":"#/$defs/input"},"waivers":{"$ref":"#/$defs/input"}}
+        }
+      }
     },
+    "inputs": {"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/input"}},
     "configSha256": {"$ref":"#/$defs/sha256"},
     "complete": {"type": "boolean"},
     "clean": {"type": "boolean"},
@@ -72,6 +90,11 @@
     {"if": {"properties": {"clean":{"const":true}}}, "then":{"properties":{"exitCode":{"const":0},"findings":{"maxItems":0}}}}
   ],
   "$defs": {
+    "strings": {"type":"array","items":{"type":"string"}},
+    "input": {
+      "type":"object","required":["path","sha256"],
+      "properties":{"path":{"type":"string","minLength":1},"sha256":{"$ref":"#/$defs/sha256"}}
+    },
     "sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"},
     "fingerprint": {"type":"string","pattern":"^[0-9a-f]{32}$"},
     "location": {

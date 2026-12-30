@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Read-only reference check for a saved kirima-lint report and a selected run."""
+import argparse
+import hashlib
+import json
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import re
+import sys
+
+
+SCHEMA = Path(__file__).resolve().parents[1] / 'schemas/report.schema.json'
+IDENTITY = ('tool', 'profile', 'configuration')
+
+
+def unique(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError('duplicate field')
+        obj[key] = value
+    return obj
+
+
+def reject_constant(value):
+    raise ValueError('unexpected JSON number')
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique,
+                      parse_constant=reject_constant)
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def config_hash(report):
+    config = {k: report[k] for k in IDENTITY}
+    raw = json.dumps(config, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    return sha256(raw.encode('utf-8'))
+
+
+def workspace_file(root, name):
+    path = PurePosixPath(name)
+    if (not path.parts or path.is_absolute() or '..' in path.parts or name != str(path)
+            or '\\' in name or PureWindowsPath(name).drive or ':' in name):
+        raise ValueError('expected a normalized workspace path')
+    target = (root / path).resolve(strict=True)
+    if not target.is_relative_to(root) or not target.is_file():
+        raise ValueError('file outside workspace or not a regular file')
+    return target
+
+
+def check_bytes(root, entry):
+    path = workspace_file(root, entry['path'])
+    raw = path.read_bytes()
+    if sha256(raw) != entry['sha256']:
+        raise ValueError('input changed: ' + entry['path'])
+    return raw
+
+
+class Document:
+    """Convert original byte positions to zero-based UTF-16 positions."""
+    def __init__(self, raw):
+        raw.decode('utf-8')  # Validate the entire file, including untouched lines.
+        self.lines = re.split(rb'\r\n?|\n', raw)
+        self.bom = 3 if raw.startswith(b'\xef\xbb\xbf') else 0
+
+    def point(self, line, column):
+        if type(line) is not int or type(column) is not int or not 1 <= line <= len(self.lines):
+            raise ValueError('invalid line or column')
+        content = self.lines[line - 1]
+        start = self.bom if line == 1 else 0
+        if not start <= column - 1 <= len(content):
+            raise ValueError('column outside line')
+        prefix = content[start:column - 1].decode('utf-8')
+        return {'line': line - 1, 'character': len(prefix.encode('utf-16-le')) // 2}
+
+
+def position(documents, location):
+    if location is None:
+        return {'reason': 'no-location'}
+    if 'unmappedReason' in location:
+        return {'reason': location['unmappedReason']}
+    name = location['path']
+    if name not in documents:
+        raise ValueError('location outside verified inputs')
+    doc = documents[name]
+    begin = location['line'], location['column']
+    end = location['endLine'], location['endColumn']
+    if end <= begin:
+        raise ValueError('empty or reversed range')
+    return {'path': name, 'start': doc.point(*begin), 'end': doc.point(*end)}
+
+
+def verify(report, selected, workspace):
+    """Check a schema-validated report against independently retained run data."""
+    if not report['complete']:
+        raise ValueError('analysis incomplete')
+    if any(report[k] != selected[k] for k in (*IDENTITY, 'inputs')):
+        raise ValueError('selected configuration or input list does not match')
+    if config_hash(selected) != report['configSha256']:
+        raise ValueError('configuration digest mismatch')
+    checks = report['checks']
+    config = report['configuration']
+    expected = {'compilation': 'complete', 'analysis': 'complete',
+                'rules': 'disabled' if report['profile'] == 'mixed' else 'complete',
+                'tidy': 'complete' if config['tidy'] else 'disabled',
+                'timeOrder': 'complete' if config['timeOrder'] else 'disabled'}
+    if any(checks.get(k) != v for k, v in expected.items()):
+        raise ValueError('inconsistent check status')
+    root = workspace.resolve(strict=True)
+    documents = {}
+    for item in report['inputs']:
+        name = item['path']
+        if name in documents:
+            raise ValueError('duplicate input')
+        documents[name] = Document(check_bytes(root, item))
+    if not config['sources'] or not set(config['sources']).issubset(documents):
+        raise ValueError('unverified source')
+    for entry in config.get('policyFiles', {}).values():
+        check_bytes(root, entry)
+
+    findings = report['findings']
+    failed = any(f['status'] == 'new' and f['severity'] != 'advice' for f in findings)
+    if report['clean'] != (not findings) or report['exitCode'] != int(failed):
+        raise ValueError('inconsistent outcome')
+    results = []
+    for finding in findings:
+        results.append({'ruleId': finding['ruleId'],
+                        'location': position(documents, finding['location']),
+                        'relatedLocations': [position(documents, loc)
+                                             for loc in finding['relatedLocations']]})
+    return {'gate': report['gate'], 'findings': results}
+
+
+def read_verified(report_path, selection_path, workspace):
+    from jsonschema import Draft202012Validator
+    report = read_json(report_path)
+    if not Draft202012Validator(read_json(SCHEMA)).is_valid(report):
+        raise ValueError('invalid report schema')
+    selected = read_json(selection_path)
+    return report, verify(report, selected, workspace)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, required=True)
+    parser.add_argument('--selected', type=Path, required=True)
+    parser.add_argument('report', type=Path)
+    args = parser.parse_args()
+    try:
+        _, view = read_verified(args.report, args.selected, args.root)
+    except ImportError:
+        parser.error('install jsonschema to validate reports')
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
+        print(f'Cannot verify report: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(view, indent=2))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

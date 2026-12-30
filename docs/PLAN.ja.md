@@ -245,6 +245,8 @@ tb/check.sv:3:9: warning [KL-TB-001] X/Z を含む比較で不一致を見逃す
 
 ### P1 から始める VS Code 連携
 
+[保存済み報告の照合](EDITOR.ja.md)
+
 kirima-lint は[報告の形式](#lint-report)と検査例を担当します。エディターの表示、実行、利用者への確認は [kirimasim-vscode の開発計画](https://github.com/kurochan001/kirimasim-vscode/blob/main/docs/lint.ja.md)で扱います。以下の段階は kirima-lint のものです。
 
 | 段階 | 解析側で用意するもの | 連携の確認方法 |

@@ -245,6 +245,8 @@ Each phase advances when it meets its exit criteria. The current prototype imple
 
 ### VS Code integration from P1
 
+[Verify saved reports](EDITOR.md)
+
 kirima-lint owns the [report format](#lint-report) and the examples. The [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/main/docs/lint.md) covers the editor, execution and user confirmation. The phase numbers below belong to kirima-lint.
 
 | Phase | What the analyzer provides | How to check the integration |
