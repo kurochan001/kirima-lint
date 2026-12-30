@@ -282,12 +282,20 @@ static void analyzeOne(Report &report) {
         }
         return;
     }
+    if (opts.profile == "mixed") {
+        for (auto role : {"rtl", "tb"}) {
+            if (opts.selects(role) &&
+                std::none_of(report.inputRoles.begin(), report.inputRoles.end(),
+                             [&](const auto &entry) { return entry.second == role; }))
+                throw std::invalid_argument(std::string("no inputs classified as ") + role);
+        }
+    }
     analysis::AnalysisOptions ao;
     ao.flags |= analysis::AnalysisFlags::CheckUnused;
     if (opts.profile == "rtl")
         ao.flags |= analysis::AnalysisFlags::CheckInstanceDrivers;
     analysis::AnalysisManager manager(ao);
-    if (opts.profile == "rtl")
+    if (opts.selects("rtl"))
         trackImplicitLatches(ctx, manager);
     manager.analyze(compilation);
     auto flow = manager.getDiagnostics();
@@ -295,7 +303,7 @@ static void analyzeOne(Report &report) {
     // flow warning on its operator. Match those exact locations across stages.
     for (const auto &d : flow)
         ctx.byLocation.emplace(d.location, &d);
-    if (opts.profile == "mixed")
+    if (!opts.selects("rtl") && !opts.selects("tb"))
         report.checks["rules"] = "disabled";
     else {
         runRules(ctx, root, manager);

@@ -11,9 +11,19 @@
 namespace kl {
 namespace fs = std::filesystem;
 
+bool Options::selects(std::string_view role) const {
+    return profile == role || (profile == "mixed" && std::any_of(roleDirs.begin(), roleDirs.end(),
+                                                                 [&](const auto &entry) {
+                                                                     return entry.second == role;
+                                                                 }));
+}
+
 void usage() {
     std::cout << R"(Usage: kirima-lint [options] source.sv ... | -f files.f
-  --profile rtl|tb|mixed   Select rule set (default rtl, mixed = common checks)
+  --profile rtl|tb|mixed   Select rule set (default rtl)
+  --rtl-dir DIR            Apply RTL checks here in mixed mode (repeatable)
+  --tb-dir DIR             Apply TB checks here in mixed mode (repeatable)
+  --shared-dir DIR         Limit shared files to common checks in mixed mode
   --top NAME               Elaborate a top-level module
   --std VERSION            1800-2023 (default), 1800-2017 or 1364-2005
   -f FILE                  Read paths and compilation flags relative to FILE
@@ -160,6 +170,16 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             if (!fs::is_directory(dir, ec))
                 throw BadInput("cannot open external directory " + dir);
             o.externalDirs.push_back(dir);
+        } else if (arg == "--rtl-dir" || arg == "--tb-dir" || arg == "--shared-dir") {
+            auto dir = path(value());
+            std::error_code ec;
+            auto canonical = fs::canonical(dir, ec);
+            if (ec || !fs::is_directory(canonical, ec))
+                throw BadInput("cannot open profile directory " + dir);
+            auto role = arg.substr(2, arg.size() - 6);
+            auto [it, added] = o.roleDirs.emplace(canonical.generic_string(), role);
+            if (!added && it->second != role)
+                throw BadInput("conflicting profiles for " + dir);
         } else if (arg == "--time-order") {
             if (!o.timeOrder.empty())
                 throw BadInput("duplicate --time-order");
@@ -224,6 +244,8 @@ void parse(Options &o, const Strings &args) {
     arguments(o, args, {}, active);
     if (o.help || o.version)
         return;
+    if (!o.roleDirs.empty() && o.profile != "mixed")
+        throw BadInput("profile directories require --profile mixed");
     for (const auto &id : o.optionalChecks) {
         static const std::set<std::string> rtl = {"KL-RTL-004", "KL-RTL-005", "KL-RTL-006",
                                                   "KL-RTL-007", "KL-RTL-008", "KL-RTL-009",
@@ -234,8 +256,9 @@ void parse(Options &o, const Strings &args) {
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";
-        if (o.profile != expected)
-            throw BadInput(id + " requires --profile " + expected);
+        if (!o.selects(expected) || (id == "KL-TB-008" && o.profile == "mixed"))
+            throw BadInput(id + " requires --profile " + expected +
+                           (id == "KL-TB-008" ? "" : " or mixed with --" + expected + "-dir"));
     }
     if (o.enabled("KL-TB-008")) {
         auto sorted = [](Strings paths) {
@@ -246,8 +269,8 @@ void parse(Options &o, const Strings &args) {
             throw BadInput(
                 "KL-TB-008 requires --time-order with the same sources in another order");
     }
-    if (o.synthesis != "none" && o.profile != "rtl")
-        throw BadInput("--synthesis portable requires --profile rtl");
+    if (o.synthesis != "none" && !o.selects("rtl"))
+        throw BadInput("--synthesis portable requires --profile rtl or mixed with --rtl-dir");
     if (o.format == "baseline" && (!o.baseline.empty() || !o.waivers.empty()))
         throw BadInput("generate a baseline without --baseline or --waivers");
     if (o.sources.empty())

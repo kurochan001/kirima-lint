@@ -56,6 +56,8 @@ Json Report::configuration() const {
     for (auto field : {"sources", "includeDirs", "externalDirs", "timeOrder"})
         for (auto &path : config[field])
             path = workspacePath(path.get<std::string>());
+    for (const auto &[dir, role] : opts.roleDirs)
+        config["roleDirs"][workspacePath(dir)] = role;
     return config;
 }
 
@@ -67,6 +69,11 @@ int Report::output() {
     for (auto &f : findings) {
         bool external = externalLocations.contains(f.at("location"));
         f["scope"] = external ? "external" : "project";
+        if (opts.profile == "mixed" && !f["location"].is_null()) {
+            auto it = inputRoles.find(f["location"]["path"].get<std::string>());
+            if (it != inputRoles.end())
+                f["role"] = it->second;
+        }
         externalCount += external;
         if (failure || external || f["status"] != "new")
             f.erase("remedies");
@@ -99,8 +106,12 @@ int Report::output() {
         if (!policyFiles.empty())
             result["configuration"]["policyFiles"] = policyFiles;
         result["inputs"] = Json::array();
-        for (const auto &[path, hash] : inputs)
-            result["inputs"].push_back({{"path", path}, {"sha256", hash}});
+        for (const auto &[path, hash] : inputs) {
+            Json input = {{"path", path}, {"sha256", hash}};
+            if (auto it = inputRoles.find(path); it != inputRoles.end())
+                input["role"] = it->second;
+            result["inputs"].push_back(std::move(input));
+        }
         if (complete) {
             Json identity = {{"tool", result["tool"]},
                              {"configuration", result["configuration"]},
@@ -130,6 +141,12 @@ int Report::output() {
             std::cout << note.at("message").get<std::string>() << " ["
                       << note.at("ruleId").get<std::string>() << "] "
                       << note.at("fingerprint").get<std::string>() << '\n';
+        for (const auto &[path, role] : inputRoles) {
+            if (role == "unclassified")
+                std::cout << local("Unclassified (common checks only): ",
+                                   "未分類（共通検査のみ）　")
+                          << path << '\n';
+        }
         if (!opts.externalDirs.empty())
             std::cout << local("Project findings: ", "プロジェクトの指摘　")
                       << findings.size() - externalCount << local(", external: ", "　外部の指摘　")

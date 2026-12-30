@@ -24,7 +24,16 @@ build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
 
 末尾の 2 例は警告を 1 件ずつ出し、終了値 1 を返します。0 は合格、2 は入力・解析の未完了、3 はツールの失敗です。使えるオプションは `build/kirima-lint --help`、詳細は[規則票](docs/rules/README.ja.md)と [JSON 定義](schemas/report.schema.json)を参照してください。
 
-`-f` で指定したファイルリストのパスは、そのリストの場所を基準に解決します。リスト内で `-I`、`-D`、`-G`、`+incdir+`、`+define+`、入れ子の `-f` を使用できます。既定はファイルごとに別のコンパイル単位です。`--single-unit` でまとめます。`mixed` は共通検査のみです。
+`-f` で指定したファイルリストのパスは、そのリストの場所を基準に解決します。リスト内で `-I`、`-D`、`-G`、`+incdir+`、`+define+`、入れ子の `-f` を使用できます。既定はファイルごとに別のコンパイル単位です。`--single-unit` でまとめます。`mixed` で範囲を指定しない場合は共通検査のみです。
+
+同じ構成の中で RTL とテストベンチを分けて検査するには次のように指定します。例では 2 件の警告を出します。
+
+```sh
+build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/editor/tb \
+  --format json tests/editor/rtl/shift.sv tests/editor/tb/check.sv
+```
+
+`--rtl-dir`、`--tb-dir`、`--shared-dir` は繰り返し指定できます。実パスで最も深いディレクトリが優先され、`--external-dir` があればその配下は常に外部です。混在時は共有・未分類・外部に共通検査だけを適用します。指定した RTL または TB の区分に入力がない場合は未完了になります。ヘッダーは自分のパス、マクロは呼び出し元で分類します。JSON の `inputs[].role` で確認できます。ファイル順比較は `tb` 専用です。
 
 既定の時間単位と精度は `--timescale 1ns/1ps` で指定できます。`--external-dir vendor` を指定すると、外部の指摘を JSON の `scope` と `counts` で分けます。警告・エラーは合否にも反映されます。
 

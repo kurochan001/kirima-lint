@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import unittest
+
+from harness import CASES, CliTestCase, ids
+from test_saved import selection, verify
+
+
+MIXED = ('--profile', 'mixed')
+BOTH = (*MIXED, '--rtl-dir', 'rtl', '--tb-dir', 'tb')
+
+
+def roles(report):
+    return {item['path']: item['role'] for item in report['inputs']}
+
+
+class MixedTest(CliTestCase):
+    def test_classification(self):
+        sources = [
+            self.write((CASES / 'shift.sv').read_text(), 'rtl/shift.sv'),
+            self.write((CASES / 'compare.sv').read_text(), 'tb/check.sv')]
+        basic = self.check(1, *MIXED, *sources)
+        self.assertEqual(ids(basic), ['slang/unsigned-arith-shift'])
+        self.assertEqual(set(roles(basic).values()), {'unclassified'})
+        self.assertEqual(basic['checks']['rules'], 'disabled')
+        verify(basic, selection(basic), self.work)
+        r = self.check(1, *BOTH, *sources)
+        self.assertEqual(ids(r), ['KL-RTL-001', 'KL-TB-001'])
+        self.assertEqual([f['role'] for f in r['findings']], ['rtl', 'tb'])
+        self.assertEqual(r['checks']['rules'], 'complete')
+        self.assertEqual(r['configuration']['roleDirs'], {'rtl': 'rtl', 'tb': 'tb'})
+        verify(r, selection(r), self.work)
+        swapped = self.check(1, *MIXED, '--rtl-dir', 'tb', '--tb-dir', 'rtl', *sources)
+        self.assertEqual(ids(swapped), ['slang/unsigned-arith-shift'])
+        self.assertNotEqual(swapped['configSha256'], r['configSha256'])
+        self.assertRaises(ValueError, verify, swapped, selection(r), self.work)
+
+    def test_directory_boundaries(self):
+        sources = []
+        expected = {'tb': 'tb', 'tb/sub': 'shared', 'tb/sub/rtl': 'rtl',
+                    'tb/vendor': 'external', 'tb2': 'unclassified'}
+        for n, directory in enumerate(expected):
+            src = f'module m{n}; logic a,b; initial if (a != b) $fatal; endmodule'
+            sources.append(self.write(src, f'{directory}/m.sv'))
+        args = (*MIXED, '--tb-dir', 'tb', '--external-dir', 'tb/vendor',
+                '--rtl-dir', 'tb/sub/rtl', '--shared-dir', 'tb/sub', *sources)
+        r = self.check(1, *args)
+        self.assertEqual(roles(r), {f'{p}/m.sv': role for p, role in expected.items()})
+        self.assertEqual(ids(r), ['KL-TB-001'])
+        self.assertEqual(r['findings'][0]['location']['path'], 'tb/m.sv')
+        self.assertIn('Unclassified (common checks only): tb2/m.sv', self.invoke(*args).stdout)
+
+    def test_headers_and_macro_calls(self):
+        head = self.write('`define CHECK(a,b) if (a != b) $error;\n'
+                          'task automatic other(input logic x,y); if (x != y) $error; endtask\n',
+                          'shared/common.svh')
+        s = self.write('module t;\n`include "common.svh"\n'
+                       'logic a,b; initial `CHECK(a,b) endmodule', 'tb/test.sv')
+        r = self.check(1, *MIXED, '--tb-dir', '.', '--shared-dir', 'shared', '-Ishared', s)
+        self.assertEqual(roles(r), {s: 'tb', head: 'shared'})
+        f, = r['findings']
+        self.assertEqual(f['role'], 'tb')
+        self.assertEqual(f['location']['path'], s)
+        self.assertEqual(f['relatedLocations'][0]['path'], head)
+        self.assertNotIn('remedies', f)
+
+    def test_synthesis_and_optional(self):
+        body = ("module NAME(input logic [7:0] a,b, output logic y); "
+                "assign y = a+b >= 7'd5; initial #1 $display; endmodule")
+        src = [self.write(body.replace('NAME', x), f'{x}/m.sv') for x in ('rtl', 'tb')]
+        src.append(self.write((CASES / 'cross.sv').read_text(), 'tb/cross.sv'))
+        args = (*BOTH, '--check', 'KL-RTL-011', '--check', 'KL-COV-001',
+                '--synthesis', 'portable', *src)
+        r = self.check(1, *args)
+        self.assertCountEqual(ids(r), ['KL-RTL-011', 'KL-SYNTH-001', 'KL-COV-001'])
+        for f in r['findings']:
+            self.assertEqual(f['role'], 'tb' if f['ruleId'] == 'KL-COV-001' else 'rtl')
+
+    def test_errors_stay_visible(self):
+        s = self.write('module m; no_such dut(); endmodule', 'vendor/m.sv')
+        broken = self.check(2, *MIXED, '--external-dir', 'vendor', '--rtl-dir', '.', s)
+        self.assertEqual(broken['gate'], 'incomplete')
+        self.assertTrue(any(f.get('role') == 'external' and f['severity'] == 'error'
+                            for f in broken['findings']))
+        self.write('module m; endmodule', s)
+        for args in [
+                ('--tb-dir', 'vendor'), (*MIXED, '--shared-dir', 'missing'),
+                (*MIXED, '--tb-dir', 'vendor', '--rtl-dir', './vendor'),
+                (*MIXED, '--external-dir', 'vendor', '--rtl-dir', '.'),
+                (*MIXED, '--tb-dir', '.', '--check', 'KL-RTL-011'),
+                (*MIXED, '--rtl-dir', '.', '--check', 'KL-COV-001')]:
+            with self.subTest(args=args):
+                self.check(2, *args, s)
+
+
+if __name__ == '__main__':
+    unittest.main()

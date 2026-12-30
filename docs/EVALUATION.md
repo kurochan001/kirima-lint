@@ -18,3 +18,14 @@ Measured on 2026-12-30 on macOS arm64 with a Release build and slang `9ab65473`.
 ## DDR comparison constants
 
 Run the same 14 design files alone with `--profile rtl --top ddr_mc --timescale 1ns/1ps --check KL-RTL-011`. Advice covered all 15 comparison sites in `mc_limits` identified in the [D6 record](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22). There were no other findings for this rule. Changing only these 15 constants from 7 to 8 bits in a temporary copy eliminated this advice. Both runs returned 1 with 128 other findings awaiting review.
+
+## Combined RTL and testbench analysis
+
+We used the same inputs, tops and timescales as above with `--profile mixed --rtl-dir rtl --tb-dir tb` and UVM under `--external-dir`. We enabled `KL-RTL-011`, both UVM and SVA checks and `KL-COV-001`. Both analyses completed with warnings and exit code 1.
+
+| Project | Inputs (RTL / TB / external) | Findings (RTL / TB / external) | kirima-lint rules |
+|---|---|---|---|
+| Template | 15 / 60 / 170 | 32 / 1,406 / 1,147 | 1 TB `KL-TB-003` |
+| DDR | 14 / 77 / 170 | 143 / 977 / 1,147 | 15 RTL `KL-RTL-011` and 7 TB `KL-TB-003` |
+
+We checked the input roles and finding breakdown. All inputs were classified. Common checks ran on all files, while external files were excluded from profile-specific rules. The absence of a finding gives no measure of detection coverage. Individual findings still require review.

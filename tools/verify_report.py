@@ -128,8 +128,10 @@ def verify(report, selected, workspace):
         raise ValueError('configuration digest mismatch')
     checks = report['checks']
     config = report['configuration']
+    common_only = report['profile'] == 'mixed' and not any(
+        item.get('role') in ('rtl', 'tb') for item in report['inputs'])
     expected = {'compilation': 'complete', 'analysis': 'complete',
-                'rules': 'disabled' if report['profile'] == 'mixed' else 'complete',
+                'rules': 'disabled' if common_only else 'complete',
                 'tidy': 'complete' if config['tidy'] else 'disabled',
                 'timeOrder': 'complete' if config['timeOrder'] else 'disabled'}
     if any(checks.get(k) != v for k, v in expected.items()):

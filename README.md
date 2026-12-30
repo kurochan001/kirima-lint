@@ -24,7 +24,16 @@ build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
 
 Each of the last two commands intentionally emits one warning and exits with 1. A pass returns 0, incomplete input or analysis returns 2, and a tool failure returns 3. See `build/kirima-lint --help`, the [rule specifications](docs/rules/README.md) and the [JSON schema](schemas/report.schema.json).
 
-Paths in a file list passed with `-f` are relative to the containing list. Lists support `-I`, `-D`, `-G`, `+incdir+`, `+define+` and nested `-f` options. Each file is a separate compilation unit unless you use `--single-unit`. The `mixed` profile runs common checks only.
+Paths in a file list passed with `-f` are relative to the containing list. Lists support `-I`, `-D`, `-G`, `+incdir+`, `+define+` and nested `-f` options. Each file is a separate compilation unit unless you use `--single-unit`. The `mixed` profile defaults to common checks.
+
+Classify RTL and testbench inputs in the same elaboration with directory options. This example emits two warnings.
+
+```sh
+build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/editor/tb \
+  --format json tests/editor/rtl/shift.sv tests/editor/tb/check.sv
+```
+
+Repeat `--rtl-dir`, `--tb-dir` and `--shared-dir` as needed. The deepest physical directory wins. An enclosing `--external-dir` always takes precedence. In mixed mode shared, unclassified and external files receive only common checks. Requesting an RTL or TB role without matching inputs makes the run incomplete. Headers use their own paths and macros use the invocation site. Inspect `inputs[].role` in JSON. Source-order comparison requires `tb`.
 
 Use `--timescale 1ns/1ps` to supply a default time unit and precision. With `--external-dir vendor`, JSON distinguishes external findings in `scope` and `counts`. External warnings and errors still affect the gate.
 

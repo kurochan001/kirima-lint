@@ -11,7 +11,34 @@ bool boundary(std::string_view bytes, size_t offset) {
     return offset <= bytes.size() &&
            (offset == bytes.size() || (static_cast<unsigned char>(bytes[offset]) & 0xc0) != 0x80);
 }
+
+std::string classify(const Options &opts, const std::filesystem::path &path) {
+    size_t longest = 0;
+    std::string role = "unclassified";
+    for (const auto &[dir, label] : opts.roleDirs) {
+        if (dir.size() <= longest)
+            continue;
+        auto rel = path.lexically_relative(dir);
+        if (!rel.empty() && !rel.is_absolute() && *rel.begin() != "..") {
+            longest = dir.size();
+            role = label;
+        }
+    }
+    return role;
+}
 } // namespace
+
+bool Context::applies(SourceLocation loc, std::string_view rule) const {
+    if (report.opts.profile != "mixed")
+        return true;
+    if (!loc || loc == SourceLocation::NoLocation)
+        return false;
+    auto it = files.find(sm.getFullyExpandedLoc(loc).buffer());
+    if (it == files.end())
+        return false;
+    const bool rtl = rule.starts_with("KL-RTL-") || rule.starts_with("KL-SYNTH-");
+    return report.inputRoles.at(it->second.path) == (rtl ? "rtl" : "tb");
+}
 
 void Context::indexSource(const syntax::SyntaxTree &tree) {
     for (auto id : tree.getSourceBufferIds()) {
@@ -43,6 +70,8 @@ void Context::indexSource(const syntax::SyntaxTree &tree) {
                 break;
             }
         }
+        if (report.opts.profile == "mixed")
+            report.inputRoles[file.path] = file.external ? "external" : classify(report.opts, path);
     }
     // Use actual parser tokens for declarations and point diagnostics. Never
     // guess token lengths from identifier spelling or expand a macro as source.

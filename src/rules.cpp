@@ -86,10 +86,13 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     // Use raw source locations so different operators inside one macro stay distinct.
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
 
+    const bool rtl, tb;
     CoverageFindings coverage;
 
   public:
-    Rules(Context &c, const analysis::AnalysisManager &m) : ctx(c), report(c.report), manager(m) {}
+    Rules(Context &c, const analysis::AnalysisManager &m)
+        : ctx(c), report(c.report), manager(m), rtl(report.opts.selects("rtl")),
+          tb(report.opts.selects("tb")) {}
 
     void run(const RootSymbol &root) {
         if (report.opts.enabled("KL-COV-001"))
@@ -235,7 +238,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 synthesisCheck("KL-SYNTH-003", call.sourceRange.start(), name,
                                report.local("File operations", "ファイル入出力"));
         }
-        if (report.opts.profile == "tb" && call.isSystemCall()) {
+        if (tb && call.isSystemCall()) {
             for (auto &issue : inspectFormats(call, report)) {
                 if (!first(issue.site, issue.id, issue.evidence))
                     continue;
@@ -246,8 +249,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             }
         }
         auto previous = randomize;
-        if (report.opts.profile == "tb" && call.isSystemCall() &&
-            call.getSubroutineName() == "randomize") {
+        if (tb && call.isSystemCall() && call.getSubroutineName() == "randomize") {
             if (assertion)
                 checkStimulus(call);
             randomize = &call;
@@ -290,7 +292,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const VariableSymbol &variable) {
-        if (report.opts.profile == "rtl" && variable.kind == SymbolKind::Variable)
+        if (rtl && variable.kind == SymbolKind::Variable)
             checkInitializer(variable);
         visitDefault(variable);
     }
@@ -300,7 +302,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectLiteralWidth(expr, report));
         if (report.opts.enabled("KL-TB-007"))
             addAdvice(inspectWildcard(expr, report));
-        if (report.opts.profile == "rtl" && expr.op == BinaryOperator::ArithmeticShiftRight)
+        if (rtl && expr.op == BinaryOperator::ArithmeticShiftRight)
             checkShift(expr);
         if (randomize && expr.op == BinaryOperator::Equality)
             checkShadow(expr);
@@ -308,8 +310,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ConditionalStatement &stmt) {
-        if (report.opts.profile == "tb" && stmt.conditions.size() == 1 &&
-            !stmt.conditions[0].pattern && reportsError(stmt.ifTrue)) {
+        if (tb && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&
+            reportsError(stmt.ifTrue)) {
             const auto &cond = stmt.conditions[0].expr->unwrapImplicitConversions();
             if (auto cmp = cond.as_if<BinaryExpression>();
                 cmp && cmp->op == BinaryOperator::Inequality)
@@ -360,6 +362,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     bool first(SourceLocation site, const std::string &id, const Json &evidence) {
+        // Check the physical primary site before consuming a compiler diagnostic.
+        if (!ctx.applies(site, id))
+            return false;
         auto [it, inserted] =
             seen.try_emplace(std::make_tuple(site, id, evidence.dump()), report.findings.size());
         if (!inserted && !instance.empty()) {

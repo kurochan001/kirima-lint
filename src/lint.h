@@ -24,6 +24,9 @@ struct Options {
     std::string top, baseline, waivers, timescale;
     Strings sources, includes, defines, parameters, tidy, timeOrder, externalDirs;
     std::set<std::string, std::less<>> optionalChecks;
+    // Physical source directories for mixed analysis, canonicalized at parse time.
+    std::map<std::string, std::string> roleDirs;
+    bool selects(std::string_view role) const;
     bool enabled(std::string_view id) const { return optionalChecks.contains(id); }
     bool singleUnit = false;
     bool help = false;
@@ -51,6 +54,7 @@ struct Report {
     int failure = 0;
     Anchors anchors;
     std::map<std::string, std::string> inputs;
+    std::map<std::string, std::string> inputRoles;
     std::set<Json> externalLocations;
     std::map<Json, TimeObservation> delays;
     Json timing;
