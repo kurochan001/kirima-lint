@@ -114,6 +114,70 @@ def check_ddr_control(cli, root, report):
     return {'detected': len(locations), 'controlFindings': 0}
 
 
+def check_format_control(name, cli, root, report):
+    """Check fixed operator/specifier pairs, including three in one UVM macro."""
+    # Each tuple has the physical line and byte column of ? followed by those
+    # of %s. The source in the pinned archive is the independent width oracle.
+    sites = {'tb/agents/irq/irq_agent_pkg.sv': [(22, 98, 22, 62)]}
+    if name == 'ddr':
+        sites.update({
+            'tb/env/ddr_mc_perf_monitor.svh': [(177, 140, 177, 81)],
+            'tb/sw/ddr_mc_sw_pkg.sv': [(110, 60, 110, 33), (118, 61, 118, 34)],
+            'tb/tests/ddr_mc_axi_tests.svh': [(504, 21, 503, 61), (504, 51, 503, 72),
+                                              (504, 78, 503, 78)]})
+    expected = Counter()
+    originals = {}
+    controls = {}
+    pair = re.compile(rb'\?\s*("[^"\\]*")\s*:\s*("[^"\\]*")')
+    for path, pairs in sites.items():
+        originals[path] = (root / path).read_bytes()
+        lines = originals[path].splitlines(keepends=True)
+        # Change only the literal types. Work backwards to preserve offsets.
+        for row, col, fmt_row, fmt_col in sorted(pairs, reverse=True):
+            line = lines[row - 1]
+            match = pair.match(line, col - 1)
+            if not match or lines[fmt_row - 1][fmt_col - 1:fmt_col + 1] != b'%s':
+                raise ValueError(f'unexpected conditional or specifier in {path}')
+            a, b = (len(literal) - 2 for literal in match.groups())
+            expected[(path, row, col, fmt_row, fmt_col, a, b, 8 * max(a, b))] += 1
+            for group in (2, 1):
+                start, end = match.span(group)
+                line = line[:start] + b"string'(" + line[start:end] + b")" + line[end:]
+            lines[row - 1] = line
+        controls[path] = b''.join(lines)
+
+    observed = Counter()
+    for f in report['findings']:
+        if f['ruleId'] != 'KL-TB-003':
+            continue
+        op = f['location']
+        links = f['relatedLocations']
+        if op.get('unmappedReason') == 'macro':
+            op, spec = links
+        else:
+            spec, = links
+        ev = f['evidence']
+        if (f['severity'] != 'advice' or f['role'] != 'tb' or op['path'] != spec['path']
+                or ev['format'] != '%s' or op['line'] != op['endLine']
+                or spec['line'] != spec['endLine'] or spec['endColumn'] != spec['column'] + 2
+                or op['endColumn'] != op['column'] + 1):
+            raise ValueError('unexpected format finding or range')
+        observed[(op['path'], op['line'], op['column'], spec['line'], spec['column'],
+                  ev['leftBytes'], ev['rightBytes'], ev['packedWidth'])] += 1
+    if expected != observed:
+        raise ValueError('format sites or widths differ from the reference set')
+    try:
+        for path, content in controls.items():
+            (root / path).write_bytes(content)
+        control, _, _ = measure(cli, root)
+    finally:
+        for path, content in originals.items():
+            (root / path).write_bytes(content)
+    if any(f['ruleId'] == 'KL-TB-003' for f in control['findings']):
+        raise ValueError('a format finding remains after explicit string casts')
+    return dict(detected=observed.total(), controlFindings=0, controlGate=control['gate'])
+
+
 def check_policy_control(cli, root, report):
     """Round-trip every unique candidate only in the disposable archive."""
     def key(item):
@@ -212,7 +276,7 @@ def check_experiments(cli, root, report):
     return {'detected': sorted(EXPERIMENTS), 'controlFindings': 0}
 
 
-def evaluate(name, repo, uvm, cli, count, experimental, policy_control):
+def evaluate(name, repo, uvm, cli, count, experimental, policy_control, format_control):
     revision = REVISIONS[name]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -237,6 +301,8 @@ def evaluate(name, repo, uvm, cli, count, experimental, policy_control):
                                     if f['ruleId'].startswith('KL-')),
                       changedFingerprints=changed_keys,
                       medianSeconds=round(statistics.median(elapsed), 3), maxRssBytes=peak)
+        if format_control:
+            result['formatControl'] = check_format_control(name, cli, root, report)
         if policy_control:
             result['policyControl'] = check_policy_control(cli, root, report)
         if experimental:
@@ -253,6 +319,8 @@ def main():
     parser.add_argument('--ddr', required=True, type=Path)
     parser.add_argument('--uvm-src', required=True, type=Path)
     parser.add_argument('--repeat', type=int, default=3)
+    parser.add_argument('--format-control', action='store_true',
+                        help='verify format links and explicit string casts in temporary copies')
     parser.add_argument('--policy-control', action='store_true',
                         help='check English and Japanese baseline matching in temporary copies')
     parser.add_argument('--experimental', action='store_true',
@@ -263,7 +331,7 @@ def main():
     try:
         cli = args.cli.resolve(strict=True)
         result = {key: evaluate(key, getattr(args, key), args.uvm_src, cli, args.repeat,
-                                args.experimental, args.policy_control)
+                                args.experimental, args.policy_control, args.format_control)
                   for key in REVISIONS}
     except (KeyError, ValueError, RuntimeError, ImportError, OSError, tarfile.TarError,
             subprocess.SubprocessError) as exc:

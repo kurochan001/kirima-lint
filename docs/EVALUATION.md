@@ -49,6 +49,19 @@ Measured on 2026-12-30 on macOS arm64 with a Release build corresponding to kiri
 
 Previously, some external UVM `$cast` findings changed identity between identical runs. All identities agreed after [matching resolved class specializations](POLICY.md). The original message breakdown can still vary, so reports can differ byte for byte. All 15 target DDR sites were detected. Widening those literals in the temporary copy removed all findings for that rule. Other findings remain unadjudicated. Exit code 0 from the evaluation tool denotes successful reproduction. Each lint outcome remains in its own `gate` field.
 
+## Matching formats to conditionals
+
+Add `--format-control` to check the locations of `?` and `%s` for `KL-TB-003`, the byte lengths of both literals and the common packed width against the pinned sources. The tool then casts both branches explicitly to `string` in temporary copies and repeats the check with the same configuration.
+
+The 2026-12-30 run used `f4df0ce`. One site shared by the two projects counts once in each.
+
+| Project | Advice with expected locations and widths | Of these, inside macro arguments | Same rule after casts |
+|---|---|---|---|
+| Template | 1 / 1 | 0 | 0 |
+| DDR | 7 / 7 | 3 | 0 |
+
+Three DDR results share one UVM macro expansion site. The [related locations](EDITOR.md) distinguish the individual arguments. Actual runtime output and the acceptability of padding remain unassessed. Other warnings keep both gates failing after the casts.
+
 ## Experimental checks
 
 Append `--experimental` to the command above to add `KL-RTL-012` (same-edge transfer), `KL-RTL-013` (partial asynchronous reset), `KL-RTL-014` (read after a conditional write) and `KL-UVM-003` (return before dropping an objection). Each configuration ran 12 times on 2026-12-30 in the same environment at `66781ca`. Values are median elapsed time and peak RSS.
