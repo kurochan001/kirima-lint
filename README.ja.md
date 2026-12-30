@@ -29,6 +29,8 @@ if (got != exp) $error("mismatch");
 
 [開発計画](docs/PLAN.ja.md) には、四つのコード例、合成方針と検証用の検査の切り分け、P0〜P7 の完了条件、誤検出の評価方法、VS Code・回帰試験・AI レビューとの連携案を記載しています。
 
+[見落としやすい記述の検査計画](docs/PITFALLS.ja.md)では、29 項目の優先順位と、誤検出を避けるための対照例を紹介しています。
+
 ## ライセンス
 
 Copyright (c) 2026 The kirima-lint Authors

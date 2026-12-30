@@ -29,6 +29,8 @@ The first prototype will cover the RTL shift and the testbench comparison. The p
 
 The [development plan](docs/PLAN.md) includes the four examples, synthesis and verification policies, milestones P0 through P7, tests for false positives and proposed integrations with VS Code, regression testing and AI review.
 
+The [plan for common pitfalls](docs/PITFALLS.md) prioritizes 29 cases and gives controls for avoiding false positives.
+
 ## License
 
 Copyright (c) 2026 The kirima-lint Authors

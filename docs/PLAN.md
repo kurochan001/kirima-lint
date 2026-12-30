@@ -2,7 +2,7 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Draft 0.1 · 2026-12-30 · P0 specification under discussion**
+**Draft 0.2 · 2026-12-30 · P0 specification under discussion**
 
 kirima-lint is a proposed static analysis tool for Verilog and SystemVerilog RTL intended for synthesis and for SystemVerilog verification code. It aims to flag code that compiles but may behave differently from what the author intended.
 
@@ -109,10 +109,12 @@ This preliminary check helps prioritize the prototype. It covered neither slang-
 ```mermaid
 flowchart TD
     I["Sources, file lists and configuration"] --> S["Parse, type-check and elaborate with slang"]
-    S --> D["Compiler diagnostics"]
+    S --> D["Compilation diagnostics"]
+    S --> A["Analyze drivers and control flow with slang"]
     S --> K["kirima-lint checks"]
     I --> T["Optionally run slang-tidy with the same configuration"]
     D --> M["Merge findings and retain origins and related locations"]
+    A --> M
     K --> M
     T --> M
     M --> P["Apply profiles, known findings and exclusions"]
@@ -126,6 +128,8 @@ flowchart TD
 - Merge findings only when a rule mapping, configuration, target expression and source location establish a common cause. Preserve the original check names, messages and origins. Keep distinct expressions or causes separate even on the same line. When analysis is incomplete, record which checks could not run and why.
 
 ## 4. Candidate rules and scope
+
+The [plan for common pitfalls](PITFALLS.md) maps 29 cases across these areas to existing diagnostics and controls. For example, if a variable has a declaration initializer and no later driver, check whether the author expected it to track signal changes. If it has another driver, examine how the initializer interacts with that driver.
 
 | Area | Checks to try first | Implementation and safeguards against false positives |
 |---|---|---|
@@ -224,13 +228,16 @@ Each phase advances when it meets its exit criteria. This document starts P0. Wo
 ### First implementation steps
 
 - In P0, decide how to organize rule descriptions in `docs/rules/`, JSON definitions in `schemas/` and expected results in `tests/cases/`. Provide at least one positive, one negative and one boundary case for every rule.
-- Prototype `KL-RTL-001` and `KL-TB-001` in P1. Use the first to enrich an existing diagnostic and the second to try a custom check. Route both through the same output format. Develop the full rules in P2 and P3 respectively.
+- Prototype `KL-RTL-001` and `KL-TB-001` in P1. Use the first to enrich an existing diagnostic and the second to try a custom check. Route both through the same output format. Test the analysis infrastructure by collecting diagnostics separately from `Compilation` and `AnalysisManager`. Verify that the latter catches inferred latches and loop variable captures.
+- In P2, prioritize widths at assignments and ports, signedness, drivers, latches and declaration initializers (items 01–09). In P3, prioritize discarded randomization results and loop variables in parallel processes (19–20). Record the decision and rationale for each before the trial release.
+- Evaluate the remaining coding and portability checks (10–18 and 21–27) as opt-in checks. In P4, evaluate crosses that rely on random stimulus (28). Defer any general rule for behavior specific to a UVM implementation (29).
 - Reproduce small examples locally before moving to external projects. Record the source and version of the UVM library and designs needed for tests. Obtain permission before incorporating external project sources.
 
 ## 7. Evaluation cases and acceptance criteria
 
 | Input or evidence | What to evaluate |
 |---|---|
+| [Six paired examples and an explicit discard](PITFALLS.md#small-comparison-cases) | Recheck the diagnostic stage and count with the selected slang revision. Verify that a prior default assignment and a loop value copied before spawning a child process prevent false positives. |
 | [Handbook RTL lint exercise](https://github.com/kurochan001/lsi-verification-handbook/blob/affc0b2ef950b20a3215d2fd6978d7621a86fd2d/examples/local-lint/README.ja.md) | Compare width, latch, implicit net and unconnected port examples with existing tools. Matching warning names alone cannot establish correctness. |
 | [kirimasim-tests #174](https://github.com/kurochan001/kirimasim-tests/issues/174) | Check the width of the associative array method `exists()` result displayed with `%b`. Consider `%0b` when a single digit is intended. Distinguish cases that require fixed width. |
 | [kirimasim-tests #176](https://github.com/kurochan001/kirimasim-tests/issues/176) | Consider separate rules for a conditional expression selecting string literals of different lengths for `%s` and for measurement code that can affect its own coverage. |
