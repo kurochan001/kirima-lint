@@ -47,7 +47,7 @@ endif()
 
 if(BUILD_TESTING)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-    foreach(suite IN ITEMS cli rtl tb policy optional uvm objection sva editor saved remedies
+    foreach(suite IN ITEMS cli rtl tb policy optional uvm objection sva editor saved project remedies
                            coverage mixed sarif config gate review sequential paths)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>

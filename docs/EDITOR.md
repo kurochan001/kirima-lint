@@ -52,3 +52,22 @@ For `KL-TB-001`, the optional `remedies` array records the intent, side effect, 
 | `match-unknown` | Compare each bit with `!==` | Identical uninitialized values can pass |
 
 The verifier reconstructs supported replacements from the verified expression. The CLI and verifier are read-only. An editor should ask the user to choose an intent and review the diff, recheck all inputs and document versions, then rerun lint with the same settings after an accepted change.
+
+## Project report and change preview
+
+The [mixed fixture](../tests/editor/project/) distinguishes files named `check.sv` under `rtl` and `tb`. Saved reports and selections under `en` and `ja` use the [regression receipt format](GATE.md). The policy entries and expiration date are synthetic fixture data.
+
+```sh
+p=tests/editor/project
+python3 tools/verify_report.py --root "$p" --selected "$p/en/selected.json" "$p/en/report.json"
+python3 tools/verify_report.py --root "$p" --selected "$p/en/selected.json" \
+  --finding 2 --preview reject-unknown "$p/en/report.json"
+```
+
+| Number | Status | Expected view |
+|---|---|---|
+| 1 | `known-debt` | Navigate from the part select in `rtl/check.sv` to the declaration in `rtl/sample.svh` |
+| 2 | `new` | Comparison after Japanese text and an emoji in `tb/check.sv`. UTF-16 line 5, columns 20–30 exclusive. Two choices |
+| 3 | `waived` | A deliberate demonstration of an X skip in the same TB, with an expiring waiver and no previews |
+
+Numbers are one-based indices in the original `findings` array. Select `reject-unknown` or `match-unknown` with `--preview`. The command returns input and configuration hashes, range, intent, side effect, original expression and replacement for one choice without editing the file. The [test](../tests/test_project.py) applies each change in a temporary copy, rejects the stale preview and reruns lint. The gate changes from `fail` to `pass` while known debt and the waived finding keep `clean` false.

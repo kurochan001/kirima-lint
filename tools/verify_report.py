@@ -159,6 +159,7 @@ def check_remedies(finding, documents):
         return
     loc = finding['location']
     if (finding['ruleId'] != 'KL-TB-001' or finding['origin'] != 'kirima-lint'
+            or finding['severity'] != 'warning' or finding.get('role', 'tb') != 'tb'
             or finding['status'] != 'new' or finding.get('scope') != 'project'
             or not loc or 'unmappedReason' in loc or loc['line'] != loc['endLine']):
         raise ValueError('unsupported remedy target')
@@ -250,12 +251,20 @@ def verify(report, selected, workspace):
     if report['clean'] != (not findings) or report['exitCode'] != int(failed):
         raise ValueError('inconsistent outcome')
     results = []
+    roles = {item['path']: item.get('role') for item in report['inputs']}
     for finding in findings:
-        results.append({'ruleId': finding['ruleId'],
-                        'location': position(documents, finding['location']),
-                        'relatedLocations': [position(documents, loc)
-                                             for loc in finding['relatedLocations']]})
+        loc = position(documents, finding['location'])
+        if 'path' in loc and finding.get('role') != roles[loc['path']]:
+            raise ValueError('inconsistent finding role')
+        if 'remedies' in finding and report['profile'] == 'rtl':
+            raise ValueError('unexpected RTL remedy')
         check_remedies(finding, documents)
+        item = {k: finding[k] for k in ('ruleId', 'origin', 'severity', 'scope', 'role', 'status')
+                if k in finding}
+        item.update(location=loc, relatedLocations=[position(documents, link)
+                                                    for link in finding['relatedLocations']],
+                    availableRemedies=[r['id'] for r in finding.get('remedies', [])])
+        results.append(item)
     return {'gate': report['gate'], 'findings': results}
 
 
@@ -272,14 +281,37 @@ def read_verified(report_path, selection_path, workspace, *, require_receipt=Fal
     return report, verify(report, selected, workspace), digest
 
 
+def preview(report, view, number, choice):
+    """Select a single, already verified change. Never edit or open the document."""
+    if not 1 <= number <= len(report['findings']):
+        raise ValueError('finding number outside report')
+    finding = report['findings'][number - 1]
+    loc = view['findings'][number - 1]['location']
+    item = next((v for v in finding.get('remedies', []) if v['id'] == choice), None)
+    if item is None or 'path' not in loc:
+        raise ValueError('requested preview is unavailable for this finding')
+    hashes = {entry['path']: entry['sha256'] for entry in report['inputs']}
+    return {'gate': view['gate'], 'finding': number, 'ruleId': finding['ruleId'],
+            'configSha256': report['configSha256'], 'inputSha256': hashes[loc['path']],
+            'location': loc, 'remedy': {k: item[k] for k in
+                                      ('id', 'intent', 'sideEffect', 'original', 'replacement')}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--selected', type=Path, required=True)
+    parser.add_argument('--finding', type=int, help='one-based index in findings')
+    parser.add_argument('--preview', choices=['reject-unknown', 'match-unknown'],
+                        help='return only the chosen change without editing the file')
     parser.add_argument('report', type=Path)
     args = parser.parse_args()
+    if (args.finding is None) != (args.preview is None):
+        parser.error('provide both --finding and --preview')
     try:
-        _, view, _ = read_verified(args.report, args.selected, args.root)
+        report, view, _ = read_verified(args.report, args.selected, args.root)
+        if args.preview:
+            view = preview(report, view, args.finding, args.preview)
     except ImportError:
         parser.error('install jsonschema to validate reports')
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:

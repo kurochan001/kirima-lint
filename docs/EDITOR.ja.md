@@ -52,3 +52,22 @@ cd tests/editor
 | `match-unknown` | `!==` で各ビットを比較 | 同じ未初期化値を見逃すことがある |
 
 検証ツールは照合済みの式から許可する置換を再構成します。CLI と検証ツールはファイルを書き換えません。エディターでの適用には、候補の選択、差分確認、入力と文書版の再照合が必要です。適用後は同じ構成で再検査します。
+
+## プロジェクト全体の例と修正プレビュー
+
+[混在プロジェクト](../tests/editor/project/)では、同名の `rtl/check.sv` と `tb/check.sv` を区別します。日本語の保存例は `ja`、英語は `en` です。各言語の報告と照合情報を[回帰試験用の形式](GATE.ja.md)で保存しました。指摘管理ファイルの内容と期限はこの例だけのテストデータです。
+
+```sh
+p=tests/editor/project
+python3 tools/verify_report.py --root "$p" --selected "$p/ja/selected.json" "$p/ja/report.json"
+python3 tools/verify_report.py --root "$p" --selected "$p/ja/selected.json" \
+  --finding 2 --preview reject-unknown "$p/ja/report.json"
+```
+
+| 番号 | 状態 | 照合結果 |
+|---|---|---|
+| 1 | `known-debt` | `rtl/check.sv` の部分選択から `rtl/sample.svh` の宣言へ移動できる |
+| 2 | `new` | `tb/check.sv` の日本語と絵文字の後の比較。UTF-16 で行 5、列 20〜30（終了列を除く）。修正候補は 2 件 |
+| 3 | `waived` | 同じ TB 内で X による見逃しを示す例。期限付きで除外し、候補は表示しない |
+
+番号は元の `findings` の先頭を 1 と数えます。`--preview` には `reject-unknown` または `match-unknown` を指定します。入力・構成のハッシュとともに、その 1 件の対象範囲、意図、影響、変更前後の式を返します。ファイルは変更しません。[テスト](../tests/test_project.py)では一時コピーで各候補を適用し、古いプレビューの失効と、再解析で `gate` が `fail` から `pass` に変わっても既知と除外が残り `clean` が false になることを確認します。
