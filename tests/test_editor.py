@@ -65,7 +65,7 @@ class EditorTest(CliTestCase):
     def test_include_and_config(self):
         src = self.write('`include "defs.svh"\nmodule top; endmodule\n')
         header = self.write('// テスト\n', 'lib/defs.svh')
-        args = ('-Ilib', '--top', 'top', '-DMSG=あ', src)
+        args = ('-Ilib', '--top', 'top', '-DMSG="あ"', src)
         r = self.check(0, *args)
         self.assertEqual(r['inputs'], [dict(path=p, sha256=digest((self.work/p).read_bytes()))
                                        for p in [src, header]])
