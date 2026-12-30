@@ -42,16 +42,22 @@ std::string classify(const Options &opts, const std::filesystem::path &path) {
 }
 } // namespace
 
-bool Context::applies(SourceLocation loc, std::string_view rule) const {
+bool Context::matchesRole(SourceLocation loc, std::string_view role) const {
     if (report.opts.profile != "mixed")
-        return true;
+        return report.opts.profile == role;
     if (!loc || loc == SourceLocation::NoLocation)
         return false;
     auto it = files.find(sm.getFullyExpandedLoc(loc).buffer());
     if (it == files.end())
         return false;
+    return report.inputRoles.at(it->second.path) == role;
+}
+
+bool Context::applies(SourceLocation loc, std::string_view rule) const {
+    if (report.opts.profile != "mixed")
+        return true;
     const bool rtl = rule.starts_with("KL-RTL-") || rule.starts_with("KL-SYNTH-");
-    return report.inputRoles.at(it->second.path) == (rtl ? "rtl" : "tb");
+    return matchesRole(loc, rtl ? "rtl" : "tb");
 }
 
 SourceRange invocationRange(const ast::CallExpression &call) {

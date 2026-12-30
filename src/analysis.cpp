@@ -114,6 +114,11 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
         if (name.empty())
             name = toString(d.code);
         const bool error = d.isError() || name == "missing-top";
+        // Slang enables instance-specific output checks for the entire design.
+        // Keep common diagnostics, including undriven-port, in every role.
+        if (!error && (name == "partially-undriven-port" || name == "undriven-port-instance") &&
+            !matchesRole(d.location, "rtl"))
+            continue;
         // Keep style checks opt-in, including the newline-at-EOF convention.
         if (!error &&
             (name == "newline-eof" || name.starts_with("unused-") ||
@@ -312,7 +317,7 @@ static void analyzeOne(Report &report) {
         ctx.indexCasts(root);
     analysis::AnalysisOptions ao;
     ao.flags |= analysis::AnalysisFlags::CheckUnused;
-    if (opts.profile == "rtl")
+    if (opts.selects("rtl"))
         ao.flags |= analysis::AnalysisFlags::CheckInstanceDrivers;
     analysis::AnalysisManager manager(ao);
     if (opts.selects("rtl"))

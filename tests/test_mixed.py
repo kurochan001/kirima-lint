@@ -111,6 +111,45 @@ class MixedTest(CliTestCase):
         with self.assertRaisesRegex(ValueError, 'finding scope'):
             verify(r, selection(r), self.work)
 
+    def test_partial_output_driver_roles(self):
+        entries = ('rtl', 'tb', 'shared', 'vendor', 'other')
+        flags = (*BOTH, '--shared-dir', 'shared', '--external-dir', 'vendor')
+        source = 'module m_{}(input logic a, output logic [1:0] q); {} endmodule\n'
+        paths = [self.write(source.format(d, 'assign q[0] = a;'), d + '/m.sv') for d in entries]
+        self.assertTrue(self.check(0, *MIXED, *paths)['clean'])
+        r = self.check(1, *flags, *paths)
+        self.assertEqual(ids(r), ['slang/partially-undriven-port'])
+        f, = r['findings']
+        self.assertEqual(f['location']['path'], 'rtl/m.sv')
+        self.assertEqual(f['role'], 'rtl')
+        self.assertIn('[1]', f['message'])
+        for d in entries:
+            self.write(source.format(d, ''), d + '/m.sv')
+        undriven = self.check(1, *flags, *paths)
+        self.assertEqual(ids(undriven), ['slang/undriven-port'] * len(entries))
+        self.assertEqual(undriven['counts'], dict(project=4, external=1))
+
+    def test_generate_drives_one_instance(self):
+        dut = self.write('''module maybe_driven #(parameter bit DRIVE = 1)(input logic a, output logic q);
+  if (DRIVE) begin : gen_drive
+    assign q = a;
+  end
+endmodule
+''', 'rtl/dut.sv')
+        top = self.write('''module top(input logic a, output logic x,y);
+  maybe_driven #(.DRIVE(1)) present(.a, .q(x));
+  maybe_driven #(.DRIVE(0)) absent(.a, .q(y));
+endmodule
+''', 'tb/top.sv')
+        for args in [('--profile', 'rtl'), BOTH]:
+            with self.subTest(args=args):
+                r = self.check(1, *args, dut, top)
+                self.assertEqual(ids(r), ['slang/undriven-port-instance'])
+                f, = r['findings']
+                self.assertEqual(f['location']['path'], dut)
+                self.assertEqual(f['instances'], ['top.absent'])
+        self.assertTrue(self.check(0, *MIXED, '--rtl-dir', 'tb', '--tb-dir', 'rtl', dut, top)['clean'])
+
     def test_errors_stay_visible(self):
         s = self.write('module m; no_such dut(); endmodule', 'vendor/m.sv')
         broken = self.check(2, *MIXED, '--external-dir', 'vendor', '--rtl-dir', '.', s)

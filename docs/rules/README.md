@@ -31,6 +31,8 @@ Flag inline equality constraints where both names resolve to the same member and
 
 Items 01–08 of the [plan](../PITFALLS.md) primarily reuse the pinned slang diagnostics. For 01 and 02, the JSON evidence records `fromWidth` and `toWidth` at implicit conversions. Items 03–08 cover signed comparisons and conversions, implicit nets, undriven output ranges, input assignment errors or net port coercion, conflicting drivers and assignment paths in `always_comb`. For 05, the RTL profile enables both `CheckUnused` and `CheckInstanceDrivers`. Errors that prevent analysis, such as assignment to an input variable, return 2.
 
+Mixed runs that select RTL also check output drivers per instance. The file containing the port declaration determines the role. In the [controls](../../tests/test_mixed.py), `undriven-port-instance` identifies only the instance with an inactive `generate` branch. The RTL output with uncovered bits triggers `partially-undriven-port`. A port without any driver across the design keeps the common `undriven-port` diagnostic in every role.
+
 `instances` records the elaborated paths the tool could identify. Widths before and after conversion distinguish port diagnostics at one source site. The original slang count (`slangCoalesceCount`) can differ from the number of paths including reused bodies. Some diagnostics lack information to recover every affected instance.
 
 - **KL-RTL-002 (09)** enriches `static-init-value` for integral variables in modules and active generate blocks when no driver beyond the initializer is found. Group the references by initializer and preserve the original diagnostics. Exclude constants, nets and procedural locals.

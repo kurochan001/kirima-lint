@@ -36,6 +36,7 @@ struct Context {
     std::map<slang::BufferID, File> files;
     void indexSource(const slang::syntax::SyntaxTree &tree);
     Json location(slang::SourceRange range) const;
+    bool matchesRole(slang::SourceLocation loc, std::string_view role) const;
     bool applies(slang::SourceLocation loc, std::string_view rule) const;
     slang::SourceManager &sm;
     slang::DiagnosticEngine &engine;
