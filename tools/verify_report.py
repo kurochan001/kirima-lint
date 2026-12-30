@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Read-only reference check for a saved kirima-lint report and a selected run."""
 import argparse
+from collections import Counter
 from datetime import date, datetime, timezone
 import hashlib
 import json
@@ -212,28 +213,61 @@ def check_remedies(finding, documents):
             raise ValueError('unsupported change')
 
 
-def check_policy(root, config, findings):
-    policies = {}
+def policy_entries(root, config):
+    entries = {}
     for kind, entry in config.get('policyFiles', {}).items():
         policy = decode_json(check_bytes(root, entry))
-        if policy['schema'] != f'kirima-lint.{kind}/1':
+        if (kind not in ('baseline', 'waivers') or set(policy) != {'schema', 'entries'}
+                or policy['schema'] != f'kirima-lint.{kind}/1'
+                or not isinstance(policy['entries'], list)):
             raise ValueError('unexpected policy schema')
-        policies[kind] = {(item['ruleId'], item['fingerprint']): item
-                          for item in policy['entries']}
-    today = datetime.now(timezone.utc).date()
+        fields = {'ruleId', 'fingerprint'}
+        if kind == 'waivers':
+            fields.update(('expires', 'reason', 'reviewer'))
+        for item in policy['entries']:
+            if (not isinstance(item, dict) or set(item) != fields
+                    or not all(isinstance(v, str) and v.strip(' \t\r\n') for v in item.values())
+                    or not re.fullmatch('[0-9a-f]{32}', item['fingerprint'])):
+                raise ValueError('unexpected policy entry')
+            key = item['ruleId'], item['fingerprint']
+            if key in entries:
+                raise ValueError('duplicate or overlapping policy entry')
+            if kind == 'waivers':
+                expires = date.fromisoformat(item['expires'])
+                if expires.isoformat() != item['expires']:
+                    raise ValueError('unexpected waiver date')
+            entries[key] = item
+    return entries
+
+
+def check_policy(root, config, findings):
+    entries = policy_entries(root, config)
+    today = datetime.now(timezone.utc).date().isoformat()
+    # One review applies to exactly one finding. Recompute this even when
+    # the caller is loading an editor fixture without a saved report digest.
+    counts = Counter((f['ruleId'], f['fingerprint']) for f in findings if 'fingerprint' in f)
     for finding in findings:
         status = finding['status']
-        if status == 'new':
+        key = finding['ruleId'], finding.get('fingerprint')
+        entry = entries.get(key)
+        if status != 'waived' and 'waiver' in finding:
+            raise ValueError('unexpected waiver record')
+        if counts[key] > 1:
+            if status != 'new':
+                raise ValueError('ambiguous policy match')
             continue
-        key = finding['ruleId'], finding['fingerprint']
+        expired = entry is not None and 'expires' in entry and entry['expires'] < today
+        if status == 'new':
+            if entry and not expired:
+                raise ValueError('missing policy match')
+            continue
         if status == 'known-debt':
-            if key not in policies.get('baseline', {}):
+            if not entry or 'expires' in entry:
                 raise ValueError('unknown baseline entry')
         else:
-            waiver = finding['waiver']
-            if policies.get('waivers', {}).get(key) != waiver:
+            if not entry or 'expires' not in entry or entry != finding['waiver']:
                 raise ValueError('unknown waiver')
-            if date.fromisoformat(waiver['expires']) < today:
+            if expired:
                 raise ValueError('waiver expired since analysis')
 
 

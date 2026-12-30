@@ -47,6 +47,10 @@ Waivers remain valid through the end of the stated UTC date. A `waived` finding 
 - Ambiguous occurrences stay new and are omitted from candidates. Errors and findings without usable source locations cannot be waived. Use a regular JSON report to see all findings.
 - `slang/dynamic-cast-const` separates success and failure at one site. For class casts, the key includes the resolved `evidence.classPairs` when those pairs account for every original diagnostic. Any missing match falls back to the original message set. Review changes to the type pairs and entries created before this key change.
 
+### Checking saved decisions
+
+The [reference reader](../tools/verify_report.py) checks the policy files and counts each pair of rule ID and fingerprint in the report. If multiple findings match one entry, all of them must remain `new`. It also rejects duplicate entries, overlaps between the baseline and waivers, and results relying on an expired waiver. [Control cases](../tests/test_saved.py) repeat a comparison and verify that marking both occurrences as known fails verification.
+
 ### Identical statements in distinct declarations
 
 The [controls](../tests/test_policy.py) compare module variables `got` and `exp` on identical lines in two tasks. Reordering the tasks preserves both matches. Renaming one task makes its finding new. Two identical lines in the same task both stay new.

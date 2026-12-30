@@ -223,6 +223,65 @@ class SavedTest(CliTestCase):
         r['findings'][0]['location'] = dict(path='other', line=1, column=1, endLine=1, endColumn=4)
         self.assertRaises(ValueError, verify, r, selection(r), self.work)
 
+    def test_ambiguous_reports_must_keep_all_occurrences_new(self):
+        line = '  if (a != b) $error;\n'
+        body = 'module m; logic a,b; initial begin\n' + line + 'end endmodule'
+        src = self.write(body)
+        args = ('--profile', 'tb', src)
+        baseline = self.invoke(*args, '--format', 'baseline').stdout
+        base = self.write(baseline, 'known.json')
+        known = self.check(0, *args, '--baseline', base)
+        verify(known, selection(known), self.work)
+        changed = deepcopy(known)
+        changed['findings'][0]['status'] = 'new'
+        changed.update(gate='fail', exitCode=1)
+        with self.assertRaisesRegex(ValueError, 'missing policy match'):
+            verify(changed, selection(known), self.work)
+
+        self.write(body.replace(line, line * 2))
+        entry, = json.loads(baseline)['entries']
+        record = dict(entry, expires='9999-01-01', reviewer='test', reason='control')
+        waiver = self.write(json.dumps(dict(schema='kirima-lint.waivers/1', entries=[record])),
+                            'waivers.json')
+        for flag, path, status in [('--baseline', base, 'known-debt'), ('--waivers', waiver, 'waived')]:
+            with self.subTest(status=status):
+                r = self.check(1, *args, flag, path)
+                self.assertEqual([f['status'] for f in r['findings']], ['new', 'new'])
+                selected = selection(r)
+                verify(r, selected, self.work)
+                for f in r['findings']:
+                    f.pop('remedies', None)
+                    f['status'] = status
+                    if status == 'waived':
+                        f['waiver'] = record
+                r.update(gate='pass', exitCode=0)
+                with self.assertRaisesRegex(ValueError, 'ambiguous policy match'):
+                    verify(r, selected, self.work)
+
+    def test_duplicate_policy_records_and_dates(self):
+        src = self.write('module m; endmodule')
+        r = self.check(0, src)
+        base = dict(ruleId='KL-TB-001', fingerprint='a'*32)
+        w = dict(base, reason='control', reviewer='team', expires='9999-12-31')
+
+        def files(**items):
+            result = {}
+            for kind, records in items.items():
+                data = json.dumps(dict(schema=f'kirima-lint.{kind}/1', entries=records))
+                name = self.write(data, kind + '.json')
+                result[kind] = dict(path=name, sha256=digest(data.encode()))
+            r['configuration']['policyFiles'] = result
+            r['configSha256'] = config_digest(r)
+            verify(r, selection(r), self.work)
+
+        files(waivers=[dict(w, expires='2000-01-01')])
+        for items in [dict(baseline=[base, base]), dict(baseline=[base], waivers=[w]),
+                      dict(waivers=[w, dict(w, reviewer='another')]),
+                      dict(waivers=[dict(w, reason='  ')]), dict(waivers=[dict(w, expires='20260229')]),
+                      dict(waivers=[dict(w, expires='2026-02-29')])]:
+            with self.subTest(items=items), self.assertRaises(ValueError):
+                files(**items)
+
     def test_expired_and_unregistered_policy(self):
         src = self.write((SAMPLES / 'tb/check.sv').read_text())
         r = self.check(1, '--profile', 'tb', src)
