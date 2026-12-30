@@ -47,7 +47,7 @@
         "operator": "!=",
         "rightType": "logic[7:0]"
       },
-      "fingerprint": "a70995ba1fb062ba78a9eee3a609b6a9",
+      "fingerprint": "a70995ba1fb062baf359937c41c99168",
       "instances": [
         "check_example"
       ],

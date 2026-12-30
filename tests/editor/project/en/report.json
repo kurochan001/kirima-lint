@@ -8,7 +8,7 @@
   },
   "clean": false,
   "complete": true,
-  "configSha256": "c9a48af0e490c582beddd828c213ffa15766419a52d5ecf2318ce326899d5a4c",
+  "configSha256": "ad559874e0365d3b54937c95aa9f07acdc931063106d0c4421f8cd957e22b72c",
   "configuration": {
     "defines": [],
     "externalDirs": [],
@@ -22,7 +22,7 @@
       },
       "waivers": {
         "path": "waivers.json",
-        "sha256": "23e6fdfe48fffd01f0ae6f67895a773b39c50eac4408f13b8676f218be571ed4"
+        "sha256": "c702464a498f6607cdcd35909453065723d003f75fd3ee1baf24ceb197bac124"
       }
     },
     "roleDirs": {
@@ -127,7 +127,7 @@
         "operator": "!=",
         "rightType": "logic[7:0]"
       },
-      "fingerprint": "f1692e726cc2bf95023e7927adf6671f",
+      "fingerprint": "f1692e726cc2bf9526f51805dc2d3c50",
       "instances": [
         "monitor"
       ],
@@ -196,7 +196,7 @@
         "operator": "!=",
         "rightType": "logic"
       },
-      "fingerprint": "f1692e726cc2bf956c87669a503a613e",
+      "fingerprint": "f1692e726cc2bf9553515c84808c2589",
       "instances": [
         "monitor"
       ],
@@ -235,7 +235,7 @@
       "summary": "An X result skips the error branch.",
       "waiver": {
         "expires": "2099-12-31",
-        "fingerprint": "f1692e726cc2bf956c87669a503a613e",
+        "fingerprint": "f1692e726cc2bf9553515c84808c2589",
         "reason": "Exercise the intentional X skip in demonstrate_skip.",
         "reviewer": "fixture-only",
         "ruleId": "KL-TB-001"
