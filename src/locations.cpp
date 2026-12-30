@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-#include "analysis.h"
+#include "optional.h"
 #include <algorithm>
+#include <slang/ast/expressions/CallExpression.h>
+#include <slang/syntax/AllSyntax.h>
 #include <slang/syntax/SyntaxTree.h>
 #include <slang/util/String.h>
 
@@ -50,6 +52,16 @@ bool Context::applies(SourceLocation loc, std::string_view rule) const {
         return false;
     const bool rtl = rule.starts_with("KL-RTL-") || rule.starts_with("KL-SYNTH-");
     return report.inputRoles.at(it->second.path) == (rtl ? "rtl" : "tb");
+}
+
+SourceRange invocationRange(const ast::CallExpression &call) {
+    // Slang can expose only the callee name on the bound call.
+    if (call.syntax && call.syntax->kind == syntax::SyntaxKind::InvocationExpression) {
+        auto range = call.syntax->sourceRange();
+        if (range.start() == call.sourceRange.start())
+            return range;
+    }
+    return call.sourceRange;
 }
 
 void Context::indexSource(const syntax::SyntaxTree &tree) {
@@ -103,8 +115,23 @@ void Context::indexSource(const syntax::SyntaxTree &tree) {
                 continue;
             auto loc = token.location();
             auto file = files.find(loc.buffer());
-            if (file != files.end())
-                file->second.tokens.emplace_back(loc.offset(), token.rawText().size());
+            if (file == files.end())
+                continue;
+            auto length = token.rawText().size();
+            // A vector literal consists of separate size, base and value
+            // tokens. The first token alone does not identify the literal.
+            if (auto literal = node->as_if<syntax::IntegerVectorExpressionSyntax>()) {
+                auto range = literal->sourceRange();
+                if (range.start() == loc) {
+                    auto end = range.end();
+                    length = end.buffer() == loc.buffer() && end.offset() > loc.offset() &&
+                                     literal->base.location().buffer() == loc.buffer() &&
+                                     !literal->value.isMissing()
+                                 ? end.offset() - loc.offset()
+                                 : 0;
+                }
+            }
+            file->second.tokens.emplace_back(loc.offset(), length);
         }
     }
     for (auto id : tree.getSourceBufferIds()) {

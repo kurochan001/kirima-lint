@@ -52,7 +52,8 @@ void inspectPast(const Expression &operand, const SignalEventControl &event,
           {"fourState", arg.type->isFourState()},
           {"disableIff", false}},
          {{event.sourceRange.start(), report.local("sampling event", "サンプリングイベント")},
-          {sampled->location, report.local("sampled signal", "参照する信号")}}});
+          {sampled->location, report.local("sampled signal", "参照する信号")}},
+         invocationRange(*call).end()});
 }
 } // namespace
 

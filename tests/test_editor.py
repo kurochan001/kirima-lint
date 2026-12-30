@@ -48,6 +48,27 @@ class EditorTest(CliTestCase):
                 else:
                     self.assertIn('sample', [span(raw, loc) for loc in f['relatedLocations']])
 
+    def test_literal_and_related_ranges(self):
+        template = "module m(input logic [7:0] x, output logic y); assign y = x >= VALUE; endmodule"
+        for literal in ["7'd4", "7'h0_4", "7 'd 4"]:
+            with self.subTest(literal=literal):
+                body = template.replace('VALUE', literal)
+                r = self.check(0, '--check', 'KL-RTL-011', self.write(body))
+                f, = r['findings']
+                self.assertEqual(span(body.encode(), f['location']), literal)
+        body = "module m; logic [3:0] x; initial if (4'b1?01 ==? x) $display; endmodule"
+        r = self.check(0, '--profile', 'tb', '--check', 'KL-TB-007', self.write(body))
+        f, = r['findings']
+        self.assertEqual(span(body.encode(), f['relatedLocations'][0]), "4'b1?01")
+
+    def test_history_call(self):
+        expression = '$past(b, 2)'
+        body = ('module m(input logic clk,a,b); '
+                'assert property (@(posedge clk) a == ' + expression + '); endmodule')
+        f, = self.check(0, '--profile', 'tb', '--check', 'KL-SVA-001',
+                        self.write(body))['findings']
+        self.assertEqual(span(body.encode(), f['location']), expression)
+
     def test_bytes_and_multiline(self):
         for bom in ['', '\ufeff']:
             for newline in ['\n', '\r\n']:

@@ -103,6 +103,9 @@ def check_ddr_control(cli, root, report):
                        if loc['path'] == 'rtl/mc_limits.sv')
     if len(offsets) != 15 or len(locations) != 15 or observed != expected:
         raise ValueError('DDR comparison sites differ from the reference set')
+    if any(loc.get('endLine') != loc['line'] or loc.get('endColumn') != loc['column'] + 4
+           for loc in locations):
+        raise ValueError('expected the entire sized comparison literal')
     path.write_bytes(pattern.sub(rb"\g<1>8'd4", original))
     control, _, _ = measure(cli, root)
     if any(f['ruleId'] == 'KL-RTL-011' for f in control['findings']):

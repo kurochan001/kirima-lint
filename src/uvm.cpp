@@ -68,6 +68,7 @@ std::optional<Advice> inspectUvm(const ExpressionStatement &stmt, const Context 
     if (config && call->arguments().size() == 4)
         item.related.emplace_back(call->arguments().back()->sourceRange.start(),
                                   report.local("configuration destination", "設定の取得先"));
+    item.end = invocationRange(*call).end();
     return item;
 }
 } // namespace kl

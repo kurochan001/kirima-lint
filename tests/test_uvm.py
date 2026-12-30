@@ -31,6 +31,14 @@ OPTIONS = ('--profile', 'tb', '--check', 'KL-UVM-001', '--check', 'KL-UVM-002')
 
 
 class UvmTest(CliTestCase):
+    def test_call_range(self):
+        from test_editor import span
+        for call in (GET, COMPARE):
+            with self.subTest(call=call):
+                src = PREFIX + f"    void'({call});" + SUFFIX
+                f, = self.check(0, *OPTIONS, self.write(src))['findings']
+                self.assertEqual(span(src.encode(), f['location']), call)
+
     def test_unused_and_explicit(self):
         for rule, call in [('KL-UVM-001', GET), ('KL-UVM-002', COMPARE)]:
             with self.subTest(rule=rule):

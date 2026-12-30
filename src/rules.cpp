@@ -11,7 +11,6 @@
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/PortSymbols.h>
-#include <slang/syntax/AllSyntax.h>
 
 namespace kl {
 using namespace slang;
@@ -327,7 +326,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void emitAdvice(Advice &item, const Diagnostic *existing = nullptr) {
         if (!first(item.site, item.id, item.evidence))
             return;
-        auto &f = report.add(item.id, std::move(item.message), ctx.location(item.site),
+        auto &f = report.add(item.id, std::move(item.message),
+                             ctx.location(SourceRange(item.site, item.end)),
                              existing ? "warning" : "advice");
         f["confidence"] = "medium";
         details(f, item.site, std::move(item.evidence));
@@ -482,7 +482,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                                     "Generate stimulus before the assertion and check for failure.",
                                     "アサーション式の評価を省くと乱数生成も消える可能性があります。"
                                     "生成を式の外に移し、失敗を検査してください。"),
-                       ctx.location(call.syntax ? call.syntax->sourceRange() : call.sourceRange));
+                       ctx.location(invocationRange(call)));
         f["confidence"] = "medium";
         details(f, site, std::move(evidence));
         ctx.relate(f, assertion->sourceRange.start(),

@@ -23,7 +23,9 @@ struct Advice {
     std::string message;
     Json evidence;
     std::vector<std::pair<slang::SourceLocation, std::string>> related;
+    slang::SourceLocation end = {};
 };
+slang::SourceRange invocationRange(const slang::ast::CallExpression &call);
 using AdviceList = std::vector<Advice>;
 AdviceList inspectDrivers(const slang::ast::VariableSymbol &var, const slang::ast::Expression *init,
                           const Context &ctx, const slang::analysis::AnalysisManager &manager);

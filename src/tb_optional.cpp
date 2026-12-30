@@ -103,7 +103,8 @@ AdviceList inspectDispatch(const CallExpression &call, const Report &report) {
          {{"handleType", base->name}, {"initializerType", actual->name}, {"method", method->name}},
          {{var->location, report.local("handle declaration", "ハンドルの宣言")},
           {method->location, report.local("resolved base method", "解決先の基底メソッド")},
-          {hiding->location, report.local("derived method", "派生メソッド")}}}};
+          {hiding->location, report.local("derived method", "派生メソッド")}},
+         invocationRange(call).end()}};
 }
 
 AdviceList inspectHandle(const Expression &object, SourceLocation use, const Context &ctx) {
