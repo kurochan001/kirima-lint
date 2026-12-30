@@ -9,6 +9,7 @@
 #include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/expressions/SelectExpressions.h>
 #include <slang/ast/statements/ConditionalStatements.h>
+#include <slang/ast/statements/LoopStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/PortSymbols.h>
 #include <slang/ast/symbols/SubroutineSymbols.h>
@@ -48,6 +49,51 @@ bool testsValue(const Expression &arg, const Symbol &symbol) {
     return false;
 }
 
+// A later call through ref, an assignment expression or an increment can
+// invalidate a known-value check before control reaches the comparison.
+bool readOnlyGuard(const Expression &expr) {
+    const auto &value = expr.unwrapImplicitConversions();
+    switch (value.kind) {
+    case ExpressionKind::NamedValue:
+    case ExpressionKind::IntegerLiteral:
+    case ExpressionKind::UnbasedUnsizedIntegerLiteral:
+        return true;
+    case ExpressionKind::UnaryOp: {
+        auto &unary = value.as<UnaryExpression>();
+        return unary.op != UnaryOperator::Preincrement && unary.op != UnaryOperator::Predecrement &&
+               unary.op != UnaryOperator::Postincrement &&
+               unary.op != UnaryOperator::Postdecrement && readOnlyGuard(unary.operand());
+    }
+    case ExpressionKind::BinaryOp: {
+        auto &binary = value.as<BinaryExpression>();
+        return readOnlyGuard(binary.left()) && readOnlyGuard(binary.right());
+    }
+    case ExpressionKind::ElementSelect: {
+        auto &select = value.as<ElementSelectExpression>();
+        return readOnlyGuard(select.value()) && readOnlyGuard(select.selector());
+    }
+    case ExpressionKind::RangeSelect: {
+        auto &select = value.as<RangeSelectExpression>();
+        return readOnlyGuard(select.value()) && readOnlyGuard(select.left()) &&
+               readOnlyGuard(select.right());
+    }
+    case ExpressionKind::MemberAccess:
+        return readOnlyGuard(value.as<MemberAccessExpression>().value());
+    case ExpressionKind::Concatenation:
+        for (auto item : value.as<ConcatenationExpression>().operands())
+            if (!readOnlyGuard(*item))
+                return false;
+        return true;
+    case ExpressionKind::Call: {
+        auto &call = value.as<CallExpression>();
+        return call.isSystemCall() && call.getSubroutineName() == "$isunknown" &&
+               call.arguments().size() == 1 && readOnlyGuard(*call.arguments()[0]);
+    }
+    default:
+        return false;
+    }
+}
+
 bool provesKnown(const Expression &expr, bool branch, const Symbol &symbol) {
     const auto &guard = expr.unwrapImplicitConversions();
     if (auto unary = guard.as_if<UnaryExpression>();
@@ -82,6 +128,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     const ProceduralBlockSymbol *process = nullptr;
     const ImmediateAssertionStatement *assertion = nullptr;
     const ConditionalStatement *parentIf = nullptr;
+    struct Adjacent {
+        const Statement *previous = nullptr;
+        const Statement *current = nullptr;
+    } adjacent;
     const CallExpression *randomize = nullptr;
     // Use raw source locations so different operators inside one macro stay distinct.
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
@@ -319,6 +369,20 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const StatementList &list) {
+        if (!tb) {
+            visitDefault(list);
+            return;
+        }
+        auto saved = adjacent;
+        adjacent = {};
+        for (auto item : list.list) {
+            adjacent = {adjacent.current, item};
+            item->visit(*this);
+        }
+        adjacent = saved;
+    }
+
     void handle(const ConditionalStatement &stmt) {
         if (tb && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&
             reportsError(stmt.ifTrue)) {
@@ -542,15 +606,30 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             return false;
         if (auto c = value.getConstant(); c && !c->bad() && !c->hasUnknown())
             return false;
-        if (!parentIf || parentIf->conditions.size() != 1 ||
-            value.kind != ExpressionKind::NamedValue)
+        if (value.kind != ExpressionKind::NamedValue)
             return true;
-        const auto &cond = *parentIf->conditions.front().expr;
         const auto *symbol = value.getSymbolReference();
-        if (symbol && singleStatement(parentIf->ifTrue) == &stmt)
-            return !provesKnown(cond, true, *symbol);
-        if (symbol && parentIf->ifFalse && singleStatement(*parentIf->ifFalse) == &stmt)
-            return !provesKnown(cond, false, *symbol);
+        auto guarded = [&](const ConditionalStatement &guard, bool branch) {
+            if (!symbol || guard.conditions.size() != 1 || guard.conditions.front().pattern)
+                return false;
+            auto &cond = *guard.conditions.front().expr;
+            return provesKnown(cond, branch, *symbol) && readOnlyGuard(cond);
+        };
+        if (parentIf) {
+            if (singleStatement(parentIf->ifTrue) == &stmt && guarded(*parentIf, true))
+                return false;
+            if (parentIf->ifFalse && singleStatement(*parentIf->ifFalse) == &stmt &&
+                guarded(*parentIf, false))
+                return false;
+        }
+        // A direct return cannot fall through to the immediately following if.
+        // Never carry this fact into a nested body or past another statement.
+        if (adjacent.current == &stmt && adjacent.previous) {
+            auto prev = adjacent.previous->as_if<ConditionalStatement>();
+            if (prev && !prev->ifFalse &&
+                sequenceBody(prev->ifTrue).kind == StatementKind::Return && guarded(*prev, false))
+                return false;
+        }
         return true;
     }
 

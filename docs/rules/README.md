@@ -17,6 +17,8 @@ Flag `>>>` when a part-select from a signed integral value leaves its left opera
 
 Flag `!=` with a four-state integral operand when it forms the entire condition of an `if` directly calling `$error` or `$fatal` on true. Exclude two-state pairs, `!==` and combined conditions with unknown checks. Test both operands with `$isunknown` to reject all X/Z values. Consider `!==` to accept identical X/Z bits. Exclude direct enclosing branches that prove all four-state operands known. Do not infer this from a partial select or across intervening writes.
 
+An immediately preceding `if ($isunknown({got, exp})) return;` also establishes that both operands are known on fallthrough. An intervening statement, an assignment or increment in the condition, or a call with unknown effects invalidates the proof. In the [counterexample](../../tests/cases/guard_write.sv), a function writes X to `got` through a `ref` argument after the check, so the comparison is reported. User function purity remains unproven.
+
 ## KL-RAND-001
 
 Flag built-in `randomize()` calls in immediate assert conditions. Skipping expression evaluation can remove stimulus. Exclude checks on saved results and calls confined to action blocks. Distinguish retry from termination on failure.

@@ -73,6 +73,42 @@ class TestbenchTest(CliTestCase):
         self.inspect(s.replace('$error', '$display'))
         self.inspect(s.replace('$error("mismatch");', 'begin $fatal(1); end'), ['KL-TB-001'])
 
+    def test_guard_side_effects(self):
+        src = (CASES / 'guard_write.sv').read_text()
+        for effect in ('change(got)', "(got = 1'bx) === 1'bx"):
+            with self.subTest(effect=effect):
+                self.inspect(src.replace('change(got)', effect), ['KL-TB-001'])
+        early = src.replace('!$isunknown({got,exp}) && change(got)',
+                            '$isunknown({got,exp}) || !change(got)')
+        self.inspect(early.replace(')\n      if (got', ') $display; else\n      if (got'),
+                     ['KL-TB-001'])
+        self.inspect(src.replace('change(got)', '(got || exp)'))
+        self.inspect(src.replace('change(got)', 'got[0]').replace('logic got, exp;',
+                                                              'logic [1:0] got, exp;'))
+
+    def test_immediate_return_guard(self):
+        sample = (CASES / 'compare.sv').read_text()
+
+        def with_guard(guard):
+            return sample.replace('if (got', guard + '\n    if (got')
+
+        for guard in ['if ($isunknown({got, exp})) return;',
+                      'if ($isunknown(got) || $isunknown(exp)) begin return; end',
+                      'if ($isunknown({got, exp}) || got[0]) return;']:
+            with self.subTest(guard=guard):
+                self.inspect(with_guard(guard))
+        for guard in ['if (!$isunknown({got, exp})) return;',
+                      'if ($isunknown(got) && $isunknown(exp)) return;',
+                      'if ($isunknown({got[0], exp})) return;',
+                      'if ($isunknown({got, exp})) $display("unknown");',
+                      "if ($isunknown({got, exp})) return; got = 8'hxx;",
+                      'if ($isunknown({got, exp})) return; #1',
+                      'if ($isunknown({got, exp})) return; if (got[0])']:
+            with self.subTest(guard=guard):
+                self.inspect(with_guard(guard), ['KL-TB-001'])
+        f, = self.inspect(with_guard('if ($isunknown(got)) return;'), ['KL-TB-001'])
+        self.assertEqual(f['evidence']['example']['rightValue'], "8'b0000000x")
+
     def test_calls_in_assert_condition(self):
         src = 'module tb; bit [7:0] v; initial assert(std::randomize(v)); endmodule'
         f, = self.inspect(src, ['KL-RAND-001'])
