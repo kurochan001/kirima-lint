@@ -13,15 +13,48 @@ using namespace slang;
 using namespace slang::ast;
 
 namespace {
-bool reportsError(const Statement &s) {
+const Statement *singleStatement(const Statement &s) {
     if (auto block = s.as_if<BlockStatement>())
-        return block->blockKind == StatementBlockKind::Sequential && reportsError(block->body);
+        return block->blockKind == StatementBlockKind::Sequential ? singleStatement(block->body)
+                                                                  : nullptr;
     if (auto list = s.as_if<StatementList>())
-        return list->list.size() == 1 && reportsError(*list->list.front());
-    auto stmt = s.as_if<ExpressionStatement>();
+        return list->list.size() == 1 ? singleStatement(*list->list.front()) : nullptr;
+    return &s;
+}
+
+bool reportsError(const Statement &s) {
+    auto single = singleStatement(s);
+    auto stmt = single ? single->as_if<ExpressionStatement>() : nullptr;
     auto call = stmt ? stmt->expr.as_if<CallExpression>() : nullptr;
     return call && call->isSystemCall() &&
            (call->getSubroutineName() == "$error" || call->getSubroutineName() == "$fatal");
+}
+
+// A guard proves only the complete names it tests. A selected bit, a mask or a
+// function argument cannot establish that the entire object is known.
+bool testsValue(const Expression &arg, const Symbol &symbol) {
+    const auto &value = arg.unwrapImplicitConversions();
+    if (value.kind == ExpressionKind::NamedValue)
+        return value.getSymbolReference() == &symbol;
+    if (auto concat = value.as_if<ConcatenationExpression>())
+        for (auto item : concat->operands())
+            if (testsValue(*item, symbol))
+                return true;
+    return false;
+}
+
+bool provesKnown(const Expression &expr, bool branch, const Symbol &symbol) {
+    const auto &guard = expr.unwrapImplicitConversions();
+    if (auto unary = guard.as_if<UnaryExpression>();
+        unary && unary->op == UnaryOperator::LogicalNot)
+        return provesKnown(unary->operand(), !branch, symbol);
+    if (auto binary = guard.as_if<BinaryExpression>();
+        binary && binary->op == (branch ? BinaryOperator::LogicalAnd : BinaryOperator::LogicalOr))
+        return provesKnown(binary->left(), branch, symbol) ||
+               provesKnown(binary->right(), branch, symbol);
+    auto call = guard.as_if<CallExpression>();
+    return !branch && call && call->isSystemCall() && call->getSubroutineName() == "$isunknown" &&
+           call->arguments().size() == 1 && testsValue(*call->arguments()[0], symbol);
 }
 
 class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
@@ -30,6 +63,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     const analysis::AnalysisManager &manager;
     std::string instance;
     const ProceduralBlockSymbol *process = nullptr;
+    const ImmediateAssertionStatement *assertion = nullptr;
+    const ConditionalStatement *parentIf = nullptr;
+    const CallExpression *randomize = nullptr;
     // Use raw source locations so different operators inside one macro stay distinct.
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
 
@@ -105,7 +141,24 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 synthesisCheck("KL-SYNTH-003", call.sourceRange.start(), name,
                                report.local("File operations", "ファイル入出力"));
         }
+        auto previous = randomize;
+        if (report.opts.profile == "tb" && call.isSystemCall() &&
+            call.getSubroutineName() == "randomize") {
+            if (assertion)
+                checkStimulus(call);
+            randomize = &call;
+        }
         visitDefault(call);
+        randomize = previous;
+    }
+
+    void handle(const ImmediateAssertionStatement &stmt) {
+        const auto previous = assertion;
+        if (stmt.assertionKind == AssertionKind::Assert && !stmt.isDeferred)
+            assertion = &stmt;
+        stmt.visitExprs(*this);
+        assertion = previous;
+        stmt.visitStmts(*this);
     }
 
     void handle(const VariableSymbol &variable) {
@@ -117,6 +170,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const BinaryExpression &expr) {
         if (report.opts.profile == "rtl" && expr.op == BinaryOperator::ArithmeticShiftRight)
             checkShift(expr);
+        if (randomize && expr.op == BinaryOperator::Equality)
+            checkShadow(expr);
         visitDefault(expr);
     }
 
@@ -126,9 +181,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             const auto &cond = stmt.conditions[0].expr->unwrapImplicitConversions();
             if (auto cmp = cond.as_if<BinaryExpression>();
                 cmp && cmp->op == BinaryOperator::Inequality)
-                checkComparison(*cmp);
+                checkComparison(*cmp, stmt);
         }
+        auto previous = parentIf;
+        parentIf = &stmt;
         visitDefault(stmt);
+        parentIf = previous;
     }
 
   private:
@@ -248,11 +306,83 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             ctx.merge(f, *d);
     }
 
-    void checkComparison(const BinaryExpression &cmp) {
+    void checkStimulus(const CallExpression &call) {
+        auto site = call.sourceRange.start();
+        Json evidence = {{"call", "randomize"}, {"condition", "immediate-assert"}};
+        if (!first(site, "KL-RAND-001", evidence))
+            return;
+        auto &f =
+            report.add("KL-RAND-001",
+                       report.local("Skipping assertion evaluation can also skip randomization. "
+                                    "Generate stimulus before the assertion and check for failure.",
+                                    "アサーション式の評価を省くと乱数生成も消える可能性があります。"
+                                    "生成を式の外に移し、失敗を検査してください。"),
+                       ctx.location(site));
+        f["confidence"] = "medium";
+        details(f, site, std::move(evidence));
+        ctx.relate(f, assertion->sourceRange.start(),
+                   report.local("immediate assertion", "即時アサーション"));
+    }
+
+    void checkShadow(const BinaryExpression &expr) {
+        const auto &lhs = expr.left().unwrapImplicitConversions();
+        const auto &rhs = expr.right().unwrapImplicitConversions();
+        auto member = lhs.getSymbolReference();
+        if (!member || member->kind != SymbolKind::ClassProperty ||
+            rhs.getSymbolReference() != member ||
+            (lhs.kind != ExpressionKind::MemberAccess && lhs.kind != ExpressionKind::NamedValue) ||
+            rhs.kind != lhs.kind)
+            return;
+        auto a = ctx.find("randomize-var-shadow", lhs.sourceRange.start());
+        auto b = ctx.find("randomize-var-shadow", rhs.sourceRange.start());
+        if (!a || !b || a == b || a->notes.empty() || b->notes.empty() ||
+            a->notes[0].location != b->notes[0].location)
+            return;
+
+        auto site = expr.opRange.start();
+        Json evidence = {{"operator", "=="},
+                         {"member", member->name},
+                         {"outerDeclaration", ctx.location(a->notes[0].location)}};
+        if (!first(site, "KL-RAND-002", evidence))
+            return;
+        auto &f = report.add("KL-RAND-002",
+                             report.local("Both operands resolve to the same randomized member. "
+                                          "Use local:: to reference the caller's variable.",
+                                          "両辺が同じ乱数生成対象のメンバーを参照しています。呼び出"
+                                          "し側の変数を指定するには local:: を使います。"),
+                             ctx.location(site));
+        details(f, site, std::move(evidence));
+        ctx.relate(f, a->location, report.local("left operand", "左辺"));
+        ctx.relate(f, b->location, report.local("right operand", "右辺"));
+        ctx.relate(f, member->location, report.local("member declaration", "メンバー宣言"));
+        ctx.merge(f, *a);
+        ctx.merge(f, *b);
+        if (auto self = ctx.find("tautological-self-compare", site))
+            ctx.merge(f, *self);
+    }
+
+    bool canContainUnknown(const Expression &value, const ConditionalStatement &stmt) const {
+        if (!value.type->isFourState())
+            return false;
+        if (auto c = value.getConstant(); c && !c->bad() && !c->hasUnknown())
+            return false;
+        if (!parentIf || parentIf->conditions.size() != 1 ||
+            value.kind != ExpressionKind::NamedValue)
+            return true;
+        const auto &cond = *parentIf->conditions.front().expr;
+        const auto *symbol = value.getSymbolReference();
+        if (symbol && singleStatement(parentIf->ifTrue) == &stmt)
+            return !provesKnown(cond, true, *symbol);
+        if (symbol && parentIf->ifFalse && singleStatement(*parentIf->ifFalse) == &stmt)
+            return !provesKnown(cond, false, *symbol);
+        return true;
+    }
+
+    void checkComparison(const BinaryExpression &cmp, const ConditionalStatement &stmt) {
         auto &a = cmp.left().unwrapImplicitConversions();
         auto &b = cmp.right().unwrapImplicitConversions();
         if (!a.type->isIntegral() || !b.type->isIntegral() ||
-            (!a.type->isFourState() && !b.type->isFourState()))
+            (!canContainUnknown(a, stmt) && !canContainUnknown(b, stmt)))
             return;
         auto site = cmp.opRange.start();
         Json evidence = {{"operator", "!="},

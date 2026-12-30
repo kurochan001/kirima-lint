@@ -34,7 +34,7 @@ if (got != exp) $error("mismatch");
 
 If `got` is `8'b0000_000x` and `exp` is `8'b0000_0000`, the comparison returns X and the test reports no error. **Should any X or Z fail the check, or should identical X or Z values in corresponding bits match?** The answer determines whether to add an explicit `$isunknown` check or use `!==` alone.
 
-## First four proposed diagnostics
+## First four diagnostics
 
 | ID | Code to examine | What the diagnostic should explain |
 |---|---|---|
@@ -43,7 +43,7 @@ If `got` is `8'b0000_000x` and `exp` is `8'b0000_0000`, the comparison returns X
 | `KL-RAND-001` | `assert (tr.randomize())` | How skipping assertion expression evaluation can also remove stimulus |
 | `KL-RAND-002` | `randomize() with { addr == addr; }` | Why both operands refer to the same member and ignore the caller's value |
 
-The first prototype will cover the RTL shift and the testbench comparison. The plan is to reuse slang diagnostics, add optional slang-tidy checks and implement dedicated rules where needed. Findings with a common cause should explain the evidence and possible remedies in English and Japanese.
+All four checks are available. Use `rtl` for the shift and `tb` for the other three. Grouped slang diagnostics retain their original IDs and locations in JSON. Use `--profile rtl --synthesis portable` to check for delays, dynamic allocation and file operations.
 
 The [development plan](docs/PLAN.md) includes the four examples, synthesis and verification policies, milestones P0 through P7, tests for false positives and proposed integrations with VS Code, regression testing and AI review.
 

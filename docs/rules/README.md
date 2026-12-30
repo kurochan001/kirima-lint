@@ -15,7 +15,7 @@ Flag `>>>` when a part-select from a signed integral value leaves its left opera
 
 ## KL-TB-001
 
-Flag `!=` with a four-state integral operand when it forms the entire condition of an `if` directly calling `$error` or `$fatal` on true. Exclude two-state pairs, `!==` and combined conditions with unknown checks. Test both operands with `$isunknown` to reject all X/Z values. Consider `!==` to accept identical X/Z bits. General proofs about earlier guards require separate path analysis.
+Flag `!=` with a four-state integral operand when it forms the entire condition of an `if` directly calling `$error` or `$fatal` on true. Exclude two-state pairs, `!==` and combined conditions with unknown checks. Test both operands with `$isunknown` to reject all X/Z values. Consider `!==` to accept identical X/Z bits. Exclude direct enclosing branches that prove all four-state operands known. Do not infer this from a partial select or across intervening writes.
 
 ## KL-RAND-001
 
@@ -36,3 +36,8 @@ Items 01–08 of the [plan](../PITFALLS.md) primarily reuse the pinned slang dia
 ### Checked inputs
 
 Running the four [RTL lint exercises](https://github.com/kurochan001/lsi-verification-handbook/tree/affc0b2ef950b20a3215d2fd6978d7621a86fd2d/examples/local-lint/fixtures) separately with `--profile rtl` identified one finding each for truncation, an implicit net, a latch and an unconnected input port. All four analyses completed and returned 1. The [RTL regression suite](../../tests/test_rtl.py) includes additional boundary cases.
+
+## Priority TB checks (19–20)
+
+- **19**  Use slang's `unused-result` for a bare `randomize()` call and opt into `--tidy NoVoidCastOfRandomize` for an explicit discard. Passing the result to a function counts as use. `KL-RAND-002` also groups a `tautological-self-compare` at the same operator with the two shadow warnings.
+- **20**  Reuse `fork-loop-var` from flow analysis. The [regression suite](../../tests/test_tb.py) exercises child processes that refer to a loop variable with `join_none` and `join_any`, a copy into an automatic variable before launch and a regular `join`.

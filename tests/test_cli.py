@@ -7,7 +7,7 @@ from harness import CASES, WITH_TIDY, CliTestCase, ids
 
 class CliTest(CliTestCase):
     def test_prototype_cases(self):
-        for case in json.loads((CASES / 'rules.json').read_text())[:2]:
+        for case in json.loads((CASES / 'rules.json').read_text()):
             body = (CASES / case['file']).read_text()
             args = ('--profile', case['profile'], self.write(body))
             line, col = next((n, line.index(case['token']) + 1)
@@ -29,6 +29,10 @@ class CliTest(CliTestCase):
                     self.assertEqual([d['id'] for d in a['originalDiagnostics']],
                                      ['unsigned-arith-shift'])
                     self.assertIn('signed', a['evidence']['sourceType'])
+                if case['id'] == 'KL-RAND-002':
+                    self.assertCountEqual([d['id'] for d in a['originalDiagnostics']],
+                                          ['randomize-var-shadow'] * 2 + ['tautological-self-compare'])
+                    self.assertCountEqual([loc['line'] for loc in a['relatedLocations']], [3, 7, 8, 8])
                 self.assertIn(case['id'], self.invoke(*args).stdout)
             for old, new in case['controls']:
                 with self.subTest(change=new):

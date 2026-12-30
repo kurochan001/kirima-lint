@@ -233,6 +233,10 @@ void analyze(Report &report) {
         trackImplicitLatches(ctx, manager);
     manager.analyze(compilation);
     auto flow = manager.getDiagnostics();
+    // A single constraint can have compiler warnings on its operands and a
+    // flow warning on its operator. Match those exact locations across stages.
+    for (const auto &d : flow)
+        ctx.byLocation.emplace(d.location, &d);
     if (opts.profile == "mixed")
         report.checks["rules"] = "disabled";
     else {

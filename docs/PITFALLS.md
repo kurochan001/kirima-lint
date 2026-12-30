@@ -2,7 +2,7 @@
 
 [日本語](PITFALLS.ja.md) · [Development plan](PLAN.md) · [README](../README.md)
 
-**P0 proposal · 2026-12-30**  This plan covers 29 candidate cases. For each, it identifies when to evaluate it, which diagnostics to compare and when to withhold a finding. The numbers identify items in this plan only. Reuse an existing diagnostic whenever it covers the case. The number of new rules is still open. There are no detection results from kirima-lint yet.
+**P0 proposal · 2026-12-30**  This plan covers 29 candidate cases. For each, it identifies when to evaluate it, which diagnostics to compare and when to withhold a finding. The numbers identify items in this plan only. Reuse an existing diagnostic whenever it covers the case. The number of new rules is still open. See the [rule notes](rules/README.md) for current results.
 
 ## Where to start
 
