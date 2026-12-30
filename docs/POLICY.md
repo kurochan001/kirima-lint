@@ -46,3 +46,9 @@ Waivers remain valid through the end of the stated UTC date. A `waived` finding 
 - Changes within a line or in the configuration can require review. For multiline expressions and macro invocations with a resolved physical range, the key includes continuation lines with their indentation and line endings. Review entries created by older versions using the first line alone. The key cannot establish equivalence of surrounding control flow or entire macro definitions. It uses non-cryptographic hashes. Manage the authenticity of approvals in your project.
 - Ambiguous occurrences stay new and are omitted from candidates. Errors and findings without usable source locations cannot be waived. Use a regular JSON report to see all findings.
 - `slang/dynamic-cast-const` separates success and failure at one site. For class casts, the key includes the resolved `evidence.classPairs` when those pairs account for every original diagnostic. Any missing match falls back to the original message set. Review changes to the type pairs and entries created before this key change.
+
+### Identical statements in distinct declarations
+
+The [controls](../tests/test_policy.py) compare module variables `got` and `exp` on identical lines in two tasks. Reordering the tasks preserves both matches. Renaming one task makes its finding new. Two identical lines in the same task both stay new.
+
+Matching now includes class, function and task names where the declaration starts and ends in the same physical file. Declarations split across includes or generated entirely by macros may remain indistinguishable. **If an earlier baseline or waiver stops matching**, review the declaration and finding again. Retain the existing approvals and write candidates to a separate file.

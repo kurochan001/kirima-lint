@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <slang/ast/expressions/CallExpression.h>
 #include <slang/syntax/AllSyntax.h>
+#include <slang/syntax/SyntaxPrinter.h>
 #include <slang/syntax/SyntaxTree.h>
 #include <slang/util/String.h>
 
@@ -24,6 +25,42 @@ size_t utf16Column(std::string_view prefix) {
             column += ch >= 0xf0 ? 2 : 1;
     }
     return column;
+}
+
+// Scope boundaries use physical offsets only for lookup. The policy key
+// contains declaration names so moving a method does not rename its findings.
+std::string_view ownerAt(const Context::File &file, size_t offset) {
+    auto next = file.owners.upper_bound(offset);
+    if (next == file.owners.begin())
+        return {};
+    return std::prev(next)->second;
+}
+
+void recordOwner(Context &ctx, const syntax::SyntaxNode &node) {
+    std::string name;
+    parsing::Token keyword, end;
+    if (auto fn = node.as_if<syntax::FunctionDeclarationSyntax>()) {
+        keyword = fn->prototype->keyword;
+        end = fn->end;
+        name = syntax::SyntaxPrinter().setIncludeTrivia(false).print(*fn->prototype->name).str();
+    } else if (auto cls = node.as_if<syntax::ClassDeclarationSyntax>()) {
+        keyword = cls->classKeyword;
+        end = cls->endClass;
+        name = cls->name.valueText();
+    } else
+        return;
+    const auto first = keyword.location(), last = end.range().end();
+    if (name.empty() || !first || !last || first.buffer() != last.buffer() ||
+        first.offset() >= last.offset())
+        return;
+    auto it = ctx.files.find(first.buffer());
+    if (it == ctx.files.end())
+        return;
+    auto &file = it->second;
+    // Parents are visited first. Restore their name at the nested scope's end.
+    auto parent = std::string(ownerAt(file, first.offset()));
+    file.owners[first.offset()] = parent + Json::array({keyword.valueText(), name}).dump();
+    file.owners[last.offset()] = std::move(parent);
 }
 
 std::string classify(const Options &opts, const std::filesystem::path &path) {
@@ -123,10 +160,14 @@ void Context::indexSource(const syntax::SyntaxTree &tree) {
     }
     // Use actual parser tokens for declarations and point diagnostics. Never
     // guess token lengths from identifier spelling or expand a macro as source.
+    bool policy = report.opts.format != "text" || !report.opts.baseline.empty() ||
+                  !report.opts.waivers.empty();
     std::vector<const syntax::SyntaxNode *> pending{&tree.root()};
     while (!pending.empty()) {
         auto node = pending.back();
         pending.pop_back();
+        if (policy)
+            recordOwner(*this, *node);
         for (auto i = node->getChildCount(); i > 0; --i) {
             if (auto child = node->childNode(i - 1)) {
                 pending.push_back(child);
@@ -236,7 +277,7 @@ Json Context::location(SourceRange range) const {
         if (extentEnd && extentEnd.buffer() == loc.buffer() && extentEnd.offset() > start &&
             extentEnd.offset() <= file.bytes.size())
             extent = file.bytes.substr(start, extentEnd.offset() - start);
-        rememberSource(report.anchors, result, sm.getSourceLine(loc), extent);
+        rememberSource(report.anchors, result, sm.getSourceLine(loc), extent, ownerAt(file, start));
     }
     return result;
 }

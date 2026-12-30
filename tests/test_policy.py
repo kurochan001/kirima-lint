@@ -77,6 +77,47 @@ class PolicyTest(CliTestCase):
         self.assertEqual(r['policyNotes'][0]['kind'], 'ambiguous')
         self.assertEqual(self.baseline(BODY.replace(line, line + '\n' + line)), [])
 
+    def test_distinct_task_owners(self):
+        head = 'module m; logic got, exp;\n'
+        line = '    if (got != exp) $error;\n'
+
+        def task(name):
+            return '  task automatic ' + name + ';\n' + line + '  endtask\n'
+
+        def example(*names):
+            return head + ''.join(map(task, names)) + 'endmodule\n'
+
+        a, b = self.baseline(example('one', 'two'))
+        self.assertNotEqual(a['fingerprint'], b['fingerprint'])
+        self.write(example('two', 'one'))
+        args = (*OPTIONS, '--baseline', 'known.json')
+        moved = self.check(0, *args)
+        self.assertEqual([f['status'] for f in moved['findings']], ['known-debt'] * 2)
+        self.write(example('two', 'three'))
+        changed = self.check(1, *args)
+        self.assertEqual([f['status'] for f in changed['findings']], ['known-debt', 'new'])
+        self.assertEqual(changed['policyNotes'][0]['kind'], 'unmatched')
+        # Identical statements inside one task still cannot be matched individually.
+        self.assertEqual(self.baseline(example('one').replace(line, line * 2)), [])
+
+    def test_class_owners_ignore_lines(self):
+        def example(name):
+            return f'''class {name};
+  logic got, exp;
+  function void compare();
+    if (got != exp) $error;
+  endfunction
+endclass
+'''
+        top = 'module top; endmodule\n'
+        pair = example('packet') + example('header')
+        self.assertEqual(len(self.baseline(pair + top)), 2)
+        self.write('// moved\n' + example('header') + example('packet') + top)
+        self.assertEqual(self.check(0, *OPTIONS, '--baseline', 'known.json')['policyNotes'], [])
+        self.write(example('header') + example('trailer') + top)
+        r = self.check(1, *OPTIONS, '--baseline', 'known.json')
+        self.assertEqual([f['status'] for f in r['findings']], ['known-debt', 'new'])
+
     def test_new_warning_next_to_debt(self):
         self.baseline()
         line = next(line for line in BODY.splitlines() if '!=' in line)

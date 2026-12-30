@@ -30,6 +30,7 @@ struct Context {
         std::string_view bytes;
         std::vector<size_t> lines;
         std::vector<std::pair<size_t, size_t>> tokens;
+        std::map<size_t, std::string> owners;
         bool external = false;
         bool validUtf8 = true;
     };
