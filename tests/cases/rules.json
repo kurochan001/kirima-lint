@@ -1,13 +1,13 @@
 [
   {
-    "file": "shift.sv", "profile": "rtl", "id": "KL-RTL-001", "token": ">>>",
+    "file": "shift.sv", "profile": "rtl", "id": "KL-RTL-001", "token": "sample[7:0]",
     "controls": [
       ["sample[7:0]", "$signed(sample[7:0])"],
       [">>>", ">>"]
     ]
   },
   {
-    "file": "compare.sv", "profile": "tb", "id": "KL-TB-001", "token": "!=",
+    "file": "compare.sv", "profile": "tb", "id": "KL-TB-001", "token": "got != exp",
     "controls": [
       ["input logic", "input bit"],
       ["got != exp", "$isunknown({got, exp}) || (got !== exp)"],
@@ -15,7 +15,7 @@
     ]
   },
   {
-    "file": "stimulus.sv", "profile": "tb", "id": "KL-RAND-001", "token": "tr.randomize",
+    "file": "stimulus.sv", "profile": "tb", "id": "KL-RAND-001", "token": "tr.randomize()",
     "controls": [
       ["assert (tr.randomize());", "if (!tr.randomize()) $fatal(1);"],
       ["assert (tr.randomize());", "automatic bit ok = tr.randomize(); assert (ok);"]

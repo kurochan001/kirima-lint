@@ -19,7 +19,8 @@ class CliTest(CliTestCase):
                 self.assertEqual(ids(en), [case['id']])
                 self.assertEqual(ids(ja), ids(en))
                 a, b = en['findings'][0], ja['findings'][0]
-                self.assertEqual(a['location'], dict(path='input.sv', line=line, column=col))
+                self.assertEqual(a['location'], dict(path='input.sv', line=line, column=col,
+                                                     endLine=line, endColumn=col+len(case['token'])))
                 self.assertEqual(b['location'], a['location'])
                 self.assertEqual(b['evidence'], a['evidence'])
                 self.assertNotEqual(b['message'], a['message'])
@@ -65,7 +66,7 @@ endmodule
         macro, raw = result['findings']
         self.assertEqual(macro['location']['line'], 6)
         self.assertEqual(macro['relatedLocations'][0]['line'], 1)
-        self.assertEqual(raw['location']['column'], len('    /* 値 */ if (v '.encode()) + 1)
+        self.assertEqual(raw['location']['column'], len('    /* 値 */ if ('.encode()) + 1)
 
     def test_incomplete(self):
         good = self.write('module top; endmodule')

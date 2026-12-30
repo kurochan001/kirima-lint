@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Producer side of the P1 editor contract. Always inspect the original bytes."""
+import hashlib
+import json
+import unittest
+from harness import ROOT, CliTestCase, ids
+
+SAMPLES = ROOT / 'tests/editor'
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def config_digest(r):
+    settings = {name: r[name] for name in ['tool', 'profile', 'configuration']}
+    return digest(json.dumps(settings, sort_keys=True, ensure_ascii=False,
+                             separators=(',', ':')).encode())
+
+
+def span(raw, loc):
+    lines = raw.splitlines(keepends=True)
+    def at(line, col):
+        return sum(map(len, lines[:line - 1])) + col - 1
+    return raw[at(loc['line'], loc['column']):at(loc['endLine'], loc['endColumn'])].decode()
+
+
+class EditorTest(CliTestCase):
+    def test_shared_cases(self):
+        for profile, name, rule, expression in [
+                ('tb', 'tb/check.sv', 'KL-TB-001', 'got != exp'),
+                ('rtl', 'rtl/shift.sv', 'KL-RTL-001', 'sample[7:0]')]:
+            path = self.write((SAMPLES / name).read_text(), name)
+            raw = (self.work / name).read_bytes()
+            for lang in ['ja', 'en']:
+                r = self.check(1, '--profile', profile, '--lang', lang, path)
+                self.assertEqual(ids(r), [rule])
+                self.assertEqual(r['configSha256'], config_digest(r))
+                self.assertEqual(r['inputs'], [dict(path=name, sha256=digest(raw))])
+                f, = r['findings']
+                self.assertEqual(span(raw, f['location']), expression)
+                self.assertIn('example', f['evidence'])
+                self.assertTrue(f['summary'])
+                if profile == 'tb':
+                    self.assertEqual(f['location'], dict(path=name, line=3, column=9,
+                                                         endLine=3, endColumn=19))
+                    self.assertEqual(digest(raw), '6de8102efe7e6f506e4dce370bd6e0b53de7f6a834a69d3c131c0d88106f049f')
+                else:
+                    self.assertIn('sample', [span(raw, loc) for loc in f['relatedLocations']])
+
+    def test_bytes_and_multiline(self):
+        for bom in ['', '\ufeff']:
+            for newline in ['\n', '\r\n']:
+                for middle in [' ', newline+'\t']:
+                    prefix = bom+'module m; logic a,b; initial /* 注意 🐈 */ if ('
+                    expr = 'a !='+middle+'b'
+                    raw = (prefix+expr+') $error; endmodule'+newline).encode()
+                    (self.work/'input.sv').write_bytes(raw)
+                    r = self.check(1, '--profile', 'tb', 'input.sv')
+                    f, = r['findings']
+                    self.assertEqual(f['location']['column'], len(prefix.encode())+1)
+                    self.assertEqual(span(raw, f['location']), expr)
+                    self.assertEqual(r['inputs'][0]['sha256'], digest(raw))
+
+    def test_include_and_config(self):
+        src = self.write('`include "defs.svh"\nmodule top; endmodule\n')
+        header = self.write('// テスト\n', 'lib/defs.svh')
+        args = ('-Ilib', '--top', 'top', '-DMSG=あ', src)
+        r = self.check(0, *args)
+        self.assertEqual(r['inputs'], [dict(path=p, sha256=digest((self.work/p).read_bytes()))
+                                       for p in [src, header]])
+        self.assertEqual(r['configSha256'], config_digest(r))
+        self.write('// changed\n', header)
+        changed = self.check(0, *args, '--lang', 'ja')
+        self.assertNotEqual(changed['inputs'], r['inputs'])
+        self.assertEqual(changed['configSha256'], r['configSha256'])
+        altered = self.check(0, *args, '-DOTHER=1')
+        self.assertNotEqual(altered['configSha256'], r['configSha256'])
+
+    def test_physical_paths_and_macros(self):
+        s = ('`line 500 "not_the_source.sv" 0\n'
+             '`define CHECK(x,y) if (x != y) $error;\n'
+             'module m; logic a,b; initial `CHECK(a,b) endmodule\n')
+        path = self.write(s)
+        f, = self.check(1, '--profile', 'tb', path)['findings']
+        self.assertEqual(f['location']['path'], path)
+        self.assertEqual(f['location']['line'], 3)
+        self.assertNotIn('endColumn', f['location'])
+        self.assertEqual(f['location']['unmappedReason'], 'macro')
+        self.assertEqual(f['relatedLocations'][0]['line'], 2)
+
+
+if __name__ == '__main__':
+    unittest.main()
