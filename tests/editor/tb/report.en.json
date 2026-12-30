@@ -78,6 +78,22 @@
           "path": "tb/check.sv"
         }
       ],
+      "remedies": [
+        {
+          "id": "reject-unknown",
+          "intent": "Reject any X or Z.",
+          "original": "got != exp",
+          "replacement": "$isunknown({got, exp}) || (got !== exp)",
+          "sideEffect": "Matching X/Z bits also trigger the error branch."
+        },
+        {
+          "id": "match-unknown",
+          "intent": "Accept matching X and Z bits.",
+          "original": "got != exp",
+          "replacement": "got !== exp",
+          "sideEffect": "Identical unknowns can hide uninitialized data."
+        }
+      ],
       "ruleId": "KL-TB-001",
       "scope": "project",
       "severity": "warning",

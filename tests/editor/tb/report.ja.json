@@ -78,6 +78,22 @@
           "path": "tb/check.sv"
         }
       ],
+      "remedies": [
+        {
+          "id": "reject-unknown",
+          "intent": "X/Z を一つでも含めば不合格にします。",
+          "original": "got != exp",
+          "replacement": "$isunknown({got, exp}) || (got !== exp)",
+          "sideEffect": "同じ位置に同じ X/Z があってもエラーになります。"
+        },
+        {
+          "id": "match-unknown",
+          "intent": "同じ位置の同じ X/Z を一致とします。",
+          "original": "got != exp",
+          "replacement": "got !== exp",
+          "sideEffect": "両辺が同じ未初期化値のときに見逃す可能性があります。"
+        }
+      ],
       "ruleId": "KL-TB-001",
       "scope": "project",
       "severity": "warning",
