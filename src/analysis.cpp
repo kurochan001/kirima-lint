@@ -27,39 +27,6 @@ Context::Context(Report &report, SourceManager &sm, DiagnosticEngine &engine,
     }
 }
 
-Json Context::location(SourceLocation loc) const {
-    if (!loc || loc == SourceLocation::NoLocation)
-        return nullptr;
-    loc = sm.getFullyExpandedLoc(loc);
-    if (!loc || loc == SourceLocation::NoLocation)
-        return nullptr;
-    const auto line = sm.getLineNumber(loc);
-    const auto col = sm.getColumnNumber(loc);
-    if (!line || !col)
-        return nullptr;
-    Json position = {{"path", sm.getFileName(loc)}, {"line", line}, {"column", col}};
-    if (!report.opts.externalDirs.empty()) {
-        auto [it, fresh] = externalBuffers.try_emplace(loc.buffer(), false);
-        if (fresh) {
-            const auto &file = sm.getFullPath(loc.buffer());
-            for (const auto &dir : report.opts.externalDirs) {
-                std::error_code ec;
-                auto rel = std::filesystem::relative(file, dir, ec);
-                if (!ec && !rel.empty() && !rel.is_absolute() && *rel.begin() != "..") {
-                    it->second = true;
-                    break;
-                }
-            }
-        }
-        if (it->second)
-            report.externalLocations.insert(position);
-    }
-    if (report.opts.format != "text" || !report.opts.baseline.empty() ||
-        !report.opts.waivers.empty())
-        rememberSource(report.anchors, position, sm.getSourceLine(loc));
-    return position;
-}
-
 void Context::relate(Json &f, SourceLocation loc, const std::string &message) const {
     Json r = location(loc);
     if (r.is_null())
@@ -301,6 +268,8 @@ static void analyzeOne(Report &report) {
     const auto &root = compilation.getRoot();
     const auto &diagnostics = compilation.getAllDiagnostics();
     Context ctx(report, sm, engine, diagnostics);
+    for (const auto &tree : compilation.getSyntaxTrees())
+        ctx.indexSource(*tree);
     // Syntax errors can be present in the trees even if elaboration recovered.
     if (std::any_of(diagnostics.begin(), diagnostics.end(),
                     [](const Diagnostic &d) { return d.isError(); }) ||
@@ -351,6 +320,11 @@ void analyze(Report &report) {
         Report other(alternate);
         report.checks["timeOrder"] = "failed";
         analyzeOne(other);
+        for (const auto &[name, digest] : other.inputs) {
+            auto [it, added] = report.inputs.try_emplace(name, digest);
+            if (!added && it->second != digest)
+                throw std::invalid_argument("input changed between source orders: " + name);
+        }
         report.externalLocations.merge(other.externalLocations);
         if (other.failure) {
             report.fail(other.failure, "KL-TIME-ORDER",

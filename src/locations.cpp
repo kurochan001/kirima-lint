@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "analysis.h"
+#include <algorithm>
+#include <slang/syntax/SyntaxTree.h>
+
+namespace kl {
+using namespace slang;
+
+namespace {
+bool boundary(std::string_view bytes, size_t offset) {
+    return offset <= bytes.size() &&
+           (offset == bytes.size() || (static_cast<unsigned char>(bytes[offset]) & 0xc0) != 0x80);
+}
+} // namespace
+
+void Context::indexSource(const syntax::SyntaxTree &tree) {
+    for (auto id : tree.getSourceBufferIds()) {
+        const auto &path = sm.getFullPath(id);
+        if (path.empty() || !path.is_absolute() || files.contains(id))
+            continue;
+        auto &file = files[id];
+        file.path = workspacePath(path);
+        file.bytes = sm.getSourceText(id);
+        // slang owns this buffer and includes one trailing sentinel in the view.
+        if (file.bytes.ends_with('\0'))
+            file.bytes.remove_suffix(1);
+        if (!report.inputs.contains(file.path))
+            report.inputs.emplace(file.path, sha256(file.bytes));
+        file.lines.push_back(0);
+        for (size_t i = 0; i < file.bytes.size(); ++i) {
+            if (file.bytes[i] == '\r') {
+                if (i + 1 < file.bytes.size() && file.bytes[i + 1] == '\n')
+                    ++i;
+            } else if (file.bytes[i] != '\n')
+                continue;
+            file.lines.push_back(i + 1);
+        }
+        for (const auto &dir : report.opts.externalDirs) {
+            std::error_code ec;
+            auto rel = std::filesystem::relative(path, dir, ec);
+            if (!ec && !rel.empty() && !rel.is_absolute() && *rel.begin() != "..") {
+                file.external = true;
+                break;
+            }
+        }
+    }
+    // Use actual parser tokens for declarations and point diagnostics. Never
+    // guess token lengths from identifier spelling or expand a macro as source.
+    std::vector<const syntax::SyntaxNode *> pending{&tree.root()};
+    while (!pending.empty()) {
+        auto node = pending.back();
+        pending.pop_back();
+        for (auto i = node->getChildCount(); i > 0; --i) {
+            if (auto child = node->childNode(i - 1)) {
+                pending.push_back(child);
+                continue;
+            }
+            auto token = node->childToken(i - 1);
+            if (!token || token.isMissing() || token.rawText().empty())
+                continue;
+            auto loc = token.location();
+            auto file = files.find(loc.buffer());
+            if (file != files.end())
+                file->second.tokens.emplace_back(loc.offset(), token.rawText().size());
+        }
+    }
+    for (auto id : tree.getSourceBufferIds()) {
+        if (auto found = files.find(id); found != files.end())
+            std::sort(found->second.tokens.begin(), found->second.tokens.end());
+    }
+}
+
+Json Context::location(SourceLocation loc) const { return location(SourceRange(loc, {})); }
+
+Json Context::location(SourceRange range) const {
+    auto loc = range.start();
+    if (!loc || loc == SourceLocation::NoLocation)
+        return nullptr;
+    const bool macro = sm.isMacroLoc(loc);
+    loc = sm.getFullyExpandedLoc(loc);
+    if (!loc || loc == SourceLocation::NoLocation)
+        return nullptr;
+    auto found = files.find(loc.buffer());
+    if (found == files.end()) {
+        auto line = sm.getLineNumber(loc), col = sm.getColumnNumber(loc);
+        if (!line || !col)
+            return nullptr;
+        return {{"path", sm.getFileName(loc)},
+                {"line", line},
+                {"column", col},
+                {"unmappedReason", "untracked"}};
+    }
+    const auto &file = found->second;
+    auto coordinate = [&](size_t offset) {
+        auto upper = std::upper_bound(file.lines.begin(), file.lines.end(), offset);
+        return std::pair{static_cast<size_t>(upper - file.lines.begin()), offset - upper[-1] + 1};
+    };
+    const size_t start = loc.offset();
+    auto [line, column] = coordinate(start);
+    Json result = {{"path", file.path}, {"line", line}, {"column", column}};
+    auto end = range.end();
+    size_t stop = start;
+    if (end && end.buffer() == loc.buffer())
+        stop = end.offset();
+    else if (!end) {
+        auto token = std::lower_bound(file.tokens.begin(), file.tokens.end(), start,
+                                      [](auto t, size_t pos) { return t.first < pos; });
+        if (token != file.tokens.end() && token->first == start)
+            stop = start + token->second;
+    }
+    if (macro || (end && sm.isMacroLoc(end)))
+        result["unmappedReason"] = "macro";
+    else if (stop <= start || !boundary(file.bytes, start) || !boundary(file.bytes, stop))
+        result["unmappedReason"] = "no-range";
+    else {
+        auto [endLine, endColumn] = coordinate(stop);
+        result["endLine"] = endLine;
+        result["endColumn"] = endColumn;
+    }
+    if (file.external)
+        report.externalLocations.insert(result);
+    if (report.opts.format != "text" || !report.opts.baseline.empty() ||
+        !report.opts.waivers.empty())
+        rememberSource(report.anchors, result, sm.getSourceLine(loc));
+    return result;
+}
+} // namespace kl

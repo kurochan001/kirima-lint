@@ -40,19 +40,23 @@ auto sortKey(const Json &finding) {
 } // namespace
 
 Json Report::configuration() const {
-    return {{"sources", opts.sources},
-            {"timeOrder", opts.timeOrder},
-            {"timescale", opts.timescale},
-            {"externalDirs", opts.externalDirs},
-            {"top", opts.top},
-            {"synthesis", opts.synthesis},
-            {"standard", opts.standard},
-            {"defines", opts.defines},
-            {"includeDirs", opts.includes},
-            {"parameters", opts.parameters},
-            {"singleUnit", opts.singleUnit},
-            {"optionalChecks", opts.optionalChecks},
-            {"tidy", opts.tidy}};
+    Json config = {{"sources", opts.sources},
+                   {"timeOrder", opts.timeOrder},
+                   {"timescale", opts.timescale},
+                   {"externalDirs", opts.externalDirs},
+                   {"top", opts.top},
+                   {"synthesis", opts.synthesis},
+                   {"standard", opts.standard},
+                   {"defines", opts.defines},
+                   {"includeDirs", opts.includes},
+                   {"parameters", opts.parameters},
+                   {"singleUnit", opts.singleUnit},
+                   {"optionalChecks", opts.optionalChecks},
+                   {"tidy", opts.tidy}};
+    for (auto field : {"sources", "includeDirs", "externalDirs", "timeOrder"})
+        for (auto &path : config[field])
+            path = workspacePath(path.get<std::string>());
+    return config;
 }
 
 int Report::output() {
@@ -82,10 +86,25 @@ int Report::output() {
             {"policyNotes", std::move(policyNotes)},
             {"complete", complete},
             {"clean", complete && findings.empty()},
-            {"gate", exitCode == 0 ? "pass" : "fail"},
+            {"gate", !complete       ? "incomplete"
+                     : exitCode == 0 ? "pass"
+                                     : "fail"},
             {"exitCode", exitCode},
             {"checks", checks},
             {"findings", std::move(findings)}};
+        // The applied policy affects an editor run, but must never affect the
+        // fingerprint that the same policy is trying to match.
+        if (!policyFiles.empty())
+            result["configuration"]["policyFiles"] = policyFiles;
+        result["inputs"] = Json::array();
+        for (const auto &[path, hash] : inputs)
+            result["inputs"].push_back({{"path", path}, {"sha256", hash}});
+        if (complete) {
+            Json identity = {{"tool", result["tool"]},
+                             {"configuration", result["configuration"]},
+                             {"profile", opts.profile}};
+            result["configSha256"] = sha256(identity.dump());
+        }
         if (!timing.is_null())
             result["timingComparison"] = timing;
         std::cout << result.dump(2, ' ', false, Json::error_handler_t::replace) << '\n';

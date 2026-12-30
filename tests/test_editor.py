@@ -77,6 +77,22 @@ class EditorTest(CliTestCase):
         altered = self.check(0, *args, '-DOTHER=1')
         self.assertNotEqual(altered['configSha256'], r['configSha256'])
 
+    def test_policy_identity_is_separate_from_fingerprints(self):
+        name = self.write((SAMPLES / 'rtl/shift.sv').read_text())
+        raw = self.invoke('--format', 'baseline', name).stdout
+        base = self.write(raw, 'base.json')
+        plain = self.check(1, name)
+        r = self.check(0, name, '--baseline', base)
+        self.assertEqual(r['configuration']['policyFiles']['baseline'],
+                         dict(path=base, sha256=digest(raw.encode())))
+        self.assertEqual(r['configSha256'], config_digest(r))
+        self.assertNotEqual(plain['configSha256'], r['configSha256'])
+        self.write(raw + '\n', base)
+        changed = self.check(0, name, '--baseline', base)
+        self.assertNotEqual(changed['configSha256'], r['configSha256'])
+        self.assertEqual(changed['findings'], r['findings'])
+        self.assertEqual(r['findings'][0]['status'], 'known-debt')
+
     def test_physical_paths_and_macros(self):
         s = ('`line 500 "not_the_source.sv" 0\n'
              '`define CHECK(x,y) if (x != y) $error;\n'

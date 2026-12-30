@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
+#include <filesystem>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <set>
@@ -12,6 +13,8 @@ namespace kl {
 using Json = nlohmann::json;
 using Strings = std::vector<std::string>;
 
+std::string sha256(std::string_view bytes);
+std::string workspacePath(const std::filesystem::path &input);
 struct Options {
     std::string profile = "rtl";
     std::string language = "en";
@@ -47,9 +50,11 @@ struct Report {
     Json checks = {{"compilation", "skipped"}, {"analysis", "skipped"}, {"rules", "skipped"}};
     int failure = 0;
     Anchors anchors;
+    std::map<std::string, std::string> inputs;
     std::set<Json> externalLocations;
     std::map<Json, TimeObservation> delays;
     Json timing;
+    Json policyFiles = Json::object();
     Json policyNotes = Json::array();
     Json candidate = Json::array();
     Json configuration() const;

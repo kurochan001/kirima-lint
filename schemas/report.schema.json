@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kirima-lint:report:1",
   "type": "object",
-  "required": ["schema","tool","profile","configuration","complete","clean","gate","exitCode","checks","findings"],
+  "required": ["schema","tool","profile","inputs","configuration","complete","clean","gate","exitCode","checks","findings"],
   "properties": {
     "schema": {"const": "kirima-lint.report/1"},
     "tool": {
@@ -16,9 +16,16 @@
     },
     "profile": {"enum": ["rtl","tb","mixed"]},
     "configuration": {"type": "object", "required": ["sources","top","standard","defines","includeDirs"]},
+    "inputs": {
+      "type":"array", "uniqueItems":true,
+      "items":{"type":"object","required":["path","sha256"],"properties":{
+        "path":{"type":"string","minLength":1}, "sha256":{"$ref":"#/$defs/sha256"}
+      }}
+    },
+    "configSha256": {"$ref":"#/$defs/sha256"},
     "complete": {"type": "boolean"},
     "clean": {"type": "boolean"},
-    "gate": {"enum": ["pass","fail"]},
+    "gate": {"enum": ["pass","fail","incomplete"]},
     "exitCode": {"enum": [0,1,2,3]},
     "checks": {
       "type": "object",
@@ -57,15 +64,28 @@
     "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}
   },
   "allOf": [
-    {"if": {"properties": {"exitCode":{"const":0}}}, "then":{"properties":{"gate":{"const":"pass"}}}, "else":{"properties":{"gate":{"const":"fail"}}}},
-    {"if": {"properties": {"exitCode":{"enum":[2,3]}}}, "then":{"properties":{"complete":{"const":false},"clean":{"const":false}}}, "else":{"properties":{"complete":{"const":true}}}},
+    {"if":{"properties":{"exitCode":{"const":0}}},"then":{"properties":{"gate":{"const":"pass"}}}},
+    {"if":{"properties":{"exitCode":{"const":1}}},"then":{"properties":{"gate":{"const":"fail"}}}},
+    {"if":{"properties":{"exitCode":{"enum":[2,3]}}},
+     "then":{"properties":{"complete":{"const":false},"clean":{"const":false},"gate":{"const":"incomplete"}}},
+     "else":{"required":["configSha256"],"properties":{"complete":{"const":true},"inputs":{"minItems":1}}}},
     {"if": {"properties": {"clean":{"const":true}}}, "then":{"properties":{"exitCode":{"const":0},"findings":{"maxItems":0}}}}
   ],
   "$defs": {
+    "sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"},
     "fingerprint": {"type":"string","pattern":"^[0-9a-f]{32}$"},
     "location": {
       "type":"object", "required":["path","line","column"],
-      "properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":1},"column":{"type":"integer","minimum":1}}
+      "properties":{
+        "path":{"type":"string","minLength":1},
+        "line":{"type":"integer","minimum":1},"column":{"type":"integer","minimum":1},
+        "endLine":{"type":"integer","minimum":1},"endColumn":{"type":"integer","minimum":1},
+        "unmappedReason":{"enum":["macro","untracked","no-range"]}
+      },
+      "oneOf":[
+        {"required":["endLine","endColumn"],"not":{"required":["unmappedReason"]}},
+        {"required":["unmappedReason"],"not":{"anyOf":[{"required":["endLine"]},{"required":["endColumn"]}]}}
+      ]
     },
     "finding": {
       "type":"object",
@@ -79,6 +99,7 @@
         "scope":{"enum":["project","external"]},
         "origin":{"enum":["kirima-lint","slang","slang-tidy"]},
         "severity":{"enum":["advice","warning","error"]},
+        "summary":{"type":"string","minLength":1},
         "confidence":{"enum":["low","medium","high"]},
         "message":{"type":"string","minLength":1},
         "location":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/location"}]},

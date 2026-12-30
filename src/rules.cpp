@@ -5,11 +5,13 @@
 #include <slang/ast/ASTVisitor.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
 #include <slang/ast/expressions/ConversionExpression.h>
+#include <slang/ast/expressions/LiteralExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/expressions/SelectExpressions.h>
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/PortSymbols.h>
+#include <slang/syntax/AllSyntax.h>
 
 namespace kl {
 using namespace slang;
@@ -427,6 +429,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                          {"sourceType", part->value().type->toString()},
                          {"selectedType", part->type->toString()},
                          {"effectiveType", left.type->toString()}};
+        if (part->type->getBitWidth() == 8 && left.type->getBitWidth() == 8) {
+            auto amount = expr.right().unwrapImplicitConversions().as_if<IntegerLiteral>();
+            if (amount && !amount->getValue().hasUnknown() && bool(amount->getValue() == 1))
+                evidence["example"] = {
+                    {"input", "8'h80"}, {"result", "8'h40"}, {"signedResult", "8'hc0"}};
+        }
         if (!first(site, "KL-RTL-001", evidence))
             return;
         auto &f = report.add(
@@ -436,7 +444,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 "the slice with $signed before shifting. For zero fill use >>.",
                 "部分選択で符号が失われ、>>> はゼロ埋めします。符号拡張するならシフト前に $signed "
                 "で変換し、ゼロ埋めなら >> を使います。"),
-            ctx.location(site));
+            ctx.location(part->sourceRange));
+        f["summary"] = report.local("Unsigned part-select shifts in zeros.",
+                                    "部分選択後の右シフトはゼロ埋めになります。");
         details(f, site, std::move(evidence));
         ctx.relate(f, part->sourceRange.start(),
                    report.local("unsigned part-select", "符号なしの部分選択"));
@@ -457,7 +467,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                                     "Generate stimulus before the assertion and check for failure.",
                                     "アサーション式の評価を省くと乱数生成も消える可能性があります。"
                                     "生成を式の外に移し、失敗を検査してください。"),
-                       ctx.location(site));
+                       ctx.location(call.syntax ? call.syntax->sourceRange() : call.sourceRange));
         f["confidence"] = "medium";
         details(f, site, std::move(evidence));
         ctx.relate(f, assertion->sourceRange.start(),
@@ -490,7 +500,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                                           "Use local:: to reference the caller's variable.",
                                           "両辺が同じ乱数生成対象のメンバーを参照しています。呼び出"
                                           "し側の変数を指定するには local:: を使います。"),
-                             ctx.location(site));
+                             ctx.location(expr.opRange));
         details(f, site, std::move(evidence));
         ctx.relate(f, a->location, report.local("left operand", "左辺"));
         ctx.relate(f, b->location, report.local("right operand", "右辺"));
@@ -560,7 +570,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                     "$isunknown to reject all X/Z values, or use !== to accept matching X/Z bits.",
                     "!= が X になるとエラー処理に入りません。X/Z を禁止するなら両辺を $isunknown "
                     "で調べ、同じ X/Z を一致とするなら !== を検討します。"),
-            ctx.location(site));
+            ctx.location(cmp.sourceRange));
+        f["summary"] = report.local("An X result skips the error branch.",
+                                    "比較結果が X になるとエラーを見逃します。");
         details(f, site, std::move(evidence));
         for (auto operand : {&a, &b}) {
             if (auto symbol = operand->getSymbolReference(); symbol && operand->type->isFourState())

@@ -12,7 +12,7 @@ kirima-lint は、合成用の Verilog / SystemVerilog RTL と検証用 SystemVe
 
 ## ビルドと実行
 
-CMake 3.28 以降、C++20 対応コンパイラ、Python 3.9 以降、Git が必要です。初回の構成時に固定版の slang と依存ライブラリをダウンロードします。
+CMake 3.28 以降、C++20 対応コンパイラ、Python 3.9 以降、Git が必要です。入力の SHA-256 計算には macOS で CommonCrypto、それ以外では OpenSSL の開発用ファイル（Ubuntu では `libssl-dev`）を使います。初回の構成時に固定版の slang と依存ライブラリをダウンロードします。
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

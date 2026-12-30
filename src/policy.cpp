@@ -30,19 +30,9 @@ std::string digest(std::string_view bytes) {
     return out.str();
 }
 
-std::string relativePath(const std::string &path) {
-    std::filesystem::path value(path);
-    if (value.is_absolute())
-        value = value.lexically_proximate(std::filesystem::current_path());
-    return value.lexically_normal().generic_string();
-}
-
 std::string configId(const Report &r) {
-    Json config = r.configuration();
-    for (auto field : {"sources", "includeDirs", "timeOrder", "externalDirs"})
-        for (auto &p : config.at(field))
-            p = relativePath(p.get<std::string>());
-    return digest(Json::array({ruleset, KL_SLANG_REVISION, r.opts.profile, config}).dump());
+    return digest(
+        Json::array({ruleset, KL_SLANG_REVISION, r.opts.profile, r.configuration()}).dump());
 }
 
 std::string fingerprint(const Json &f, const Anchors &anchors, const std::string &config) {
@@ -59,6 +49,8 @@ std::string fingerprint(const Json &f, const Anchors &anchors, const std::string
     auto evidence = f.at("evidence");
     // The outer declaration is already among the related positions. Do not key on line numbers.
     evidence.erase("outerDeclaration");
+    if (f.at("ruleId") == "KL-RTL-001")
+        evidence.erase("example"); // Illustrative values do not identify the diagnostic.
     Json key = Json::array(
         {f.at("ruleId"), f.at("severity"), primary, evidence, f.value("instances", Json::array())});
     if (f.at("ruleId") == "slang/dynamic-cast-const") {
@@ -97,7 +89,7 @@ bool expired(const std::string &s, sys_days today) {
     return sys_days(date) < today;
 }
 
-Json parseDocument(std::istream &input) {
+Json parseDocument(const std::string &input) {
     // A repeated key must not silently override a reviewed value.
     std::vector<std::set<std::string>> objects;
     return Json::parse(input, [&](int depth, Json::parse_event_t event, Json &item) {
@@ -114,19 +106,27 @@ Json parseDocument(std::istream &input) {
     });
 }
 
-void readEntries(Entries &entries, const std::string &file, bool waivers, sys_days today) {
+void readEntries(Entries &entries, Json &files, const std::string &file, bool waivers,
+                 sys_days today) {
     if (file.empty())
         return;
     std::error_code ec;
     if (!std::filesystem::is_regular_file(file, ec))
         throw std::invalid_argument("cannot open " + file);
-    std::ifstream input(file);
+    std::ifstream input(file, std::ios::binary);
     if (!input)
         throw std::invalid_argument("cannot read " + file);
     try {
-        auto doc = parseDocument(input);
+        std::ostringstream raw;
+        raw << input.rdbuf();
+        if (!raw || input.bad())
+            throw std::invalid_argument("cannot read file");
+        auto bytes = std::move(raw).str();
+        auto doc = parseDocument(bytes);
+        files[waivers ? "waivers" : "baseline"] = {{"path", workspacePath(file)},
+                                                   {"sha256", sha256(bytes)}};
         auto schema = waivers ? "kirima-lint.waivers/1" : "kirima-lint.baseline/1";
-        if (input.bad() || !doc.is_object() || doc.size() != 2 || doc.at("schema") != schema ||
+        if (!doc.is_object() || doc.size() != 2 || doc.at("schema") != schema ||
             !doc.at("entries").is_array())
             throw std::invalid_argument("unexpected schema or fields");
         for (const auto &record : doc.at("entries")) {
@@ -167,9 +167,7 @@ void rememberSource(Anchors &anchors, const Json &loc, std::string_view line) {
     if (column <= begin)
         return;
     auto trimmed = line.substr(begin, line.find_last_not_of(" \t") - begin + 1);
-    auto anchor = digest(Json::array({relativePath(loc.at("path").get<std::string>()),
-                                      column - begin, digest(trimmed)})
-                             .dump());
+    auto anchor = digest(Json::array({loc.at("path"), column - begin, digest(trimmed)}).dump());
     auto [it, inserted] = anchors.try_emplace(loc, anchor);
     if (!inserted && it->second != anchor)
         it->second.clear();
@@ -179,8 +177,8 @@ void Report::applyPolicy() {
     Entries entries;
     const auto today = floor<days>(system_clock::now());
     try {
-        readEntries(entries, opts.baseline, false, today);
-        readEntries(entries, opts.waivers, true, today);
+        readEntries(entries, policyFiles, opts.baseline, false, today);
+        readEntries(entries, policyFiles, opts.waivers, true, today);
     } catch (const std::invalid_argument &e) {
         fail(2, "KL-POLICY", local("Invalid policy: ", "指摘管理ファイルのエラー: ") + e.what());
         return;

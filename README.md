@@ -12,7 +12,7 @@ kirima-lint is a static analysis tool under development for synthesizable Verilo
 
 ## Build and run
 
-Use CMake 3.28 or later, a C++20 compiler, Python 3.9 or later and Git. The first configure step downloads a pinned slang revision and dependencies.
+Use CMake 3.28 or later, a C++20 compiler, Python 3.9 or later and Git. SHA-256 uses CommonCrypto on macOS and OpenSSL development files (`libssl-dev` on Ubuntu) elsewhere. The first configure step downloads a pinned slang revision and dependencies.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

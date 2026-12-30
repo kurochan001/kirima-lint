@@ -7,6 +7,9 @@
 #include <slang/diagnostics/DiagnosticEngine.h>
 #include <slang/text/SourceManager.h>
 
+namespace slang::syntax {
+class SyntaxTree;
+}
 namespace slang::analysis {
 class AnalysisManager;
 }
@@ -22,7 +25,16 @@ class Symbol;
 namespace kl {
 struct Context {
     Report &report;
-    mutable std::map<slang::BufferID, bool> externalBuffers;
+    struct File {
+        std::string path;
+        std::string_view bytes;
+        std::vector<size_t> lines;
+        std::vector<std::pair<size_t, size_t>> tokens;
+        bool external = false;
+    };
+    std::map<slang::BufferID, File> files;
+    void indexSource(const slang::syntax::SyntaxTree &tree);
+    Json location(slang::SourceRange range) const;
     slang::SourceManager &sm;
     slang::DiagnosticEngine &engine;
     Context(Report &report, slang::SourceManager &sm, slang::DiagnosticEngine &engine,
