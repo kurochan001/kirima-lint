@@ -6,7 +6,7 @@
 
 [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan) · [English](README.md) · [Development plan](docs/PLAN.md)
 
-[保存済み報告の照合](docs/EDITOR.ja.md) · [解析設定を再利用する](docs/CONFIG.ja.md) · [回帰試験前の判定](docs/GATE.ja.md) · [SARIF](docs/SARIF.ja.md) · [指摘のレビュー](docs/REVIEW.ja.md)
+[開発の現在地](docs/PLAN.ja.md#prototype-status) · [保存済み報告の照合](docs/EDITOR.ja.md) · [解析設定を再利用する](docs/CONFIG.ja.md) · [回帰試験前の判定](docs/GATE.ja.md) · [SARIF](docs/SARIF.ja.md) · [指摘のレビュー](docs/REVIEW.ja.md)
 
 kirima-lint は、合成用の Verilog / SystemVerilog RTL と検証用 SystemVerilog を対象とする静的検査ツールです。コンパイルが通っても、意図と違う回路になったり、テストが不具合を見逃したりする記述を実行前に指摘することを目指します。
 

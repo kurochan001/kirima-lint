@@ -2,11 +2,23 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Draft 0.3 · 2026-12-30 · Analysis prototype in development**
+**Draft 0.4 · 2026-12-30 · Development build available from source**
 
-kirima-lint is a proposed static analysis tool for Verilog and SystemVerilog RTL intended for synthesis and for SystemVerilog verification code. It aims to flag code that compiles but may behave differently from what the author intended.
+kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and SystemVerilog verification code. It flags code that compiles but may behave differently from what the author intended. See the [build instructions](../README.md) and [rule specifications](rules/README.md).
 
-See the [README](../README.md) for the build instructions and current capabilities and the [rule specifications](rules/README.md) for scope. This plan includes proposed commands and integrations.
+<a name="prototype-status"></a>
+
+## Current implementation and next checks
+
+| Phase | Available in this repository | Next checks |
+|---|---|---|
+| P0–P3 | Four initial rules, [decisions on 11 priority items](rules/README.md), [reproducible settings](CONFIG.md), [known debt and time-limited waivers](POLICY.md) | Check Linux and macOS build results and review existing entries against current fingerprints before a trial release |
+| P1–P5 editor integration | [Bilingual fixtures and reference reader](EDITOR.md), [SARIF](SARIF.md) and mixed-project change previews | Run the [shared VS Code checks](#vscode-plan) for highlighting, declaration links, stale results, cancellation and rechecking |
+| P4 | Opt-in UVM, SVA and coverage checks, [two reproducible public project trials](EVALUATION.md) | Both analyses completed and failed the gate on existing warnings. Review outstanding findings by rule. Defer item 29 until there is evidence for a specific environment |
+| P5–P6 | [Pre-regression lint gate](GATE.md) and [single-finding review](REVIEW.md) | Verify consumption by regress and kirima-db and evaluate proposed changes on independent cases |
+| P7 | Four experiments on process transfers, resets, reads before assignment and objections | Keep these disabled by default and assess accuracy on naturally occurring findings |
+
+The exit criteria in §6 guide future decisions. Track prototype tests and confirmation in external tools separately.
 
 ## 1. Who needs what information?
 
@@ -159,46 +171,51 @@ Pin the source order, compilation units, language version, top, include search o
 Style checks are opt-in. Use external libraries for name resolution and tally findings inside them separately by default. Always report loading errors. For macros, use the invocation as the primary location and the definition as a related location.
 
 ```bash
-# Examples. Some options are planned.
-kirima-lint --profile rtl --top fifo -f rtl.f
-kirima-lint --profile tb --top tb_top -f tb.f --lang ja --format json
-kirima-lint --profile mixed --config lint.toml --baseline baseline.json --format sarif
+cd tests/editor
+../../build/kirima-lint --profile rtl --top shift_example rtl/shift.sv
+../../build/kirima-lint --profile tb tb/check.sv --lang ja --format json
+../../build/kirima-lint --config project/lint.toml --format sarif
 ```
 
 <a name="lint-report"></a>
 
 ### Sample output
 
-Save the `check_example` module from §2 as `tb/check.sv` in UTF-8 without a BOM, with LF after every line including the last. In this proposed report, the range covers exactly `got != exp` on line 3.
-
-```text
-tb/check.sv:3:9: warning [KL-TB-001] A four-state comparison may miss a mismatch.
-  Evidence  got is four-state. If the comparison returns X, the error branch does not run.
-  Check     Should any X/Z be an error? Should identical X/Z values match?
-```
+All three commands return 1 because of warnings. The second reports only `got != exp` on line 3 of [tb/check.sv](../tests/editor/tb/check.sv). The following fields come from the [full English report](../tests/editor/tb/report.en.json) generated with `--lang en`.
 
 ```json
 {
   "schema": "kirima-lint.report/1",
   "profile": "tb",
-  "inputs": [
-    { "path": "tb/check.sv", "sha256": "6de8102efe7e6f506e4dce370bd6e0b53de7f6a834a69d3c131c0d88106f049f" }
-  ],
   "complete": true,
   "clean": false,
   "gate": "fail",
+  "exitCode": 1,
   "findings": [
     {
       "ruleId": "KL-TB-001",
-      "origin": "kirima-lint",
       "severity": "warning",
-      "confidence": "high",
+      "summary": "An X result skips the error branch.",
       "location": {
-        "path": "tb/check.sv",
-        "line": 3, "column": 9, "endLine": 3, "endColumn": 19
+        "column": 9,
+        "endColumn": 19,
+        "endLine": 3,
+        "line": 3,
+        "path": "tb/check.sv"
       },
-      "message": "A four-state comparison may miss a mismatch.",
-      "evidence": { "operator": "!=", "operand": "got", "fourState": true, "example": "8'b0000_000x != 8'b0000_0000 → X" },
+      "evidence": {
+        "example": {
+          "leftValue": "8'b0000000x",
+          "lhs": "got",
+          "result": "1'bx",
+          "rhs": "exp",
+          "rightValue": "8'b00000000"
+        },
+        "fourState": true,
+        "leftType": "logic[7:0]",
+        "operator": "!=",
+        "rightType": "logic[7:0]"
+      },
       "status": "new"
     }
   ]
@@ -207,12 +224,12 @@ tb/check.sv:3:9: warning [KL-TB-001] A four-state comparison may miss a mismatch
 
 - Use `KL-<area>-<number>` for IDs. Never reuse a retired number. For each rule, record applicability, exceptions, positive and negative examples, potential side effects of fixes, the standard edition and verified clause numbers. Cite the source of project-specific conventions.
 - Proposed severity levels are `error`, `warning` and `advice`. Confidence levels are `high`, `medium` and `low`. Confidence reflects the strength of the evidence for the detection conditions. It does not estimate the likelihood of intent or harm. English and Japanese output should share IDs and verdicts and retain the evidence, related locations and steps to check each finding.
-- The JSON above is an excerpt. The full report should also include tool and rule set versions, configuration, input identifiers, analysis scope, reasons for skipped checks and original diagnostic IDs. When writing JSON or SARIF to standard output, send progress to standard error. Verify conversion to SARIF 2.1.0.
+- The [JSON schema](../schemas/report.schema.json) also covers tool and ruleset versions, configuration, input identities and execution status. Tests compare results with [SARIF 2.1.0](SARIF.md).
 
 ### Locating a finding in the editor
 
 - Resolve `path` relative to the selected workspace folder. Lines and UTF-8 byte columns start at 1. Include the start and exclude the end. A tab occupies one byte, a leading UTF-8 BOM occupies three bytes on line 1 and CRLF counts as one line break. Use only character boundaries. Convert both ends to the editor's UTF-16 offsets after verifying the source.
-- For each source and its dependencies, record the SHA-256 of the exact file bytes in `inputs`. The full report also carries `configSha256` for the effective configuration. In P0, specify its serialization and a test vector covering source order, top, defines, include search order, parameters and rule settings. Compare with the configuration digest pinned for the selected run and check all input hashes locally.
+- Record the SHA-256 of each input byte sequence, including headers, in `inputs`. Use `configSha256` for the effective configuration. Follow the [serialization and verification procedure](EDITOR.md) to check the selected run against local files.
 - If the configuration, inputs or range cannot be verified, keep the finding in the report and omit the editor mark and fix. Preserve the original coordinates for review.
 
 ### Known findings, waivers and exit codes

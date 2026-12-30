@@ -2,11 +2,23 @@
 
 [English](PLAN.md) · [README](../README.ja.md)
 
-**草案 0.3 ｜ 2026-12-30 ｜ 解析基盤の試作中**
+**草案 0.4 ｜ 2026-12-30 ｜ ソースから試せる開発版**
 
-kirima-lint は、合成を想定した Verilog / SystemVerilog RTL と、検証用 SystemVerilog を対象にした静的検査ツールです。コンパイルが通る記述でも、実際の意味が書き手の意図と食い違いやすい箇所を、実行前に知らせます。
+kirima-lint は合成用の Verilog / SystemVerilog RTL と検証用 SystemVerilog を検査します。コンパイルが通っても設計やテストの意図と食い違う記述を、実行前に指摘します。[ビルドと実行](../README.ja.md)と[規則票](rules/README.ja.md)に実装範囲をまとめています。
 
-[README](../README.ja.md) に現在のビルド手順と機能、[規則票](rules/README.ja.md) に検査の範囲を記載しています。以下は開発計画であり、未実装のコマンドと連携案を含みます。
+<a name="prototype-status"></a>
+
+## 現在地と次の確認
+
+| 段階 | このリポジトリで試せるもの | 次の確認 |
+|---|---|---|
+| P0〜P3 | 基本 4 規則、[優先 11 項目の判断](rules/README.ja.md)、[構成の固定](CONFIG.ja.md)、[既知の指摘と期限付き除外](POLICY.ja.md) | 試用版に向けて、Linux と macOS のビルド結果、過去の登録と新しい識別子の対応を確認 |
+| P1〜P5 のエディター連携 | [日英の保存例と読み取りツール](EDITOR.ja.md)、[SARIF](SARIF.ja.md)、混在プロジェクトの修正プレビュー | [VS Code との共通試験](#vscode-plan)で波線、宣言への移動、再編集後の表示、修正の取消と再検査を確認 |
+| P4 | UVM・SVA・カバレッジの選択式検査、[公開 2 案件の再現試験](EVALUATION.ja.md) | 両方とも解析完了、既存の警告で不合格。未判定の指摘を規則ごとに確認。検査計画 29 は環境ごとの裏付けが得られるまで保留 |
+| P5〜P6 | [回帰試験前の lint 判定](GATE.ja.md)、[1 件ごとのレビュー](REVIEW.ja.md) | regress と kirima-db での取り込み、独立した事例での修正候補の評価 |
+| P7 | 複数プロセス間の受け渡し、リセット、代入前の読み出し、objection の実験規則 4 件 | 既定では無効。自然に発生した指摘で検出精度を評価 |
+
+第 6 節の完了条件は今後の判断基準です。試作を確認した段階と、外部ツールでの連携確認を分けて記録します。
 
 ## 1. 誰に何を伝えるか
 
@@ -159,46 +171,51 @@ flowchart TD
 スタイル検査は明示的に有効にします。外部ライブラリは名前解決に使い、内部の注意は既定で集計を分けます。読み込みエラーは隠しません。マクロは呼び出し元を主位置、定義元を関連位置として示します。
 
 ```bash
-# Examples. Some options are planned.
-kirima-lint --profile rtl --top fifo -f rtl.f
-kirima-lint --profile tb --top tb_top -f tb.f --lang ja --format json
-kirima-lint --profile mixed --config lint.toml --baseline baseline.json --format sarif
+cd tests/editor
+../../build/kirima-lint --profile rtl --top shift_example rtl/shift.sv
+../../build/kirima-lint --profile tb tb/check.sv --lang ja --format json
+../../build/kirima-lint --config project/lint.toml --format sarif
 ```
 
 <a name="lint-report"></a>
 
 ### 出力例
 
-第 2 節の `check_example` モジュールを `tb/check.sv` に保存する例です。UTF-8（BOM なし）で最終行も含め各行を LF で終えます。次の診断案は 3 行目の `got != exp` だけを指します。
-
-```text
-tb/check.sv:3:9: warning [KL-TB-001] X/Z を含む比較で不一致を見逃す可能性があります。
-  根拠  got は 4 値です。比較結果が X のとき、if のエラー処理には入りません。
-  確認  X/Z を禁止しますか。同じ X/Z は一致としますか。
-```
+上の 3 コマンドは警告があるため終了値 1 です。2 番目のコマンドは [tb/check.sv](../tests/editor/tb/check.sv) の 3 行目の `got != exp` だけを指摘します。以下は[保存済みの完全な JSON](../tests/editor/tb/report.ja.json)から、表示に使う項目を抜き出したものです。
 
 ```json
 {
   "schema": "kirima-lint.report/1",
   "profile": "tb",
-  "inputs": [
-    { "path": "tb/check.sv", "sha256": "6de8102efe7e6f506e4dce370bd6e0b53de7f6a834a69d3c131c0d88106f049f" }
-  ],
   "complete": true,
   "clean": false,
   "gate": "fail",
+  "exitCode": 1,
   "findings": [
     {
       "ruleId": "KL-TB-001",
-      "origin": "kirima-lint",
       "severity": "warning",
-      "confidence": "high",
+      "summary": "比較結果が X になるとエラーを見逃します。",
       "location": {
-        "path": "tb/check.sv",
-        "line": 3, "column": 9, "endLine": 3, "endColumn": 19
+        "column": 9,
+        "endColumn": 19,
+        "endLine": 3,
+        "line": 3,
+        "path": "tb/check.sv"
       },
-      "message": "A four-state comparison may miss a mismatch.",
-      "evidence": { "operator": "!=", "operand": "got", "fourState": true, "example": "8'b0000_000x != 8'b0000_0000 → X" },
+      "evidence": {
+        "example": {
+          "leftValue": "8'b0000000x",
+          "lhs": "got",
+          "result": "1'bx",
+          "rhs": "exp",
+          "rightValue": "8'b00000000"
+        },
+        "fourState": true,
+        "leftType": "logic[7:0]",
+        "operator": "!=",
+        "rightType": "logic[7:0]"
+      },
       "status": "new"
     }
   ]
@@ -207,12 +224,12 @@ tb/check.sv:3:9: warning [KL-TB-001] X/Z を含む比較で不一致を見逃す
 
 - ID は `KL-分野-連番` とし、廃止した番号を再利用しません。規則ごとに適用条件、例外、検出例、対照例、修正の副作用、参照規格の版と確認済みの節番号を記録します。プロジェクト固有の規約はその出典を示します。
 - 重大度は `error`、`warning`、`advice` の三段階、確信度は `high`、`medium`、`low` の三段階を提案します。確信度は検出条件の裏取りの強さです。意図や実害を予測する確率とは区別します。日英で ID と判定を共通にし、根拠・関連位置・確認手順を保持します。
-- JSON にはツール版、ルールセット版、構成、入力の識別情報、検査範囲、未実行理由、発生元の ID も含めます。上は抜粋です。JSON や SARIF を標準出力へ出すときは、進捗を標準エラーへ分けます。SARIF は 2.1.0 への変換を検証します。
+- [JSON の定義](../schemas/report.schema.json)にはツール版、ルールセット版、構成、入力の識別情報、検査の実行状態も含めます。[SARIF 2.1.0](SARIF.ja.md)との照合も行います。
 
 ### エディターで指摘箇所を特定する方法
 
 - `path` は選択したワークスペースフォルダーからの相対パスです。行と UTF-8 のバイト単位の列は 1 から数え、開始位置を含み終了位置を含まない範囲を指定します。タブは 1 バイト、ファイル先頭の UTF-8 BOM は 1 行目の 3 バイト、CRLF は 1 改行として数えます。両端が文字の境界にあることとソースの一致を確認してから、エディター用に UTF-16 の位置へ変換します。
-- インクルードしたファイルも含め、各入力のバイト列から求めた SHA-256 を `inputs` に記録します。完全な報告には実効構成の `configSha256` も含めます。P0 でソース順、トップ、マクロ定義、インクルード検索順、パラメータ、規則の設定を含めた構成の直列化方法とテストデータを定めます。選んだ実行で固定した構成のハッシュと照合し、全入力のハッシュも手元で確認します。
+- ヘッダーを含む各入力のバイト列の SHA-256 を `inputs` に記録し、実効構成のハッシュを `configSha256` に記録します。[構成の直列化と照合手順](EDITOR.ja.md)に従い、選択した実行と手元の入力を照合します。
 - 構成、入力、範囲のいずれかを照合できなければ、エディターでの強調表示と修正を見送ります。報告には確認用に元の座標と指摘を残します。
 
 ### 既知の指摘・除外・終了コード
