@@ -4,6 +4,17 @@ project(kirima_lint VERSION 0.1.0 LANGUAGES CXX)
 
 include(CTest)
 include(FetchContent)
+
+option(KL_SANITIZE "Instrument the CLI and source-built dependencies with ASan and UBSan" OFF)
+if(KL_SANITIZE)
+    if(MSVC OR NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        message(FATAL_ERROR "KL_SANITIZE requires GCC or Clang with sanitizer runtimes")
+    endif()
+    add_compile_options(-O1 -fno-omit-frame-pointer -fsanitize=address,undefined
+                        -fno-sanitize-recover=all)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 set(SLANG_INCLUDE_TESTS OFF CACHE BOOL "")
 set(SLANG_INCLUDE_INSTALL OFF CACHE BOOL "")
 option(KL_WITH_TIDY "Link the pinned slang-tidy checks" ON)
@@ -25,9 +36,12 @@ if(NOT TARGET tomlplusplus::tomlplusplus)
     find_package(tomlplusplus 3.4 CONFIG REQUIRED)
 endif()
 
-add_executable(kirima-lint src/main.cpp src/config.cpp src/options.cpp src/report.cpp src/sarif.cpp src/policy.cpp
-               src/analysis.cpp src/casts.cpp src/identity.cpp src/locations.cpp src/flow.cpp src/sequential.cpp src/format.cpp src/optional.cpp src/structure.cpp src/tb_optional.cpp
-               src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp src/rules.cpp)
+add_executable(kirima-lint
+    src/main.cpp src/config.cpp src/options.cpp
+    src/report.cpp src/sarif.cpp src/policy.cpp src/identity.cpp src/locations.cpp
+    src/analysis.cpp src/casts.cpp src/flow.cpp src/format.cpp src/rules.cpp
+    src/optional.cpp src/sequential.cpp src/structure.cpp src/tb_optional.cpp
+    src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
 set_target_properties(kirima-lint PROPERTIES

@@ -45,6 +45,18 @@ Use e.g. `--tidy NoCaseX` to run a slang-tidy check on the same analysis. Advice
 
 Use `--baseline` for known debt and `--waivers` for time-limited exceptions. See [first review and differential checks](docs/POLICY.md) for examples.
 
+### Sanitizer builds
+
+With Clang or GCC and the corresponding runtimes, enable AddressSanitizer and UndefinedBehaviorSanitizer for the CLI and dependencies built from source. Use a separate build directory. The macOS CI configuration uses these options.
+
+```bash
+cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Release -DKL_SANITIZE=ON -DKL_WITH_TIDY=OFF
+cmake --build build-sanitize --parallel 3
+ctest --test-dir build-sanitize --output-on-failure
+```
+
+The CLI reports an internal failure (exit 3) if slang loses the configured language version, top, parameter overrides or default time scale. Run the [CLI regressions](tests/test_cli.py) when changing build settings.
+
 ## When would it help?
 
 Consider this comparison in a scoreboard.

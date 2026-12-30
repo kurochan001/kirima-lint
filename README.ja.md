@@ -45,6 +45,18 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
 
 既知の指摘は `--baseline`、期限付きの除外は `--waivers` で管理します。[初回のレビューと差分検査](docs/POLICY.ja.md)に設定例があります。
 
+### メモリ検査を含める場合
+
+Clang または GCC と対応ランタイムのある環境では、AddressSanitizer と UndefinedBehaviorSanitizer を有効にして CLI とソースからビルドする依存関係を検査できます。通常のビルドと分けてください。macOS の CI 設定ではこの組み合わせを使います。
+
+```bash
+cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Release -DKL_SANITIZE=ON -DKL_WITH_TIDY=OFF
+cmake --build build-sanitize --parallel 3
+ctest --test-dir build-sanitize --output-on-failure
+```
+
+解析に指定した言語版、トップ、パラメーター、時間単位が slang の実効設定に反映されない場合は、内部エラー（終了値 3）として扱います。ビルド条件を変えたときは [CLI の回帰試験](tests/test_cli.py)も実行してください。
+
 ## どんなときに役立つか
 
 例えば、スコアボードに次の比較があるとします。
