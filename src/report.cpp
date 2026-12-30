@@ -68,6 +68,8 @@ int Report::output() {
         bool external = externalLocations.contains(f.at("location"));
         f["scope"] = external ? "external" : "project";
         externalCount += external;
+        if (failure || external || f["status"] != "new")
+            f.erase("remedies");
         if (f.at("status") == "new" && f.at("severity") != "advice")
             exitCode = std::max(exitCode, 1);
     }

@@ -528,6 +528,54 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         return true;
     }
 
+    // Re-reading a call, an index or a macro could have side effects. Only offer
+    // a whole-condition replacement when the original bytes are exactly two
+    // simple signal names, optional horizontal space and the operator.
+    void comparisonRemedies(Json &f, const BinaryExpression &cmp, const Expression &a,
+                            const Expression &b) {
+        if (report.opts.format != "json" || !f["location"].contains("endColumn") ||
+            a.type->getBitWidth() != b.type->getBitWidth() ||
+            ctx.sm.isMacroLoc(cmp.opRange.start()))
+            return;
+        auto lhs = exampleValueName(a), rhs = exampleValueName(b);
+        if (lhs.empty() || rhs.empty() || lhs == rhs)
+            return;
+
+        const auto start = cmp.sourceRange.start(), end = cmp.sourceRange.end();
+        const auto &file = ctx.files.at(start.buffer());
+        if (file.external || file.path.starts_with("../"))
+            return;
+        auto bytes = file.bytes.substr(start.offset(), end.offset() - start.offset());
+        auto rest = bytes;
+        auto take = [&](std::string_view text) {
+            if (!rest.starts_with(text))
+                return false;
+            rest.remove_prefix(text.size());
+            while (!rest.empty() && (rest.front() == ' ' || rest.front() == '\t'))
+                rest.remove_prefix(1);
+            return true;
+        };
+        if (!take(lhs) || !take("!=") || !take(rhs) || !rest.empty())
+            return;
+        auto mismatch = lhs + " !== " + rhs;
+        auto reject = "$isunknown({" + lhs + ", " + rhs + "}) || (" + mismatch + ")";
+        f["remedies"] = Json::array(
+            {{{"id", "reject-unknown"},
+              {"intent",
+               report.local("Reject any X or Z.", "X/Z を一つでも含めば不合格にします。")},
+              {"sideEffect", report.local("Matching X/Z bits also trigger the error branch.",
+                                          "同じ位置に同じ X/Z があってもエラーになります。")},
+              {"original", bytes},
+              {"replacement", reject}},
+             {{"id", "match-unknown"},
+              {"intent", report.local("Accept matching X and Z bits.",
+                                      "同じ位置の同じ X/Z を一致とします。")},
+              {"sideEffect", report.local("Identical unknowns can hide uninitialized data.",
+                                          "両辺が同じ未初期化値のときに見逃す可能性があります。")},
+              {"original", bytes},
+              {"replacement", mismatch}}});
+    }
+
     void checkComparison(const BinaryExpression &cmp, const ConditionalStatement &stmt) {
         auto &a = cmp.left().unwrapImplicitConversions();
         auto &b = cmp.right().unwrapImplicitConversions();
@@ -574,6 +622,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         f["summary"] = report.local("An X result skips the error branch.",
                                     "比較結果が X になるとエラーを見逃します。");
         details(f, site, std::move(evidence));
+        comparisonRemedies(f, cmp, a, b);
         for (auto operand : {&a, &b}) {
             if (auto symbol = operand->getSymbolReference(); symbol && operand->type->isFourState())
                 ctx.relate(f, symbol->location,

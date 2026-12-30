@@ -94,6 +94,30 @@ def position(documents, location):
     return {'path': name, 'start': doc.point(*begin), 'end': doc.point(*end)}
 
 
+def check_remedies(finding, documents):
+    """Accept only supported previews derived from the verified source text."""
+    if 'remedies' not in finding:
+        return
+    loc = finding['location']
+    if (finding['ruleId'] != 'KL-TB-001' or finding['origin'] != 'kirima-lint'
+            or finding['status'] != 'new' or finding.get('scope') != 'project'
+            or not loc or 'unmappedReason' in loc or loc['line'] != loc['endLine']):
+        raise ValueError('unsupported remedy target')
+    line = documents[loc['path']].lines[loc['line'] - 1]
+    text = line[loc['column'] - 1:loc['endColumn'] - 1].decode()
+    name = r'([A-Za-z_][A-Za-z0-9_$]*)'
+    match = re.fullmatch(name + r'[ \t]*!=[ \t]*' + name, text)
+    if not match or match[1] == match[2]:
+        raise ValueError('unsupported comparison')
+    a, b = match.groups()
+    mismatch = f'{a} !== {b}'
+    expected = {'reject-unknown': f'$isunknown({{{a}, {b}}}) || ({mismatch})',
+                'match-unknown': mismatch}
+    for item in finding['remedies']:
+        if item['original'] != text or expected.pop(item['id'], None) != item['replacement']:
+            raise ValueError('unsupported change')
+
+
 def verify(report, selected, workspace):
     """Check a schema-validated report against independently retained run data."""
     if not report['complete']:
@@ -132,6 +156,7 @@ def verify(report, selected, workspace):
                         'location': position(documents, finding['location']),
                         'relatedLocations': [position(documents, loc)
                                              for loc in finding['relatedLocations']]})
+        check_remedies(finding, documents)
     return {'gate': report['gate'], 'findings': results}
 
 

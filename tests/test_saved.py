@@ -90,6 +90,15 @@ class SavedTest(CliTestCase):
         r['findings'][0]['location'] = dict(path='other', line=1, column=1, endLine=1, endColumn=4)
         self.assertRaises(ValueError, verify, r, selection(r), self.work)
 
+    def test_tampered_previews(self):
+        r = read_json(SAMPLES / 'tb/report.en.json')
+        selected = selection(r)
+        for change in [dict(id='match-unknown'), dict(original='a != b'),
+                       dict(replacement='1'), dict(replacement='got == exp')]:
+            edited = deepcopy(r)
+            edited['findings'][0]['remedies'][0].update(change)
+            self.assertRaises(ValueError, verify, edited, selected, SAMPLES)
+
     def test_paths(self):
         root = (self.work / 'project')
         root.mkdir()

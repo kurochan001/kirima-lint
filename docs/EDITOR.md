@@ -35,3 +35,14 @@ cd tests/editor
 5. Both `location` and `relatedLocations` use physical, one-based lines and UTF-8 byte columns with an exclusive end. Count tabs as one byte, an initial BOM as three bytes and CRLF as one newline. Verify both character boundaries and remove the initial BOM before counting UTF-16 code units. For null locations or `unmappedReason`, show the reason and disable navigation.
 
 This verifier works on saved files. Document versions, highlighting, hovers and lint on save belong to the [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/a296db689e9060808015808275856f1d1411721a/docs/lint.ja.md).
+
+## Comparison previews
+
+For `KL-TB-001`, the optional `remedies` array records the intent, side effect, original expression and replacement for each choice. This applies to new project findings comparing two simple names of equal width on one line. Macros, comments and complex operands are excluded to preserve comments and avoid repeated evaluation.
+
+| ID | Intent | Effect |
+|---|---|---|
+| `reject-unknown` | Detect X/Z on either side with `$isunknown` | Matching X/Z bits also fail |
+| `match-unknown` | Compare each bit with `!==` | Identical uninitialized values can pass |
+
+The verifier reconstructs supported replacements from the verified expression. The CLI and verifier are read-only. An editor should ask the user to choose an intent and review the diff, recheck all inputs and document versions, then rerun lint with the same settings after an accepted change.
