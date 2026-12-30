@@ -353,6 +353,12 @@ void analyze(Report &report) {
             if (!added && it->second != digest)
                 throw std::invalid_argument("input changed between source orders: " + name);
         }
+        if (!other.failure && report.sourceAliases != other.sourceAliases)
+            throw std::invalid_argument("source alias changed between source orders");
+        // Conditional preprocessing can reach different headers at the same
+        // source path. Preserve the search results for both runs.
+        for (auto &[name, edges] : other.includes)
+            report.includes[name].merge(edges);
         report.externalLocations.merge(other.externalLocations);
         report.regions.merge(other.regions);
         if (other.failure) {

@@ -18,6 +18,26 @@ def selection(report):
 
 
 class SavedTest(CliTestCase):
+    def test_headers_from_both_source_orders(self):
+        src = self.write('`ifdef ALT\n`include "alternate.svh"\n`else\n'
+                         '`include "primary.svh"\n`endif\nmodule m; endmodule\n', 'rtl/top.sv')
+        flag = self.write('`define ALT\n', 'flag.sv')
+        order = self.write('flag.sv rtl/top.sv\n', 'alternate.f')
+        for name in ('alternate', 'primary'):
+            self.write('// ' + name + '\n', 'lib/' + name + '.svh')
+        r = self.check(0, '--profile', 'tb', '--single-unit', '-Ilib', src, flag,
+                       '--time-order', order)
+        selected = dict(selection(r), setupFiles=r['setupFiles'])
+        self.assertEqual(r['checks']['timeOrder'], 'complete')
+        source, = [item for item in r['inputs'] if item['path'] == src]
+        self.assertCountEqual(source['includes'], [
+            dict(name='primary.svh', path='lib/primary.svh'),
+            dict(name='alternate.svh', path='lib/alternate.svh')])
+        verify(r, selected, self.work)
+        self.write('// now shadows only the alternate order\n', 'rtl/alternate.svh')
+        with self.assertRaisesRegex(ValueError, 'include resolution changed'):
+            verify(r, selected, self.work)
+
     def test_include_shadowing(self):
         src = self.write('`include "deps.svh"\nmodule m; endmodule\n', 'rtl/a.sv')
         self.write('// initial\n', 'lib/deps.svh')
