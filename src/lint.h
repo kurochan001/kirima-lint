@@ -3,6 +3,7 @@
 
 #include <map>
 #include <nlohmann/json.hpp>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,6 +20,8 @@ struct Options {
     std::string synthesis = "none";
     std::string top, baseline, waivers;
     Strings sources, includes, defines, parameters, tidy;
+    std::set<std::string, std::less<>> optionalChecks;
+    bool enabled(std::string_view id) const { return optionalChecks.contains(id); }
     bool singleUnit = false;
     bool help = false;
     bool version = false;

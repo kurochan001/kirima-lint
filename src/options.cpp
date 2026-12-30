@@ -20,6 +20,8 @@ void usage() {
   -I DIR  -D NAME[=VALUE]  Add an include directory or preprocessor definition
   -G NAME=VALUE            Override a top parameter
   --single-unit            Parse all files as one compilation unit
+  --check ID               Add an optional check (repeatable)
+                           rtl: KL-RTL-004 through KL-RTL-010
   --tidy NAME              Enable a slang-tidy check (repeatable)
   --synthesis portable     Check the portable RTL synthesis policy (opt in)
   --lang en|ja             Diagnostic language (default en)
@@ -140,6 +142,8 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             o.version = true;
         else if (arg == "--top")
             o.top = value();
+        else if (arg == "--check")
+            o.optionalChecks.insert(value());
         else if (arg == "--baseline" || arg == "--waivers") {
             auto &dest = arg == "--baseline" ? o.baseline : o.waivers;
             if (!dest.empty())
@@ -192,6 +196,15 @@ void parse(Options &o, const Strings &args) {
     arguments(o, args, {}, active);
     if (o.help || o.version)
         return;
+    for (const auto &id : o.optionalChecks) {
+        static const std::set<std::string> rtl = {"KL-RTL-004", "KL-RTL-005", "KL-RTL-006",
+                                                  "KL-RTL-007", "KL-RTL-008", "KL-RTL-009",
+                                                  "KL-RTL-010"};
+        if (!rtl.contains(id))
+            throw BadInput("unknown optional check: " + id);
+        if (o.profile != "rtl")
+            throw BadInput(id + " requires --profile rtl");
+    }
     if (o.synthesis != "none" && o.profile != "rtl")
         throw BadInput("--synthesis portable requires --profile rtl");
     if (o.format == "baseline" && (!o.baseline.empty() || !o.waivers.empty()))

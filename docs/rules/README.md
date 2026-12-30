@@ -52,3 +52,19 @@ The `tb` profile uses slang's format parser for literal formats in `$display`, `
 
 - **KL-TB-002**  Passing an associative array's `exists()` directly to `%b` displays the full width of int. Consider `%0b` for one digit or specify an intended fixed width. Exclude user-defined methods with the same name and explicit one-bit casts.
 - **KL-TB-003**  Check padding when a conditional expression passed to `%s` gives unequal string literals a common packed width. Convert both branches to `string` to preserve lengths. Exclude equal lengths, constant selections and string-typed results.
+
+## Optional RTL checks (10–18)
+
+For example, use `--profile rtl --check KL-RTL-004 --check KL-RTL-005`. These checks give advice. Existing compiler warnings and errors retain their severity. The [tests](../../tests/test_optional.py) compare default and opt-in behavior.
+
+| Item | Option | Scope and exclusions |
+|---|---|---|
+| 10 | `--check KL-RTL-004` | Link declaration initializers on integral variables including outputs to drivers in `always_ff`, `always_comb` and `always_latch`. Retain compiler diagnostics for conflicts with continuous assignments |
+| 11 | `--check KL-RTL-005` | Reads of a target before a default assignment in a straight-line prefix of `always_comb`. Stop at branches and partial writes |
+| 12 | `--check KL-RTL-006` | An `always_comb` body consisting of an `if/else` with a one-bit four-state selector assigning two distinct signals to the same variable. Show an example for X |
+| 13 | `--tidy NoCaseX` | Flag `casex`. Exclude normal `case` |
+| 14 | `--tidy AlwaysFFBlocking` | Blocking assignments inside `always_ff`. Exclude process-local temporaries |
+| 15 | `--check KL-RTL-007` | Report omitted kind and resolved kind once per explicit ANSI input header. Group subsequent inherited names |
+| 16 | `--check KL-RTL-008` | Opposite index directions in direct assignments of equal-width packed vectors. Exclude selects, matching directions and unpacked arrays |
+| 17 | `--check KL-RTL-009` | Concatenation assigned to a packed struct with matching total width and count but mismatched field boundaries. Exclude assignment patterns |
+| 18 | `--check KL-RTL-010` | Direct unsized integer literals in streaming concatenations. Ordinary concatenations use the default `unsized-concat` diagnostic. Exclude sized literals and `'0` |

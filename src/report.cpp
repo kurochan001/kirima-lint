@@ -48,6 +48,7 @@ Json Report::configuration() const {
             {"includeDirs", opts.includes},
             {"parameters", opts.parameters},
             {"singleUnit", opts.singleUnit},
+            {"optionalChecks", opts.optionalChecks},
             {"tidy", opts.tidy}};
 }
 

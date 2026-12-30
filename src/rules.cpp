@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-#include "analysis.h"
+#include "optional.h"
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
 #include <slang/ast/ASTVisitor.h>
@@ -129,6 +129,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ProceduralBlockSymbol &block) {
+        if (!report.opts.optionalChecks.empty())
+            addAdvice(inspectCombinational(block, report));
         if (auto pos = ctx.partial.find(&block); pos != ctx.partial.end()) {
             for (const auto &[symbol, site] : pos->second) {
                 Json evidence = {{"variable", symbol->name}, {"process", "always @*"}};
@@ -213,6 +215,30 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         stmt.visitStmts(*this);
     }
 
+    void handle(const AssignmentExpression &expr) {
+        if (!report.opts.optionalChecks.empty())
+            addAdvice(inspectAssignment(expr, report));
+        visitDefault(expr);
+    }
+
+    void handle(const StreamingConcatenationExpression &expr) {
+        if (report.opts.enabled("KL-RTL-010"))
+            addAdvice(inspectStream(expr, ctx));
+        visitDefault(expr);
+    }
+
+    void handle(const PortSymbol &port) {
+        if (report.opts.enabled("KL-RTL-007"))
+            addAdvice(inspectPortKind(port, report));
+        if (report.opts.enabled("KL-RTL-004") && port.direction == ArgumentDirection::Out &&
+            port.internalSymbol && port.hasInitializer()) {
+            if (auto var = port.internalSymbol->as_if<VariableSymbol>();
+                var && var->getType().isIntegral())
+                addAdvice(inspectDrivers(*var, port.getInitializer(), ctx, manager));
+        }
+        visitDefault(port);
+    }
+
     void handle(const VariableSymbol &variable) {
         if (report.opts.profile == "rtl" && variable.kind == SymbolKind::Variable)
             checkInitializer(variable);
@@ -242,6 +268,19 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
   private:
+    void addAdvice(AdviceList items) {
+        for (auto &item : items) {
+            if (!first(item.site, item.id, item.evidence))
+                continue;
+            auto &f =
+                report.add(item.id, std::move(item.message), ctx.location(item.site), "advice");
+            f["confidence"] = "medium";
+            details(f, item.site, std::move(item.evidence));
+            for (const auto &[site, message] : item.related)
+                ctx.relate(f, site, message);
+        }
+    }
+
     void synthesisCheck(const std::string &id, SourceLocation loc, std::string_view construct,
                         std::string label) {
         if (!process || report.opts.synthesis != "portable")
@@ -286,6 +325,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
              scope->asSymbol().kind != SymbolKind::GenerateBlock) ||
             var.flags.has(VariableFlags::Const) || !var.getType().isIntegral())
             return;
+        if (report.opts.enabled("KL-RTL-004"))
+            addAdvice(inspectDrivers(var, var.getInitializer(), ctx, manager));
         const auto *init = var.getInitializer();
         if (!init || (init->getConstant() && !init->getConstant()->bad()))
             return;
