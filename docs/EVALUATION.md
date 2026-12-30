@@ -48,3 +48,17 @@ Measured on 2026-12-30 on macOS arm64 with a Release build corresponding to kiri
 | DDR | 12 / 12 | 0.503 s | 212 MiB | 0 |
 
 Previously, some external UVM `$cast` findings changed identity between identical runs. All identities agreed after [matching resolved class specializations](POLICY.md). The original message breakdown can still vary, so reports can differ byte for byte. All 15 target DDR sites were detected. Widening those literals in the temporary copy removed all findings for that rule. Other findings remain unadjudicated. Exit code 0 from the evaluation tool denotes successful reproduction. Each lint outcome remains in its own `gate` field.
+
+## Experimental checks
+
+Append `--experimental` to the command above to add `KL-RTL-012` (same-edge transfer), `KL-RTL-013` (partial asynchronous reset) and `KL-UVM-003` (return before dropping an objection). Each configuration ran 12 times on 2026-12-30 in the same environment at `316181f`. Values are median elapsed time and peak RSS.
+
+| Project | Six selected checks | With three experiments | Added findings |
+|---|---|---|---:|
+| Template | 0.399 s, 223 MiB | 0.441 s, 224 MiB | 0 |
+| DDR | 0.353 s, 212 MiB | 0.333 s, 211 MiB | 0 |
+
+All 48 runs completed with `gate: fail` due to existing warnings. No finding identities changed within a configuration. Load and cache effects are included. With no new findings in the original projects, precision is undefined. Misses in these projects remain unknown.
+
+- After timing, the evaluator adds [transfer](../tests/cases/transfer.sv), [reset](../tests/cases/reset.sv) and [real UVM](../tests/projects/objection.sv) probes in disposable copies and binds them under each project top. Each check identified its target token once per project. Switching to a nonblocking write, adding the reset assignment and dropping the objection on the early path left zero extra findings.
+- An [independent matrix](../tests/test_paths.py) identified 8 of 64 transfer variants, 16 of 32 reset variants and 8 of 16 objection variants. All 32 expected matches were found, with no extra findings on 80 controls. All 112 were quiet by default. These labels describe the [bounded patterns](rules/README.md). Runtime failure has not been assessed.

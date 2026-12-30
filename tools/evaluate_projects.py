@@ -23,10 +23,11 @@ from verify_report import IDENTITY, parse_report, sha256, verify
 REVISIONS = {'template': 'acbef59ddd4769abb7bdedf8687a0715ff66a409',
              'ddr': 'd4a2cf4e541dc48ffe226ba925ffadbd3d3b1810'}
 UVM_INPUTS = '719bd2ce0328fa43e340844cf7e0cb074f3ab9b47d45d65b8a7397f76d659dd1'
+EXPERIMENTS = ['KL-RTL-012', 'KL-RTL-013', 'KL-UVM-003']
 RULES = ['KL-RTL-011', 'KL-UVM-001', 'KL-UVM-002', 'KL-SVA-001', 'KL-SVA-002', 'KL-COV-001']
 
 
-def prepare(repo, revision, uvm, root):
+def prepare(repo, revision, uvm, root, rules):
     archive = subprocess.check_output(
         ['git', '-C', repo, 'archive', '--format=tar', revision, '--',
          'rtl', 'tb', 'docs/strategy/blocks.toml'], timeout=60)
@@ -42,7 +43,7 @@ def prepare(repo, revision, uvm, root):
     design, = [b for b in blocks if b['name'] == build['design']]
     config = dict(version=1, profile='mixed', top=build['top'], timescale='1ns/1ps',
                   rtlDirs=['rtl'], tbDirs=['tb'], externalDirs=['uvm'],
-                  includeDirs=['uvm', *build['include']], optionalChecks=RULES,
+                  includeDirs=['uvm', *build['include']], optionalChecks=rules,
                   sources=['uvm/uvm_pkg.sv', *design['sources'], *build['files']])
     lines = [key + ' = ' + json.dumps(value, ensure_ascii=False) for key, value in config.items()]
     (root / 'lint.toml').write_text('\n'.join(lines) + '\n', encoding='utf-8')
@@ -55,13 +56,13 @@ def uvm_digest(inputs):
                              sort_keys=True, separators=(',', ':')).encode())
 
 
-def measure(cli, root):
+def measure(cli, root, sources=()):
     # The timing process reports the peak for this child alone, excluding Git,
     # Python validation and previous measurements.
     mac = sys.platform == 'darwin'
     flags = ['-l'] if mac else ['-f', '%M peak_kib']
     start = time.monotonic()
-    run = subprocess.run(['/usr/bin/time', *flags, cli, '--config', 'lint.toml', '--format', 'json'],
+    run = subprocess.run(['/usr/bin/time', *flags, cli, '--config', 'lint.toml', '--format', 'json', *sources],
                          cwd=root, stdin=subprocess.DEVNULL, capture_output=True,
                          timeout=120, env={**os.environ, 'LC_ALL': 'C'})
     wall = time.monotonic() - start
@@ -113,11 +114,66 @@ def check_ddr_control(cli, root, report):
     return {'detected': len(locations), 'controlFindings': 0}
 
 
-def evaluate(name, repo, uvm, cli, count):
+def check_experiments(cli, root, report):
+    """Bind three probes under the real top, then change just one site per probe."""
+    top = report['configuration']['top']
+    fixtures = Path(__file__).resolve().parents[1] / 'tests'
+    cases = {
+        'rtl/kl_transfer.sv': ('cases/transfer.sv', 'stage = d;', 'stage <= d;',
+                               'KL-RTL-012', 'stage'),
+        'rtl/kl_reset.sv': ('cases/reset.sv', "if (!rst_n) valid <= 1'b0;",
+                            "if (!rst_n) begin valid <= 1'b0; q <= 1'b0; end",
+                            'KL-RTL-013', 'q'),
+        'tb/kl_path.sv': ('projects/objection.sv', 'if (stop_now) return;',
+                          'if (stop_now) begin phase.drop_objection(this); return; end',
+                          'KL-UVM-003', 'return'),
+    }
+    original = Counter((f['ruleId'], f['location']['path']) for f in report['findings']
+                       if f['ruleId'] in EXPERIMENTS)
+    if any((root / name).exists() for name in cases):
+        raise ValueError('probe name collision')
+    for name, (src, _, _, _, _) in cases.items():
+        shutil.copyfile(fixtures / src, root / name)
+    with (root / 'tb/kl_path.sv').open('a', encoding='utf-8') as stream:
+        stream.write(f'\nbind {top} kl_path_probe kl_injected();\n')
+
+    def extra_sites():
+        trial, _, _ = measure(cli, root, tuple(cases))
+        actual = Counter()
+        for f in trial['findings']:
+            if f['ruleId'] not in EXPERIMENTS:
+                continue
+            loc = f['location']
+            name = loc['path']
+            if name in cases:
+                line = (root / name).read_bytes().splitlines()[loc['line'] - 1]
+                token = line[loc['column'] - 1:loc['endColumn'] - 1]
+                if (loc['line'] != loc['endLine'] or token != cases[name][4].encode()
+                        or f['severity'] != 'advice' or f['scope'] != 'project'):
+                    raise ValueError(f'unexpected probe finding in {name}')
+            actual[(f['ruleId'], name)] += 1
+        actual.subtract(original)
+        return +actual, -actual
+
+    expected = Counter((values[3], name) for name, values in cases.items())
+    if extra_sites() != (expected, Counter()):
+        raise ValueError('experimental checks did not identify each injected site exactly once')
+    for name, (_, before, after, _, _) in cases.items():
+        path = root / name
+        body = path.read_text(encoding='utf-8')
+        if body.count(before) != 1:
+            raise ValueError(f'unexpected probe source in {name}')
+        path.write_text(body.replace(before, after), encoding='utf-8')
+    if extra_sites() != (Counter(), Counter()):
+        raise ValueError('experimental control findings changed')
+    return {'detected': sorted(EXPERIMENTS), 'controlFindings': 0}
+
+
+def evaluate(name, repo, uvm, cli, count, experimental):
     revision = REVISIONS[name]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        prepare(repo, revision, uvm, root)
+        prepare(repo, revision, uvm, root, RULES + (EXPERIMENTS if experimental else []))
         report, wall, peak = measure(cli, root)
         sites, keys = signature(report)
         elapsed = [wall]
@@ -138,6 +194,8 @@ def evaluate(name, repo, uvm, cli, count):
                                     if f['ruleId'].startswith('KL-')),
                       changedFingerprints=changed_keys,
                       medianSeconds=round(statistics.median(elapsed), 3), maxRssBytes=peak)
+        if experimental:
+            result['experimentalControl'] = check_experiments(cli, root, report)
         if name == 'ddr':
             result['widthControl'] = check_ddr_control(cli, root, report)
         return result
@@ -150,12 +208,14 @@ def main():
     parser.add_argument('--ddr', required=True, type=Path)
     parser.add_argument('--uvm-src', required=True, type=Path)
     parser.add_argument('--repeat', type=int, default=3)
+    parser.add_argument('--experimental', action='store_true',
+                        help='include the three path checks and verify paired project probes')
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error('--repeat must be positive')
     try:
         cli = args.cli.resolve(strict=True)
-        result = {key: evaluate(key, getattr(args, key), args.uvm_src, cli, args.repeat)
+        result = {key: evaluate(key, getattr(args, key), args.uvm_src, cli, args.repeat, args.experimental)
                   for key in REVISIONS}
     except (KeyError, ValueError, RuntimeError, ImportError, OSError, tarfile.TarError,
             subprocess.SubprocessError) as exc:
