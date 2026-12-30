@@ -15,6 +15,7 @@ struct Options {
     std::string language = "en";
     std::string format = "text";
     std::string standard = "1800-2023";
+    std::string synthesis = "none";
     std::string top;
     Strings sources, includes, defines, parameters, tidy;
     bool singleUnit = false;

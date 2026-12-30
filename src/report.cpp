@@ -49,10 +49,15 @@ int Report::output() {
     }
     const bool complete = exitCode < 2;
     if (opts.format == "json") {
-        Json config = {{"sources", opts.sources},       {"top", opts.top},
-                       {"standard", opts.standard},     {"defines", opts.defines},
-                       {"includeDirs", opts.includes},  {"parameters", opts.parameters},
-                       {"singleUnit", opts.singleUnit}, {"tidy", opts.tidy}};
+        Json config = {{"sources", opts.sources},
+                       {"top", opts.top},
+                       {"synthesis", opts.synthesis},
+                       {"standard", opts.standard},
+                       {"defines", opts.defines},
+                       {"includeDirs", opts.includes},
+                       {"parameters", opts.parameters},
+                       {"singleUnit", opts.singleUnit},
+                       {"tidy", opts.tidy}};
         Json result = {
             {"schema", "kirima-lint.report/1"},
             {"tool",

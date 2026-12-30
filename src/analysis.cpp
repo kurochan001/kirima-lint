@@ -5,6 +5,7 @@
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/ast/Compilation.h>
 #include <slang/ast/symbols/CompilationUnitSymbols.h>
+#include <slang/ast/symbols/InstanceSymbols.h>
 #include <slang/parsing/Parser.h>
 #include <slang/parsing/Preprocessor.h>
 #include <slang/syntax/SyntaxTree.h>
@@ -14,6 +15,13 @@
 
 namespace kl {
 using namespace slang;
+
+Context::Context(Report &report, SourceManager &sm, DiagnosticEngine &engine,
+                 const Diagnostics &diagnostics)
+    : report(report), sm(sm), engine(engine) {
+    for (const auto &d : diagnostics)
+        byLocation.emplace(d.location, &d);
+}
 
 Json Context::location(SourceLocation loc) const {
     if (!loc || loc == SourceLocation::NoLocation)
@@ -44,9 +52,11 @@ void Context::macroOrigin(Json &f, SourceLocation loc) const {
 }
 
 const Diagnostic *Context::find(std::string_view name, SourceLocation at) const {
-    for (const auto &d : compilationDiagnostics) {
-        if (d.location == at && engine.getOptionName(d.code) == name && !d.isError())
-            return &d;
+    auto [it, end] = byLocation.equal_range(at);
+    for (; it != end; ++it) {
+        const auto *d = it->second;
+        if (engine.getOptionName(d->code) == name && !d->isError())
+            return d;
     }
     return nullptr;
 }
@@ -71,7 +81,9 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
             name = toString(d.code);
         const bool error = d.isError() || name == "missing-top";
         // Keep style checks opt-in, including the newline-at-EOF convention.
-        if (!error && (name == "newline-eof" || name.starts_with("unused-") || name.starts_with("unassigned-")) &&
+        if (!error &&
+            (name == "newline-eof" || name.starts_with("unused-") ||
+             name.starts_with("unassigned-")) &&
             name != "unused-result")
             continue;
         if (error)
@@ -79,6 +91,26 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
         auto &f = report.add("slang/" + name, engine.formatMessage(d), location(d.location),
                              error ? "error" : "warning", "slang");
         f["evidence"] = {{"stage", stage}, {"code", toString(d.code)}};
+        if (d.symbol) {
+            if (const auto *scope = d.symbol->getParentScope()) {
+                if (const auto *body = scope->getContainingInstance(); body && body->parentInstance)
+                    f["evidence"]["instance"] = body->parentInstance->getHierarchicalPath();
+            }
+        }
+        if (name == "width-trunc" || name == "width-expand" || name == "port-width-trunc" ||
+            name == "port-width-expand") {
+            if (d.args.size() >= 2) {
+                auto width = [&](size_t i) -> Json {
+                    if (auto value = std::get_if<uint64_t>(&d.args[i]))
+                        return *value;
+                    if (auto value = std::get_if<int64_t>(&d.args[i]))
+                        return *value;
+                    return nullptr;
+                };
+                f["evidence"]["fromWidth"] = width(0);
+                f["evidence"]["toWidth"] = width(1);
+            }
+        }
         if (d.coalesceCount)
             f["evidence"]["instanceCount"] = *d.coalesceCount;
         macroOrigin(f, d.location);
@@ -179,9 +211,10 @@ void analyze(Report &report) {
 
     const auto &root = compilation.getRoot();
     const auto &diagnostics = compilation.getAllDiagnostics();
-    Context ctx{report, sm, engine, diagnostics, {}};
+    Context ctx(report, sm, engine, diagnostics);
     // Syntax errors can be present in the trees even if elaboration recovered.
-    if (std::any_of(diagnostics.begin(), diagnostics.end(), [](const Diagnostic& d){return d.isError();}) ||
+    if (std::any_of(diagnostics.begin(), diagnostics.end(),
+                    [](const Diagnostic &d) { return d.isError(); }) ||
         compilation.hasIssuedErrors() || compilation.hasFatalErrors() ||
         root.topInstances.empty()) {
         if (ctx.collect(diagnostics, "compilation")) {
@@ -193,13 +226,17 @@ void analyze(Report &report) {
     }
     analysis::AnalysisOptions ao;
     ao.flags |= analysis::AnalysisFlags::CheckUnused;
+    if (opts.profile == "rtl")
+        ao.flags |= analysis::AnalysisFlags::CheckInstanceDrivers;
     analysis::AnalysisManager manager(ao);
+    if (opts.profile == "rtl")
+        trackImplicitLatches(ctx, manager);
     manager.analyze(compilation);
     auto flow = manager.getDiagnostics();
     if (opts.profile == "mixed")
         report.checks["rules"] = "disabled";
     else {
-        runRules(ctx, root);
+        runRules(ctx, root, manager);
         report.checks["rules"] = "complete";
     }
     ctx.collect(diagnostics, "compilation");

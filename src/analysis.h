@@ -2,21 +2,34 @@
 #pragma once
 
 #include "lint.h"
+#include <map>
 #include <set>
 #include <slang/diagnostics/DiagnosticEngine.h>
 #include <slang/text/SourceManager.h>
 
+namespace slang::analysis {
+class AnalysisManager;
+}
 namespace slang::ast {
 class RootSymbol;
-}
+class ProceduralBlockSymbol;
+class Symbol;
+} // namespace slang::ast
 
 namespace kl {
 struct Context {
     Report &report;
     slang::SourceManager &sm;
     slang::DiagnosticEngine &engine;
-    const slang::Diagnostics &compilationDiagnostics;
+    Context(Report &report, slang::SourceManager &sm, slang::DiagnosticEngine &engine,
+            const slang::Diagnostics &diagnostics);
+    std::multimap<slang::SourceLocation, const slang::Diagnostic *> byLocation;
     std::set<const slang::Diagnostic *> merged;
+    struct PartialAssignment {
+        const slang::ast::Symbol *variable;
+        slang::SourceLocation assignment;
+    };
+    std::map<const slang::ast::ProceduralBlockSymbol *, std::vector<PartialAssignment>> partial;
 
     Json location(slang::SourceLocation loc) const;
     void relate(Json &f, slang::SourceLocation loc, const std::string &message) const;
@@ -25,5 +38,7 @@ struct Context {
     void merge(Json &f, const slang::Diagnostic &diag);
     bool collect(const slang::Diagnostics &diagnostics, std::string_view stage);
 };
-void runRules(Context &context, const slang::ast::RootSymbol &root);
+void trackImplicitLatches(Context &context, slang::analysis::AnalysisManager &manager);
+void runRules(Context &context, const slang::ast::RootSymbol &root,
+              const slang::analysis::AnalysisManager &manager);
 } // namespace kl

@@ -21,6 +21,7 @@ void usage() {
   -G NAME=VALUE            Override a top parameter
   --single-unit            Parse all files as one compilation unit
   --tidy NAME              Enable a slang-tidy check (repeatable)
+  --synthesis portable     Check the portable RTL synthesis policy (opt in)
   --lang en|ja             Diagnostic language (default en)
   --format text|json       Output format (default text)
   --version  --help
@@ -141,6 +142,11 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             auto check = value();
             if (std::find(o.tidy.begin(), o.tidy.end(), check) == o.tidy.end())
                 o.tidy.push_back(check);
+        } else if (arg == "--synthesis") {
+            auto policy = value();
+            if (policy != "none" && policy != "portable")
+                throw BadInput("unknown synthesis policy: " + policy);
+            o.synthesis = policy;
         } else if (arg == "--std") {
             auto v = value();
             if (v != "1800-2023" && v != "1800-2017" && v != "1364-2005")
@@ -179,6 +185,8 @@ void parse(Options &o, const Strings &args) {
     arguments(o, args, {}, active);
     if (o.help || o.version)
         return;
+    if (o.synthesis != "none" && o.profile != "rtl")
+        throw BadInput("--synthesis portable requires --profile rtl");
     if (o.sources.empty())
         throw BadInput("no source files");
     for (const auto &param : o.parameters) {

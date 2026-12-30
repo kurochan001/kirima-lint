@@ -24,3 +24,15 @@ Flag built-in `randomize()` calls in immediate assert conditions. Skipping expre
 ## KL-RAND-002
 
 Flag inline equality constraints where both names resolve to the same member and shadow a same-named declaration at the call site. Keep both operands and both declarations. Merge paired `randomize-var-shadow` diagnostics. Exclude distinct references using `local::` and cases without an outer declaration. Recheck satisfiability after a change.
+
+## Priority RTL checks (01–09)
+
+Items 01–08 of the [plan](../PITFALLS.md) primarily reuse the pinned slang diagnostics. For 01 and 02, the JSON evidence records `fromWidth` and `toWidth` at implicit conversions. Items 03–08 cover signed comparisons and conversions, implicit nets, undriven output ranges, input assignment errors or net port coercion, conflicting drivers and assignment paths in `always_comb`. For 05, the RTL profile enables both `CheckUnused` and `CheckInstanceDrivers`. Errors that prevent analysis, such as assignment to an input variable, return 2.
+
+- **KL-RTL-002 (09)** enriches `static-init-value` for integral variables in modules and active generate blocks when no driver beyond the initializer is found. Group the references by initializer and preserve the original diagnostics. Exclude constants, nets and procedural locals.
+- **KL-RTL-003 (08)** flags partially assigned values in `always @*` and `always @(*)` using slang's data-flow analysis. Exclude explicit clocks, assignments that cover all paths through defaults and `always_latch`.
+- **Opt-in synthesis policy.** Use `--profile rtl --synthesis portable` to flag procedural delays (`KL-SYNTH-001`), dynamic array or class allocations (`KL-SYNTH-002`) and common file operations (`KL-SYNTH-003`) directly inside RTL processes. This policy makes no blanket decision about event controls or memory initialization. It does not follow calls into tasks.
+
+### Checked inputs
+
+Running the four [RTL lint exercises](https://github.com/kurochan001/lsi-verification-handbook/tree/affc0b2ef950b20a3215d2fd6978d7621a86fd2d/examples/local-lint/fixtures) separately with `--profile rtl` identified one finding each for truncation, an implicit net, a latch and an unconnected input port. All four analyses completed and returned 1. The [RTL regression suite](../../tests/test_rtl.py) includes additional boundary cases.
