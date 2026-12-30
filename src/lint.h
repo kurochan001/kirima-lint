@@ -53,6 +53,8 @@ struct Report {
     Json checks = {{"compilation", "skipped"}, {"analysis", "skipped"}, {"rules", "skipped"}};
     int failure = 0;
     Anchors anchors;
+    std::map<Json, Json> regions;
+    Json sarif(const Json &report) const;
     std::map<std::string, std::string> inputs;
     std::map<std::string, std::string> inputRoles;
     std::set<Json> externalLocations;

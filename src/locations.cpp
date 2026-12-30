@@ -2,6 +2,7 @@
 #include "analysis.h"
 #include <algorithm>
 #include <slang/syntax/SyntaxTree.h>
+#include <slang/util/String.h>
 
 namespace kl {
 using namespace slang;
@@ -10,6 +11,17 @@ namespace {
 bool boundary(std::string_view bytes, size_t offset) {
     return offset <= bytes.size() &&
            (offset == bytes.size() || (static_cast<unsigned char>(bytes[offset]) & 0xc0) != 0x80);
+}
+
+// The buffer has already passed UTF-8 validation. Each leading byte starts
+// one UTF-16 unit, or a surrogate pair for a four-byte sequence.
+size_t utf16Column(std::string_view prefix) {
+    size_t column = 1;
+    for (unsigned char ch : prefix) {
+        if ((ch & 0xc0) != 0x80)
+            column += ch >= 0xf0 ? 2 : 1;
+    }
+    return column;
 }
 
 std::string classify(const Options &opts, const std::filesystem::path &path) {
@@ -51,6 +63,8 @@ void Context::indexSource(const syntax::SyntaxTree &tree) {
         // slang owns this buffer and includes one trailing sentinel in the view.
         if (file.bytes.ends_with('\0'))
             file.bytes.remove_suffix(1);
+        if (report.opts.format == "sarif")
+            file.validUtf8 = isValidUTF8(file.bytes);
         if (!report.inputs.contains(file.path))
             report.inputs.emplace(file.path, sha256(file.bytes));
         file.lines.push_back(0);
@@ -145,6 +159,20 @@ Json Context::location(SourceRange range) const {
         auto [endLine, endColumn] = coordinate(stop);
         result["endLine"] = endLine;
         result["endColumn"] = endColumn;
+        if (report.opts.format == "sarif" && file.validUtf8) {
+            auto units = [&](size_t row, size_t offset) {
+                auto begin = file.lines[row - 1];
+                if (row == 1 && file.bytes.starts_with("\xef\xbb\xbf"))
+                    begin += 3;
+                return begin <= offset ? utf16Column(file.bytes.substr(begin, offset - begin)) : 0;
+            };
+            auto first = units(line, start), last = units(endLine, stop);
+            if (first && last)
+                report.regions.try_emplace(result, Json{{"startLine", line},
+                                                        {"startColumn", first},
+                                                        {"endLine", endLine},
+                                                        {"endColumn", last}});
+        }
     }
     if (file.external)
         report.externalLocations.insert(result);

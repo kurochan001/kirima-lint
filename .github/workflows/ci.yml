@@ -32,4 +32,8 @@ jobs:
       - name: Verify the CLI and schema
         run: |
           build/venv/bin/python -c 'import jsonschema'
+          curl --fail --silent --show-error --retry 3 --max-time 60 \
+            https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json \
+            --output build/sarif-schema-2.1.0.json
+          export KL_SARIF_SCHEMA="$PWD/build/sarif-schema-2.1.0.json"
           ctest --test-dir build --output-on-failure

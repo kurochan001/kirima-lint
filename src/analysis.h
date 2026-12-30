@@ -31,6 +31,7 @@ struct Context {
         std::vector<size_t> lines;
         std::vector<std::pair<size_t, size_t>> tokens;
         bool external = false;
+        bool validUtf8 = true;
     };
     std::map<slang::BufferID, File> files;
     void indexSource(const slang::syntax::SyntaxTree &tree);

@@ -120,6 +120,8 @@ int Report::output() {
         }
         if (!timing.is_null())
             result["timingComparison"] = timing;
+        if (opts.format == "sarif")
+            result = sarif(result);
         std::cout << result.dump(2, ' ', false, Json::error_handler_t::replace) << '\n';
     } else {
         for (const auto &f : findings) {

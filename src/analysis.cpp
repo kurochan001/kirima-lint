@@ -334,6 +334,7 @@ void analyze(Report &report) {
                 throw std::invalid_argument("input changed between source orders: " + name);
         }
         report.externalLocations.merge(other.externalLocations);
+        report.regions.merge(other.regions);
         if (other.failure) {
             report.fail(other.failure, "KL-TIME-ORDER",
                         report.local("Cannot analyze the alternate file order.",

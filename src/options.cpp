@@ -41,7 +41,7 @@ void usage() {
   --tidy NAME              Enable a slang-tidy check (repeatable)
   --synthesis portable     Check the portable RTL synthesis policy (opt in)
   --lang en|ja             Diagnostic language (default en)
-  --format text|json|baseline   Report or baseline candidate on stdout
+  --format text|json|sarif|baseline   Report or baseline candidate on stdout
   --baseline FILE          Compare against reviewed baseline entries
   --waivers FILE           Apply reviewed waivers with UTC expiration dates
   --version  --help
@@ -223,7 +223,7 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             o.language = v;
         } else if (arg == "--format") {
             auto v = value();
-            if (v != "text" && v != "json" && v != "baseline")
+            if (v != "text" && v != "json" && v != "sarif" && v != "baseline")
                 throw BadInput("unknown format: " + v);
             o.format = v;
         } else
@@ -235,7 +235,8 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
 void parse(Options &o, const Strings &args) {
     // Even input errors preceding --format must produce a machine-readable report.
     for (size_t i = 0; i + 1 < args.size() && args[i] != "--"; ++i) {
-        if (args[i] == "--format" && (args[i + 1] == "json" || args[i + 1] == "baseline"))
+        if (args[i] == "--format" &&
+            (args[i + 1] == "json" || args[i + 1] == "sarif" || args[i + 1] == "baseline"))
             o.format = args[i + 1];
         if (args[i] == "--lang" && args[i + 1] == "ja")
             o.language = "ja";
