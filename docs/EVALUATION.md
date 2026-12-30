@@ -29,3 +29,22 @@ We used the same inputs, tops and timescales as above with `--profile mixed --rt
 | DDR | 14 / 77 / 170 | 143 / 977 / 1,147 | 15 RTL `KL-RTL-011` and 7 TB `KL-TB-003` |
 
 We checked the input roles and finding breakdown. All inputs were classified. Common checks ran on all files, while external files were excluded from profile-specific rules. The absence of a finding gives no measure of detection coverage. Individual findings still require review.
+
+## Repeating the mixed trials
+
+The [evaluation tool](../tools/evaluate_projects.py) uses Python 3.12 or newer, `jsonschema==4.25.1`, Git and macOS or GNU `/usr/bin/time`. Supply local clones containing the revisions above and an unpacked copy of Accellera UVM 2020.3.2. The tool extracts pinned revisions into temporary directories independently of the working trees. It checks the paths and SHA-256 digests of 170 UVM inputs. It requires no network access or simulation.
+
+```sh
+python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 12 \
+  --template ../kirimasim-uvm-template --ddr ../kirimasim-uvm-ddr \
+  --uvm-src ../kirimasim-uvm-template/third_party/uvm/2020.3.2/src
+```
+
+Measured on 2026-12-30 on macOS arm64 with a Release build corresponding to kirima-lint `f1ae31f`. Times are medians from CLI startup through JSON output. Peak RSS is the largest of 12 observations. Python validation is excluded.
+
+| Project | Completed | Median | Peak RSS | Changed finding identities |
+|---|---|---|---|---|
+| Template | 12 / 12 | 0.442 s | 225 MiB | 0 |
+| DDR | 12 / 12 | 0.503 s | 212 MiB | 0 |
+
+Previously, some external UVM `$cast` findings changed identity between identical runs. All identities agreed after [matching resolved class specializations](POLICY.md). The original message breakdown can still vary, so reports can differ byte for byte. All 15 target DDR sites were detected. Widening those literals in the temporary copy removed all findings for that rule. Other findings remain unadjudicated. Exit code 0 from the evaluation tool denotes successful reproduction. Each lint outcome remains in its own `gate` field.
