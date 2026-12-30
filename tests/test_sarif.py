@@ -8,6 +8,8 @@ import unittest
 from urllib.parse import quote
 
 from harness import CASES, CliTestCase, ids
+from range_matrix import configurations, examples
+from test_saved import selection, verify
 
 
 class SarifTest(CliTestCase):
@@ -27,6 +29,9 @@ class SarifTest(CliTestCase):
             cls.validator = Draft7Validator(schema)
 
     def sarif(self, code, *args):
+        return self.both_formats(code, *args)[1]
+
+    def both_formats(self, code, *args):
         p = self.invoke(*args, '--format', 'sarif')
         self.assertEqual(p.returncode, code, (p.stderr, p.stdout))
         self.assertEqual(p.stderr, '')
@@ -55,7 +60,32 @@ class SarifTest(CliTestCase):
             if 'fingerprint' in finding:
                 self.assertEqual(result['partialFingerprints']['kirimaLint/v1'], finding['fingerprint'])
             self.assertNotIn('fixes', result)
-        return run
+        return native, run
+
+    def test_editor_and_sarif_ranges(self):
+        def physical(loc):
+            start, end = loc['start'], loc['end']
+            return dict(artifactLocation=dict(uri=quote(loc['path']), uriBaseId='%SRCROOT%'),
+                        region=dict(startLine=start['line']+1, startColumn=start['character']+1,
+                                    endLine=end['line']+1, endColumn=end['character']+1))
+
+        filename = '資料 🎲.sv'
+        full = os.getenv('KL_FULL_MATRIX') == '1'
+        for config in configurations(full):
+            for args, raw, rules in examples(*config):
+                with self.subTest(config=config, profile=args[1], rules=rules):
+                    if config[-1] == 'header':
+                        (self.work / '制約.svh').write_bytes(raw)
+                        raw = ('`include "制約.svh"' + config[3]).encode()
+                    (self.work / filename).write_bytes(raw)
+                    native, run = self.both_formats(int(bool(rules)), *args, filename)
+                    self.assertCountEqual(ids(native), rules)
+                    view = verify(native, selection(native), self.work)
+                    for f, result in zip(view['findings'], run['results']):
+                        for field, locs in [('locations', [f['location']]),
+                                            ('relatedLocations', f['relatedLocations'])]:
+                            self.assertEqual([physical(loc) for loc in locs if 'path' in loc],
+                                             [x['physicalLocation'] for x in result.get(field, [])])
 
     def test_utf16_and_uri(self):
         name = '検査 #1% /file.sv'

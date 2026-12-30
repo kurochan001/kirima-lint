@@ -20,6 +20,14 @@ build/kirima-lint --profile tb --format sarif tests/editor/tb/check.sv > build/c
 
 ## 検証
 
+[位置の組み合わせ試験](../tests/range_matrix.py)では、基本 4 規則についてエディター用に変換した位置と SARIF の URI・範囲を照合します。主位置と関連位置の両方が対象です。通常は 12 ケース、CI では次の指定で 720 ケースを実行します。
+
+```sh
+KL_FULL_MATRIX=1 ctest --test-dir build -R '^sarif$' --output-on-failure
+```
+
+幅 5 通り、日英、BOM の有無、LF・CRLF・CR、直接記述・入れ子のマクロ・ヘッダー・対照例を、RTL、比較、乱数生成の 3 例に適用します。幅 1 の右シフトでは、符号に関する警告を解消してもシフト量の警告が残ることを確認します。
+
 [テスト](../tests/test_sarif.py)は JSON と終了値、規則、重大度、指摘管理の状態を比較します。CI は [OASIS のスキーマ](https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json)をダウンロードして SHA-256 を固定値と照合し、`jsonschema` で検証します。手元では同じファイルの絶対パスを `KL_SARIF_SCHEMA` に指定すると検証を追加できます。
 
 [混在構成](EVALUATION.ja.md)ではテンプレート 2,585 件、DDR 2,267 件で、JSON と SARIF の規則ごとの件数、合否、構成ハッシュが一致しました。両方でスキーマを検証しました。外部サービスの画面での表示は未確認です。

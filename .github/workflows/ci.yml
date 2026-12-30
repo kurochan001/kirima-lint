@@ -33,6 +33,8 @@ jobs:
       - name: Build
         run: cmake --build build --parallel 3
       - name: Verify the CLI and schema
+        env:
+          KL_FULL_MATRIX: "1"
         run: |
           build/venv/bin/python -c 'import jsonschema'
           curl --fail --silent --show-error --retry 3 --max-time 60 \

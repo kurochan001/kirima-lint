@@ -20,6 +20,14 @@ Expect one warning and exit code 1. The CLI writes [OASIS SARIF 2.1.0](https://d
 
 ## Verification
 
+The [range matrix](../tests/range_matrix.py) compares the editor's converted primary and related positions with SARIF URIs and regions for the four initial rules. The default suite runs 12 cases. CI selects all 720 with the same setting as this command.
+
+```sh
+KL_FULL_MATRIX=1 ctest --test-dir build -R '^sarif$' --output-on-failure
+```
+
+The matrix combines five widths, two languages, optional BOM, LF/CRLF/CR and four variants (direct, nested macro, header, control) across RTL, comparison and randomization examples. The one-bit shift keeps a separate shift-count warning even when the sign warning is resolved.
+
 The [tests](../tests/test_sarif.py) compare exit codes, rule IDs, severity and policy status with JSON. CI downloads the [OASIS schema](https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json), checks a pinned SHA-256 and validates with `jsonschema`. Locally, set `KL_SARIF_SCHEMA` to the absolute path of the same file to enable schema validation.
 
 For the [mixed runs](EVALUATION.md), the template had 2,585 results and DDR had 2,267. Both passed schema validation and matched the JSON counts by rule, outcome and configuration hash. External service rendering remains unverified.
