@@ -3,10 +3,13 @@
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
 #include <slang/ast/ASTVisitor.h>
+#include <slang/ast/expressions/AssignmentExpressions.h>
+#include <slang/ast/expressions/ConversionExpression.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/expressions/SelectExpressions.h>
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
+#include <slang/ast/symbols/PortSymbols.h>
 
 namespace kl {
 using namespace slang;
@@ -73,7 +76,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     Context &ctx;
     Report &report;
     const analysis::AnalysisManager &manager;
-    std::string instance;
+    std::string instance, canonicalParent;
     const ProceduralBlockSymbol *process = nullptr;
     const ImmediateAssertionStatement *assertion = nullptr;
     const ConditionalStatement *parentIf = nullptr;
@@ -85,11 +88,38 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     Rules(Context &c, const analysis::AnalysisManager &m) : ctx(c), report(c.report), manager(m) {}
 
     void handle(const InstanceSymbol &symbol) {
-        auto previous = instance;
-        instance = symbol.getHierarchicalPath();
         const auto &body = symbol.getCanonicalBody() ? *symbol.getCanonicalBody() : symbol.body;
-        if (!body.isUninstantiated())
-            body.visit(*this);
+        if (body.isUninstantiated())
+            return;
+        auto previous = std::move(instance);
+        auto parent = std::move(canonicalParent);
+        instance = symbol.getHierarchicalPath();
+        // Descendants of a reused body still have the first parent's path.
+        // Substitute only the ancestor, preserving generate names and array indices.
+        if (!parent.empty() && parent != previous && instance.starts_with(parent + "."))
+            instance.replace(0, parent.size(), previous);
+        canonicalParent = body.getHierarchicalPath();
+        ctx.paths[&body].push_back(instance);
+        if (!ctx.portTargets.empty()) {
+            for (auto conn : symbol.getPortConnections()) {
+                if (auto expr = conn->getExpression()) {
+                    auto it = ctx.portTargets.find(expr->sourceRange.start());
+                    if (it == ctx.portTargets.end())
+                        continue;
+                    // Output connections carry the port conversion on the RHS.
+                    if (auto assign = expr->as_if<AssignmentExpression>())
+                        expr = &assign->right();
+                    if (auto conv = expr->as_if<ConversionExpression>();
+                        conv && conv->isImplicit()) {
+                        auto from = conv->operand().type->getBitWidth();
+                        auto to = conv->type->getBitWidth();
+                        it->second[{from, to}].insert(instance);
+                    }
+                }
+            }
+        }
+        body.visit(*this);
+        canonicalParent = std::move(parent);
         instance = std::move(previous);
     }
 

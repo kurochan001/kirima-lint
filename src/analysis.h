@@ -12,6 +12,7 @@ class AnalysisManager;
 }
 namespace slang::ast {
 class RootSymbol;
+class InstanceBodySymbol;
 class CallExpression;
 class ProceduralBlockSymbol;
 class Symbol;
@@ -32,6 +33,10 @@ struct Context {
     };
     std::map<const slang::ast::ProceduralBlockSymbol *, std::vector<PartialAssignment>> partial;
 
+    std::map<const slang::ast::InstanceBodySymbol *, Strings> paths;
+    using PortWidths = std::pair<uint64_t, uint64_t>;
+    std::map<slang::SourceLocation, std::map<PortWidths, std::set<std::string>>> portTargets;
+    void addInstances(Json &finding, const slang::Diagnostic &diag) const;
     mutable Anchors anchors;
     Json location(slang::SourceLocation loc) const;
     void relate(Json &f, slang::SourceLocation loc, const std::string &message) const;

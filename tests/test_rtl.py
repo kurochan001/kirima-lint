@@ -111,6 +111,40 @@ endmodule'''
         a, b = self.inspect(s, ['KL-RTL-001'] * 2)
         self.assertNotEqual(a['location']['column'], b['location']['column'])
 
+    def test_nested_cached_instances(self):
+        leaf = (CASES / 'shift.sv').read_text()
+        mid = '''module mid(input logic signed [15:0] i, output logic [7:0] o);
+  if (1) begin : stage
+    shift sub(i, o);
+  end
+endmodule
+module top(input logic signed [15:0] x, output logic [7:0] a,b);
+  mid u[0:1](x,{a,b});
+endmodule'''
+        paths = ['top.u[0].stage.sub', 'top.u[1].stage.sub']
+        f, = self.inspect(leaf + mid, ['KL-RTL-001'])
+        self.assertCountEqual(f['instances'], paths)
+        trunc = leaf.replace('sample[7:0] >>> 1', '$unsigned(sample)')
+        f, = self.inspect(trunc + mid, ['slang/width-trunc'])
+        self.assertCountEqual(f['instances'], paths)
+
+    def test_parameterized_ports(self):
+        ports = '''module child #(parameter int W=3) (input logic[W-1:0] x); endmodule
+module mid #(parameter int W=3) (input logic[7:0] x);
+  child #(.W(W)) u(x);
+endmodule
+module top(input logic [7:0] x,y,z);
+  mid #(.W(8)) a(x);
+  mid #(.W(7)) b(y);
+  mid #(.W(3)) c(z);
+endmodule'''
+        outputs = ports.replace('input', 'output').replace('); endmodule', "); assign x='0; endmodule")
+        for src, name, key in [(ports, 'trunc', 'toWidth'), (outputs, 'expand', 'fromWidth')]:
+            with self.subTest(direction=name):
+                fs = self.inspect(src, ['slang/port-width-' + name] * 2)
+                self.assertEqual({f['evidence'][key]: f['instances'] for f in fs},
+                                 {7: ['top.b.u'], 3: ['top.c.u']})
+
     def test_synthesis_policy(self):
         port = "module m(input logic clk,a, output logic q); always @(posedge clk) q <= #1 a; endmodule"
         io = 'module m; integer f; initial begin f=$fopen("absent","w"); $fclose(f); end endmodule'

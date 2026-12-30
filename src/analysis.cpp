@@ -19,8 +19,12 @@ using namespace slang;
 Context::Context(Report &report, SourceManager &sm, DiagnosticEngine &engine,
                  const Diagnostics &diagnostics)
     : report(report), sm(sm), engine(engine) {
-    for (const auto &d : diagnostics)
+    for (const auto &d : diagnostics) {
         byLocation.emplace(d.location, &d);
+        auto name = engine.getOptionName(d.code);
+        if (name == "port-width-expand" || name == "port-width-trunc")
+            portTargets.try_emplace(d.location);
+    }
 }
 
 Json Context::location(SourceLocation loc) const {
@@ -75,6 +79,42 @@ void Context::merge(Json &f, const Diagnostic &d) {
         relate(f, note.location, engine.formatMessage(note));
 }
 
+void Context::addInstances(Json &finding, const Diagnostic &diag) const {
+    auto name = engine.getOptionName(diag.code);
+    if (name == "port-width-expand" || name == "port-width-trunc") {
+        auto target = portTargets.find(diag.location);
+        const auto &evidence = finding.at("evidence");
+        if (target != portTargets.end() && evidence.contains("fromWidth") &&
+            evidence.at("fromWidth").is_number() && evidence.at("toWidth").is_number()) {
+            auto pathsForWidth = target->second.find(
+                {evidence.at("fromWidth").get<uint64_t>(), evidence.at("toWidth").get<uint64_t>()});
+            if (pathsForWidth != target->second.end()) {
+                finding["instances"] = pathsForWidth->second;
+                finding["evidence"]["instance"] = *pathsForWidth->second.begin();
+                return;
+            }
+        }
+    }
+    if (!diag.symbol)
+        return;
+    auto body = diag.symbol->as_if<ast::InstanceBodySymbol>();
+    if (auto inst = diag.symbol->as_if<ast::InstanceSymbol>())
+        body = inst->getCanonicalBody() ? inst->getCanonicalBody() : &inst->body;
+    if (!body) {
+        if (auto scope = diag.symbol->getParentScope())
+            body = scope->getContainingInstance();
+    }
+    if (!body || !body->parentInstance)
+        return;
+    auto found = paths.find(body);
+    if (found != paths.end()) {
+        finding["instances"] = found->second;
+        finding["evidence"]["instance"] = found->second.front();
+    } else {
+        finding["evidence"]["instance"] = body->parentInstance->getHierarchicalPath();
+    }
+}
+
 bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
     bool ok = true;
     for (const auto &d : diagnostics) {
@@ -95,12 +135,6 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
         auto &f = report.add("slang/" + name, engine.formatMessage(d), location(d.location),
                              error ? "error" : "warning", "slang");
         f["evidence"] = {{"stage", stage}, {"code", toString(d.code)}};
-        if (d.symbol) {
-            if (const auto *scope = d.symbol->getParentScope()) {
-                if (const auto *body = scope->getContainingInstance(); body && body->parentInstance)
-                    f["evidence"]["instance"] = body->parentInstance->getHierarchicalPath();
-            }
-        }
         if (name == "width-trunc" || name == "width-expand" || name == "port-width-trunc" ||
             name == "port-width-expand") {
             if (d.args.size() >= 2) {
@@ -115,8 +149,9 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
                 f["evidence"]["toWidth"] = width(1);
             }
         }
+        addInstances(f, d);
         if (d.coalesceCount)
-            f["evidence"]["instanceCount"] = *d.coalesceCount;
+            f["evidence"]["slangCoalesceCount"] = *d.coalesceCount;
         macroOrigin(f, d.location);
         for (const auto &note : d.notes)
             relate(f, note.location, engine.formatMessage(note));
