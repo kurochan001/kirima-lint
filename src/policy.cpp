@@ -54,11 +54,14 @@ std::string fingerprint(const Json &f, const Anchors &anchors, const std::string
     Json key = Json::array(
         {f.at("ruleId"), f.at("severity"), primary, evidence, f.value("instances", Json::array())});
     if (f.at("ruleId") == "slang/dynamic-cast-const") {
-        // Never let an old waiver cover a newly diagnosed type pair.
-        std::set<std::string> variants;
-        for (const auto &d : f.at("originalDiagnostics"))
-            variants.insert(d.at("message").get<std::string>());
-        key.push_back(variants);
+        // Fully resolved pairs are already in the key. Retain the raw
+        // message set as a conservative fallback for any unmatched pair.
+        if (!evidence.contains("classPairs")) {
+            std::set<std::string> variants;
+            for (const auto &d : f.at("originalDiagnostics"))
+                variants.insert(d.at("message").get<std::string>());
+            key.push_back(variants);
+        }
     } else if (f.at("origin") != "kirima-lint")
         key.push_back(f.at("message"));
     for (const auto &loc : f.at("relatedLocations")) {

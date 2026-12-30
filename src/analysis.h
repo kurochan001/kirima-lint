@@ -43,6 +43,10 @@ struct Context {
             const slang::Diagnostics &diagnostics);
     std::multimap<slang::SourceLocation, const slang::Diagnostic *> byLocation;
     std::set<const slang::Diagnostic *> merged;
+    using CastSite = std::pair<slang::SourceLocation, std::string>;
+    using TypePairs = std::set<std::pair<std::string, std::string>>;
+    std::map<CastSite, TypePairs> castTypes;
+    void indexCasts(const slang::ast::RootSymbol &root);
     struct PartialAssignment {
         const slang::ast::Symbol *variable;
         slang::SourceLocation assignment;

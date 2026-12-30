@@ -35,7 +35,8 @@ auto sortKey(const Json &finding) {
     return std::tuple(loc.is_null() ? "" : loc.at("path").get<std::string>(),
                       loc.is_null() ? 0 : loc.at("line").get<size_t>(),
                       loc.is_null() ? 0 : loc.at("column").get<size_t>(),
-                      finding.at("ruleId").get<std::string>());
+                      finding.at("ruleId").get<std::string>(),
+                      finding.at("evidence").value("outcome", ""));
 }
 } // namespace
 

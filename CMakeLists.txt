@@ -26,7 +26,7 @@ if(NOT TARGET tomlplusplus::tomlplusplus)
 endif()
 
 add_executable(kirima-lint src/main.cpp src/config.cpp src/options.cpp src/report.cpp src/sarif.cpp src/policy.cpp
-               src/analysis.cpp src/identity.cpp src/locations.cpp src/flow.cpp src/format.cpp src/optional.cpp src/structure.cpp src/tb_optional.cpp
+               src/analysis.cpp src/casts.cpp src/identity.cpp src/locations.cpp src/flow.cpp src/format.cpp src/optional.cpp src/structure.cpp src/tb_optional.cpp
                src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp src/rules.cpp)
 if(NOT APPLE)
     find_package(OpenSSL REQUIRED COMPONENTS Crypto)

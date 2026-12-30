@@ -24,6 +24,10 @@ Context::Context(Report &report, SourceManager &sm, DiagnosticEngine &engine,
         auto name = engine.getOptionName(d.code);
         if (name == "port-width-expand" || name == "port-width-trunc")
             portTargets.try_emplace(d.location);
+        if (name == "dynamic-cast-const" && d.args.size() == 3) {
+            if (auto outcome = std::get_if<std::string>(&d.args.back()))
+                castTypes.try_emplace(CastSite{d.location, *outcome});
+        }
     }
 }
 
@@ -161,8 +165,17 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
         auto &f = report.findings[index];
         auto &originals = f["originalDiagnostics"];
         std::sort(originals.begin(), originals.end());
-        // Show a stable headline and retain all type pairs in the JSON.
-        if (originals.size() > 1)
+        auto matches = castTypes.find(key);
+        if (matches != castTypes.end() && !matches->second.empty()) {
+            auto &pairs = f["evidence"]["classPairs"];
+            for (const auto &[src, dest] : matches->second)
+                pairs.push_back({{"source", src}, {"destination", dest}});
+        }
+        // Retain the original messages even if the set of class pairs is larger.
+        const auto variants = matches != castTypes.end() && !matches->second.empty()
+                                  ? matches->second.size()
+                                  : originals.size();
+        if (variants > 1)
             f["message"] = report.local("$cast will always ", "$cast の判定結果が一定です　") +
                            key.second +
                            report.local(" for some specializations. Check the original type pairs.",
@@ -290,6 +303,8 @@ static void analyzeOne(Report &report) {
                 throw std::invalid_argument(std::string("no inputs classified as ") + role);
         }
     }
+    if (!ctx.castTypes.empty())
+        ctx.indexCasts(root);
     analysis::AnalysisOptions ao;
     ao.flags |= analysis::AnalysisFlags::CheckUnused;
     if (opts.profile == "rtl")

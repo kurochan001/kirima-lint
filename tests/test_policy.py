@@ -187,6 +187,38 @@ class PolicyTest(CliTestCase):
         self.assertEqual({f['evidence']['outcome']: f['status'] for f in fs},
                          {'succeed': 'known-debt', 'fail': 'new'})
 
+    def test_resolved_cast_specializations(self):
+        src = """module m;
+          class dest; endclass
+          class first; endclass
+          class second; endclass
+          class helper #(type T = dest);
+            function void check(T src);
+              dest d;
+              if ($cast(d, src)) $display("ok");
+            endfunction
+          endclass
+          helper#(dest) ok;
+          helper#(first) a;
+          helper#(second) b;
+        endmodule"""
+        entries = self.baseline(src)
+        self.assertEqual(len(entries), 2)
+        args = (*OPTIONS, '--baseline', 'known.json')
+        for lang in ('ja', 'en'):
+            fail, success = self.check(0, *args, '--lang', lang)['findings']
+            self.assertEqual(fail['evidence']['outcome'], 'fail')
+            pairs = fail['evidence']['classPairs']
+            self.assertEqual(len(pairs), 2)
+            self.assertIn('first', pairs[0]['source'])
+            self.assertIn('second', pairs[1]['source'])
+            self.assertEqual(len(success['evidence']['classPairs']), 1)
+            self.assertEqual(success['evidence']['outcome'], 'succeed')
+        self.write(src.replace('helper#(second) b;', 'helper#(first) b;'))
+        fail, success = self.check(1, *args)['findings']
+        self.assertEqual(fail['status'], 'new')
+        self.assertEqual(success['status'], 'known-debt')
+
     def test_failed_analysis(self):
         entry, = self.baseline()
         self.waiver(entry)
