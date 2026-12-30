@@ -97,6 +97,26 @@ endmodule
                 self.write(bad, 'dir/input.f')
                 self.check(2, '-f', 'top.f')
 
+    def test_effective_compilation_options(self):
+        # Check semantic effects, not just the configuration echoed by the CLI.
+        path = self.write("""module selected #(parameter int W=4)(input logic [W-1:0] data,
+                                                       output logic [3:0] y);
+  assign y = `DATA;
+endmodule
+module excluded(input logic en,d, output logic q);
+  timeunit 1ns;
+  timeprecision 1ps;
+  always_comb if (en) q = d;
+endmodule
+""")
+        args = (path, '--std', '1800-2017', '--timescale', '1ns/1ps', '-DDATA=data')
+        self.assertTrue(self.check(0, *args, '--top', 'selected')['clean'])
+        wide = self.check(1, *args, '--top', 'selected', '-GW=8')
+        self.assertEqual(ids(wide), ['slang/width-trunc'])
+        self.assertEqual(wide['findings'][0]['evidence']['fromWidth'], 8)
+        self.assertEqual(ids(self.check(1, *args, '--top', 'excluded')), ['slang/inferred-latch'])
+        self.assertEqual(self.check(2, *args, '--top', 'missing')['gate'], 'incomplete')
+
     def test_check_stages(self):
         src = self.write('module a(input logic en,d, output logic q); always_comb if (en) q=d; endmodule')
         r = self.check(1, src)

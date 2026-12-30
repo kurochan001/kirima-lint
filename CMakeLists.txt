@@ -28,6 +28,11 @@ endif()
 add_executable(kirima-lint src/main.cpp src/config.cpp src/options.cpp src/report.cpp src/sarif.cpp src/policy.cpp
                src/analysis.cpp src/casts.cpp src/identity.cpp src/locations.cpp src/flow.cpp src/sequential.cpp src/format.cpp src/optional.cpp src/structure.cpp src/tb_optional.cpp
                src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp src/rules.cpp)
+# Match the pinned slang target. Inconsistent visibility can break type-erased
+# option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
+set_target_properties(kirima-lint PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN YES)
 if(NOT APPLE)
     find_package(OpenSSL REQUIRED COMPONENTS Crypto)
     target_link_libraries(kirima-lint PRIVATE OpenSSL::Crypto)

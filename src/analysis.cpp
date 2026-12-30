@@ -265,6 +265,15 @@ static void analyzeOne(Report &report) {
         co.topModules.insert(opts.top);
     Bag syntaxOptions(pp, lexer, parser);
     ast::Compilation compilation{Bag(co)};
+    // A type-erased option lookup can silently fall back to defaults if the
+    // app and slang disagree on type identity. Never report that as a pass.
+    const auto &effective = compilation.getOptions();
+    if (effective.languageVersion != co.languageVersion ||
+        effective.defaultTimeScale != co.defaultTimeScale ||
+        effective.topModules != co.topModules || effective.paramOverrides != co.paramOverrides ||
+        !syntaxOptions.get<parsing::PreprocessorOptions>() ||
+        !syntaxOptions.get<parsing::LexerOptions>() || !syntaxOptions.get<parsing::ParserOptions>())
+        throw std::runtime_error("slang did not retain the requested analysis options");
     DiagnosticEngine engine(sm);
     // Keep the user's source order and bind each spelling to the very buffer
     // passed to the parser, including when a source path traverses a symlink.
