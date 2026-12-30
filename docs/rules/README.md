@@ -103,3 +103,12 @@ Use `--profile tb --check KL-UVM-001 --check KL-UVM-002`. These checks resolve t
 - **KL-UVM-002**  For a discarded `uvm_pkg::uvm_object::compare` result, check how a mismatch reaches the test verdict, including custom reporting. The check cannot establish runtime comparison counts or actual misses.
 
 In addition to [tests with stand-in declarations](../../tests/test_uvm.py), both checks ran against Accellera UVM 2020.3.2 with bare calls, explicit discards and conditional checks. The [two pinned projects](../EVALUATION.md) produced no additional project findings and one advisory each for an explicit discard in the external `uvm_sequencer_base.svh`. Whether the setting is mandatory remains open.
+
+## SVA sampling (opt-in)
+
+Use `--profile tb --check KL-SVA-001 --check KL-SVA-002`. Both checks cover `assert property` with one explicit positive or negative clock edge. Inferred clocks, event guards, `disable iff` and complex sequences remain unclassified.
+
+- **KL-SVA-001**  For `$past(signal)` or `$past(signal, N)` directly in a simple comparison, show the clock, signal and depth. Check history and initial values for the first N samples. Exclude implications, gated samples and explicit clock overrides.
+- **KL-SVA-002**  When a simple `|->` or `|=>` antecedent is constant true, confirm whether every event should require the consequent. Reuse `seq-no-match` for constant false sequences. Evaluation counts and actual vacuous passes require runtime evidence.
+
+The [tests](../../tests/test_sva.py) exercise these limits. There were no additional findings on the [two pinned projects](../EVALUATION.md). Statements outside this scope remain unevaluated.

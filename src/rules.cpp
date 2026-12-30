@@ -177,6 +177,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const ConcurrentAssertionStatement &stmt) {
+        if (report.opts.enabled("KL-SVA-001") || report.opts.enabled("KL-SVA-002"))
+            addAdvice(inspectProperty(stmt, report));
+        visitDefault(stmt);
+    }
+
     void handle(const ExpressionStatement &stmt) {
         if (report.opts.enabled("KL-UVM-001") || report.opts.enabled("KL-UVM-002")) {
             if (auto item = inspectUvm(stmt, ctx))

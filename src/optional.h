@@ -7,6 +7,7 @@ namespace slang::ast {
 class VariableSymbol;
 class Expression;
 class ExpressionStatement;
+class ConcurrentAssertionStatement;
 class BlockStatement;
 class BinaryExpression;
 class ProceduralAssignStatement;
@@ -41,4 +42,6 @@ AdviceList inspectWildcard(const slang::ast::BinaryExpression &expr, const Repor
 AdviceList inspectForce(const slang::ast::ProceduralAssignStatement &stmt,
                         const slang::ast::ProceduralBlockSymbol &proc, const Report &report);
 std::optional<Advice> inspectUvm(const slang::ast::ExpressionStatement &stmt, const Context &ctx);
+AdviceList inspectProperty(const slang::ast::ConcurrentAssertionStatement &stmt,
+                           const Report &report);
 } // namespace kl
