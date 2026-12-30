@@ -26,6 +26,38 @@ def span(raw, loc):
 
 
 class EditorTest(CliTestCase):
+    def test_navigation_inside_macro_arguments(self):
+        src = ('`define SAY(x) $display(x)\n`define MSG(y) `SAY(y)\n'
+               'module m(input bit sel); initial `MSG($sformatf("🤖 %s %s",\n'
+               ' sel ? "YES" : "NO", sel ? "x" : "yz")); endmodule')
+        report = self.check(0, '--profile', 'tb', self.write(src))
+        self.assertEqual(ids(report), ['KL-TB-003', 'KL-TB-003'])
+        links = []
+        for finding in report['findings']:
+            self.assertEqual(finding['location']['unmappedReason'], 'macro')
+            op, spec = finding['relatedLocations']
+            self.assertEqual(span(src.encode(), op), '?')
+            self.assertEqual(span(src.encode(), spec), '%s')
+            self.assertEqual((op['line'], spec['line']), (4, 3))
+            links.append((op['column'], spec['column']))
+        self.assertLess(links[0][0], links[1][0])
+        self.assertLess(links[0][1], links[1][1])
+        for macro in ['`define F(fmt,x) $display("%s",x)',
+                      '`define F(fmt,x) $display(`"fmt`",x)']:
+            body = macro + '\nmodule m(input bit sel); initial `F(%s, sel ? "YES" : "NO"); endmodule'
+            f, = self.check(0, '--profile', 'tb', self.write(body))['findings']
+            op, spec = f['relatedLocations']
+            self.assertEqual(span(body.encode(), op), '?')
+            self.assertEqual(spec['unmappedReason'], 'macro')
+
+    def test_macro_argument_range_is_not_an_edit(self):
+        src = ('`define PASS(x) x\nmodule m; logic a,b; '
+               'initial `PASS(if (a != b) $error;) endmodule')
+        f, = self.check(1, '--profile', 'tb', self.write(src))['findings']
+        self.assertEqual(f['location']['unmappedReason'], 'macro')
+        self.assertNotIn('remedies', f)
+        self.assertEqual(span(src.encode(), f['relatedLocations'][0]), '!=')
+
     def test_display_argument_and_specifier_ranges(self):
         source = ('module m(input bit sel); int a[int]; string s; '
                   'initial s = $sformatf(FMT, sel ? "YES" : "NO", (a.exists(1))); endmodule')

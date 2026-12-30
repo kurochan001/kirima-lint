@@ -12,11 +12,12 @@ using namespace slang;
 using namespace slang::ast;
 
 namespace {
-SourceRange specifierRange(const StringLiteral &literal, size_t offset, size_t count) {
+SourceRange specifierRange(const Context &ctx, const StringLiteral &literal, size_t offset,
+                           size_t count) {
     // SFormat counts decoded bytes. Each end can be spelled with an escape,
     // and a line continuation can occur between the percent sign and letter.
     const auto raw = literal.getRawValue();
-    auto base = literal.sourceRange.start();
+    auto base = ctx.argumentSpelling(literal.sourceRange.start(), raw);
     size_t len = 0;
     const auto first = parsing::Lexer::getLocForStringChar(raw, offset, len);
     if (!count || !len || first < len)
@@ -72,7 +73,7 @@ void checkArgument(std::vector<FormatIssue> &issues, const Report &report, char 
 }
 } // namespace
 
-std::vector<FormatIssue> inspectFormats(const CallExpression &call, const Report &report) {
+std::vector<FormatIssue> inspectFormats(const CallExpression &call, const Context &ctx) {
     auto name = call.getSubroutineName();
     const bool single = name == "$sformatf";
     const bool file = name == "$fdisplay" || name == "$fwrite";
@@ -102,7 +103,8 @@ std::vector<FormatIssue> inspectFormats(const CallExpression &call, const Report
             if (opts.width || opts.zeroPad || opts.leftJustify ||
                 (spec != 'b' && spec != 'B' && spec != 's' && spec != 'S'))
                 return;
-            checkArgument(issues, report, spec, specifierRange(*literal, offset, count), value);
+            checkArgument(issues, ctx.report, spec, specifierRange(ctx, *literal, offset, count),
+                          value);
         };
         auto onError = [&](DiagCode, size_t, size_t, std::optional<char>) { valid = false; };
         if (!SFormat::parse(literal->getValue(), [](std::string_view) {}, onArg, onError) || !valid)

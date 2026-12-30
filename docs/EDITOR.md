@@ -49,6 +49,10 @@ Use workspace-relative header names and literal search directories with the refe
 
 This verifier works on saved files. Document versions, highlighting, hovers and lint on save belong to the [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/a296db689e9060808015808275856f1d1411721a/docs/lint.ja.md).
 
+### Navigating macro arguments
+
+Check each `relatedLocations` entry independently even when the primary location has `unmappedReason: "macro"`. A link can point to a caller's operator or format specifier if only argument substitutions intervene and the parsed token matches the original bytes. For example, `KL-TB-003` links a conditional's `?` to the corresponding `%s`. Formats from a definition or stringification cannot obtain a range through this mapping. Use these links only for navigation. [Tests](../tests/test_editor.py) cover nested macros and multiple arguments.
+
 ## Comparison previews
 
 For `KL-TB-001`, the optional `remedies` array records the intent, side effect, original expression and replacement for each choice. This applies to new project findings comparing two simple names of equal width on one line. Macros, comments and complex operands are excluded to preserve comments and avoid repeated evaluation.

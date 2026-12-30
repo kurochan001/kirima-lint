@@ -111,6 +111,23 @@ SourceRange invocationRange(const ast::CallExpression &call) {
     return call.sourceRange;
 }
 
+SourceLocation Context::argumentSpelling(SourceLocation loc, std::string_view raw) const {
+    // Only follow argument substitutions. A definition, stringification or
+    // pasted token is not evidence for a highlight in the caller's source.
+    auto source = loc;
+    while (sm.isMacroArgLoc(source))
+        source = sm.getOriginalLoc(source);
+    if (source == loc || raw.empty())
+        return loc;
+    auto file = files.find(source.buffer());
+    if (file == files.end())
+        return loc;
+    auto bytes = file->second.bytes;
+    if (source.offset() > bytes.size() || bytes.substr(source.offset(), raw.size()) != raw)
+        return loc;
+    return source;
+}
+
 void Context::indexSource(const syntax::SyntaxTree &tree) {
     for (auto id : tree.getSourceBufferIds()) {
         const auto &path = sm.getFullPath(id);
@@ -182,8 +199,14 @@ void Context::indexSource(const syntax::SyntaxTree &tree) {
                 continue;
             auto loc = token.location();
             auto file = files.find(loc.buffer());
-            if (file == files.end())
+            if (file == files.end()) {
+                // Used by macroOrigin for navigation only. Keep the primary
+                // finding at the expansion and never infer an editable range.
+                auto original = argumentSpelling(loc, token.rawText());
+                if (auto origin = files.find(original.buffer()); origin != files.end())
+                    origin->second.tokens.emplace_back(original.offset(), token.rawText().size());
                 continue;
+            }
             auto length = token.rawText().size();
             // A vector literal consists of separate size, base and value
             // tokens. The first token alone does not identify the literal.

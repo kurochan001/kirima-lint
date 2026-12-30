@@ -36,6 +36,7 @@ struct Context {
     };
     std::map<slang::BufferID, File> files;
     void indexSource(const slang::syntax::SyntaxTree &tree);
+    slang::SourceLocation argumentSpelling(slang::SourceLocation loc, std::string_view raw) const;
     Json location(slang::SourceRange range) const;
     bool matchesRole(slang::SourceLocation loc, std::string_view role) const;
     bool applies(slang::SourceLocation loc, std::string_view rule) const;
@@ -73,8 +74,7 @@ struct FormatIssue {
     std::string message;
     Json evidence;
 };
-std::vector<FormatIssue> inspectFormats(const slang::ast::CallExpression &call,
-                                        const Report &report);
+std::vector<FormatIssue> inspectFormats(const slang::ast::CallExpression &call, const Context &ctx);
 void observeDelay(Context &ctx, const slang::ast::DelayControl &delay,
                   const slang::ast::ProceduralBlockSymbol &process, const std::string &instance);
 void compareDelays(Report &report, const Report &other);

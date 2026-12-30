@@ -122,6 +122,18 @@ class SarifTest(CliTestCase):
         self.assertEqual(waived['suppressions'], [dict(kind='external', status='accepted',
                                                        justification='Control case')])
 
+    def test_macro_argument_links_without_primary_range(self):
+        src = self.write('`define F(fmt,x) $display(fmt,x)\n'
+                         'module m(input bit sel); initial `F("🎲 %s",\n'
+                         ' sel ? "YES" : "NO"); endmodule')
+        f, = self.sarif(0, '--profile', 'tb', src)['results']
+        self.assertNotIn('locations', f)
+        self.assertEqual(f['properties']['unmappedReason'], 'macro')
+        op, spec = [x['physicalLocation']['region'] for x in f['relatedLocations']]
+        self.assertEqual(op, dict(startLine=3, endLine=3, startColumn=6, endColumn=7))
+        self.assertEqual(spec['startLine'], 2)
+        self.assertEqual(spec['endColumn'] - spec['startColumn'], 2)
+
     def test_keep_unmapped_results(self):
         src = self.write('`define X(a,b) if (a != b) $error;\n'
                          'module m; logic a,b; initial `X(a,b) endmodule')

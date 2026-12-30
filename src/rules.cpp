@@ -299,7 +299,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                                report.local("File operations", "ファイル入出力"));
         }
         if (tb && call.isSystemCall()) {
-            for (auto &issue : inspectFormats(call, report)) {
+            for (auto &issue : inspectFormats(call, ctx)) {
                 if (!first(issue.site.start(), issue.id, issue.evidence))
                     continue;
                 auto &f = report.add(issue.id, issue.message, ctx.location(issue.site), "advice");
