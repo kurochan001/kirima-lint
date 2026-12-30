@@ -39,6 +39,18 @@ class GateTest(CliTestCase):
         return self.gate(code, 'check', '--root', '.', '--selected',
                          selected or Path(out) / 'selected.json', Path(out) / 'report.json')
 
+    def test_gate_source_alias(self):
+        link = self.work / 'alias.sv'
+        link.symlink_to(self.src)
+        self.write('version=1\nprofile="tb"\nsources=["alias.sv"]\n', self.config)
+        result = self.launch(1)
+        self.assertEqual(result, self.saved(1))
+        link.unlink()
+        link.symlink_to(self.write((self.work / self.src).read_text(), 'copy.sv'))
+        self.saved(2)
+        other = self.launch(1, out='after')
+        self.assertNotEqual(result['configSha256'], other['configSha256'])
+
     def test_failure_and_clean(self):
         result = self.launch(1)
         self.assertEqual(result['statuses'], {'new': 1})

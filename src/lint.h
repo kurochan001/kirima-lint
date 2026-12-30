@@ -59,6 +59,7 @@ struct Report {
     Anchors anchors;
     std::map<Json, Json> regions;
     Json sarif(const Json &report) const;
+    std::map<std::string, std::string> sourceAliases;
     std::map<std::string, std::string> inputs;
     std::map<std::string, std::string> inputRoles;
     std::set<Json> externalLocations;

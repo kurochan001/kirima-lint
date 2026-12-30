@@ -57,6 +57,8 @@ Json Report::configuration() const {
     for (auto field : {"sources", "includeDirs", "externalDirs", "timeOrder"})
         for (auto &path : config[field])
             path = workspacePath(path.get<std::string>());
+    if (!sourceAliases.empty())
+        config["sourceAliases"] = sourceAliases;
     for (const auto &[dir, role] : opts.roleDirs)
         config["roleDirs"][workspacePath(dir)] = role;
     return config;

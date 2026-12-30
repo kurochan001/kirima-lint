@@ -257,26 +257,27 @@ static void analyzeOne(Report &report) {
     Bag syntaxOptions(pp, lexer, parser);
     ast::Compilation compilation{Bag(co)};
     DiagnosticEngine engine(sm);
-    auto addTree = [&](syntax::SyntaxTree::TreeOrError result) {
-        if (!result) {
-            auto [error, name] = result.error();
-            throw std::invalid_argument(std::string(name) + ": " + error.message());
-        }
-        compilation.addSyntaxTree(*result);
-    };
-
-    std::vector<std::string_view> files;
+    // Keep the user's source order and bind each spelling to the very buffer
+    // passed to the parser, including when a source path traverses a symlink.
+    std::vector<SourceBuffer> buffers;
     for (const auto &file : opts.sources) {
         std::error_code ec;
         if (!std::filesystem::is_regular_file(file, ec))
             throw std::invalid_argument("cannot open " + file);
-        files.emplace_back(file);
+        auto buffer = sm.readSource(file);
+        if (!buffer)
+            throw std::invalid_argument(file + ": " + buffer.error().message());
+        auto requested = workspacePath(file);
+        auto actual = workspacePath(sm.getFullPath(buffer->id));
+        if (requested != actual)
+            report.sourceAliases.emplace(requested, actual);
+        if (opts.singleUnit)
+            buffers.push_back(*buffer);
+        else
+            compilation.addSyntaxTree(syntax::SyntaxTree::fromBuffer(*buffer, sm, syntaxOptions));
     }
     if (opts.singleUnit)
-        addTree(syntax::SyntaxTree::fromFiles(files, sm, syntaxOptions));
-    else
-        for (auto file : files)
-            addTree(syntax::SyntaxTree::fromFile(file, sm, syntaxOptions));
+        compilation.addSyntaxTree(syntax::SyntaxTree::fromBuffers(buffers, sm, syntaxOptions));
 
     const auto &root = compilation.getRoot();
     const auto &diagnostics = compilation.getAllDiagnostics();

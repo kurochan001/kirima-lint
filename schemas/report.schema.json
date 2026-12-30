@@ -21,6 +21,8 @@
                    "externalDirs","synthesis","parameters","singleUnit","optionalChecks","tidy"],
       "properties": {
         "sources":{"$ref":"#/$defs/strings"},
+        "sourceAliases":{"type":"object","minProperties":1,
+                         "additionalProperties":{"type":"string","minLength":1}},
         "top":{"type":"string"},
         "standard":{"type":"string"},
         "defines":{"$ref":"#/$defs/strings"},

@@ -65,8 +65,10 @@ def workspace_file(root, name):
     return target
 
 
-def check_bytes(root, entry):
+def check_bytes(root, entry, *, physical=False):
     path = workspace_file(root, entry['path'])
+    if physical and path.relative_to(root).as_posix() != entry['path']:
+        raise ValueError('physical input moved: ' + entry['path'])
     raw = path.read_bytes()
     if sha256(raw) != entry['sha256']:
         raise ValueError('input changed: ' + entry['path'])
@@ -182,9 +184,16 @@ def verify(report, selected, workspace):
         name = item['path']
         if name in documents:
             raise ValueError('duplicate input')
-        documents[name] = Document(check_bytes(root, item))
-    if not config['sources'] or not set(config['sources']).issubset(documents):
+        documents[name] = Document(check_bytes(root, item, physical=True))
+    aliases = config.get('sourceAliases', {})
+    if not config['sources'] or not aliases.keys() <= set(config['sources']):
         raise ValueError('unverified source')
+    for name in config['sources']:
+        actual = aliases.get(name, name)
+        if actual not in documents:
+            raise ValueError('unverified source')
+        if name in aliases and (name == actual or workspace_file(root, name) != root / actual):
+            raise ValueError('source alias changed: ' + name)
     for entry in report.get('setupFiles', []):
         check_bytes(root, entry)
     findings = report['findings']

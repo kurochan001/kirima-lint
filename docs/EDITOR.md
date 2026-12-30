@@ -34,6 +34,8 @@ cd tests/editor
 4. Resolve paths relative to the CLI working directory. Compare the original bytes of every source and include in `inputs` and all policy files against the 64 lowercase hexadecimal SHA-256 digits. Rerun to detect changed search results, file lists, symlink targets or expired waivers. Disable highlighting for paths outside the root, unsaved edits and superseded runs.
 5. Both `location` and `relatedLocations` use physical, one-based lines and UTF-8 byte columns with an exclusive end. Count tabs as one byte, an initial BOM as three bytes and CRLF as one newline. Verify both character boundaries and remove the initial BOM before counting UTF-16 code units. For null locations or `unmappedReason`, show the reason and disable navigation.
 
+When a source spelling differs from the file read by the parser, `configuration.sourceAliases` maps that spelling to the physical path. The reader checks links within the workspace against this mapping. Redirecting a link or leaving the workspace fails verification even if the original target still exists.
+
 This verifier works on saved files. Document versions, highlighting, hovers and lint on save belong to the [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/a296db689e9060808015808275856f1d1411721a/docs/lint.ja.md).
 
 ## Comparison previews

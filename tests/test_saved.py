@@ -18,6 +18,38 @@ def selection(report):
 
 
 class SavedTest(CliTestCase):
+    def test_source_alias_binding(self):
+        src = self.write('module top; endmodule\n', 'rtl/a.sv')
+        alt = self.write('module other; endmodule\n', 'rtl/b.sv')
+        link = self.work / 'selected.sv'
+        link.symlink_to(src)
+        for unit in ((), ('--single-unit',)):
+            r = self.check(0, *unit, link.name, alt)
+            self.assertEqual(r['configuration']['sourceAliases'], {link.name: src})
+            self.assertEqual(r['configuration']['sources'], [link.name, alt])
+            self.assertEqual([d['path'] for d in r['inputs']], [src, alt])
+            selected = selection(r)
+            verify(r, selected, self.work)
+            # Both targets are still present and still match the recorded hashes.
+            link.unlink()
+            link.symlink_to(alt)
+            with self.assertRaisesRegex(ValueError, 'source alias changed'):
+                verify(r, selected, self.work)
+            link.unlink()
+            link.symlink_to(src)
+
+    def test_source_directory_alias(self):
+        src = self.write('module top; endmodule\n', 'rtl/a.sv')
+        (self.work / 'selected').symlink_to('rtl', target_is_directory=True)
+        r = self.check(0, '--profile', 'mixed', '--rtl-dir', 'rtl', 'selected/a.sv')
+        self.assertEqual(r['configuration']['sourceAliases'], {'selected/a.sv': src})
+        self.assertEqual(r['inputs'][0]['role'], 'rtl')
+        verify(r, selection(r), self.work)
+        (self.work / src).rename(self.work / 'copy.sv')
+        (self.work / src).symlink_to('../copy.sv')
+        with self.assertRaisesRegex(ValueError, 'physical input moved'):
+            verify(r, selection(r), self.work)
+
     def test_saved_pairs(self):
         for profile, name, row, start, end in [
                 ('tb', 'tb/check.sv', 2, 8, 18), ('rtl', 'rtl/shift.sv', 3, 13, 24)]:
