@@ -122,3 +122,11 @@ Use `--profile tb --check KL-COV-001` for a subset of [item 28](../PITFALLS.md).
 - There are no additional references outside coverpoints. Even read-only uses can prevent a finding. Hierarchical references, explicit bins, `iff` and assignments through wrappers are excluded.
 
 Replacing one assignment in the [example](../../tests/cases/cross.sv) with `y = 0;` removes the advice. The [controls](../../tests/test_coverage.py) also include a force from another process and an extra assignment in the same process. Consider how directed tests affect the random stream and distribution. The check cannot establish sample counts, coverage holes or unreachability. Enabling this rule added no findings on the [two pinned projects](../EVALUATION.md). Environment-specific item 29 remains deferred.
+
+## Same-edge transfers (experimental, disabled by default)
+
+`--profile rtl --check KL-RTL-012` checks distinct processes in one module triggered by the same edge of the same one-bit clock. It advises when a blocking writer updates the variable that another process reads into a different variable. Each process must contain a single unconditional whole-variable transfer of equal width with a single resolved driver per target.
+
+In the [example](../../tests/cases/transfer.sv), let the old `stage` be 0 and `d` be 1. Depending on which process runs first, the scheduled value of `q` can be 0 or 1. See [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/), clause 4.7. For a pipeline that reads the prior value, consider a nonblocking write. Check latency and effects on other reads in the same time slot.
+
+The [controls](../../tests/test_sequential.py) include opposite edges, different clocks, a nonblocking writer and a transfer within one process. Conditions, delays, selections, multiple statements or events and hierarchical transfers are outside this check. It cannot establish actual ordering or failure. Enabling it added no findings to either pinned RTL-only project.

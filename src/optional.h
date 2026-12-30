@@ -29,6 +29,8 @@ slang::SourceRange invocationRange(const slang::ast::CallExpression &call);
 using AdviceList = std::vector<Advice>;
 AdviceList inspectDrivers(const slang::ast::VariableSymbol &var, const slang::ast::Expression *init,
                           const Context &ctx, const slang::analysis::AnalysisManager &manager);
+AdviceList inspectSequential(const slang::ast::InstanceBodySymbol &body, const Context &ctx,
+                             const slang::analysis::AnalysisManager &manager);
 AdviceList inspectCombinational(const slang::ast::ProceduralBlockSymbol &block,
                                 const Report &report);
 AdviceList inspectPortKind(const slang::ast::PortSymbol &port, const Report &report);

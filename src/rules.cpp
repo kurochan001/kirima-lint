@@ -130,6 +130,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 }
             }
         }
+        if (report.opts.enabled("KL-RTL-012"))
+            addAdvice(inspectSequential(body, ctx, manager));
         if (auto it = coverage.find(&body); it != coverage.end())
             addAdvice(it->second);
         body.visit(*this);
