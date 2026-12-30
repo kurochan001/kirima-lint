@@ -4,7 +4,25 @@
 
 kirima-lint は、合成用の Verilog / SystemVerilog RTL と検証用 SystemVerilog を対象とする静的検査ツールです。コンパイルが通っても、意図と違う回路になったり、テストが不具合を見逃したりする記述を実行前に指摘することを目指します。
 
-**現在は P0（仕様検討中）です。** 実行ファイルやインストール手順はまだありません。以下は診断の提案です。
+**開発版をソースからビルドできます。** 初期の RTL とテストベンチの検査を試せます。配布用バイナリはまだありません。
+
+## ビルドと実行
+
+CMake 3.28 以降、C++20 対応コンパイラ、Python 3.9 以降、Git が必要です。初回の構成時に固定版の slang と依存ライブラリをダウンロードします。
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 4
+ctest --test-dir build --output-on-failure
+build/kirima-lint --profile rtl tests/cases/shift.sv
+build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
+```
+
+末尾の 2 例は警告を 1 件ずつ出し、終了値 1 を返します。0 は合格、2 は入力・解析の未完了、3 はツールの失敗です。使えるオプションは `build/kirima-lint --help`、詳細は[規則票](docs/rules/README.ja.md)と [JSON 定義](schemas/report.schema.json)を参照してください。
+
+`-f` で指定したファイルリストのパスは、そのリストの場所を基準に解決します。リスト内で `-I`、`-D`、`-G`、`+incdir+`、`+define+`、入れ子の `-f` を使用できます。既定はファイルごとに別のコンパイル単位です。`--single-unit` でまとめます。`mixed` は共通検査のみです。
+
+`--tidy NoCaseX` などで同じ解析結果に slang-tidy の検査を追加できます。助言だけなら合格です。組み込みを省くには構成時に `-DKL_WITH_TIDY=OFF` を指定します。slang と slang-tidy の原文は英語で保持します。
 
 ## どんなときに役立つか
 

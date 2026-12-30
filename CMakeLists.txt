@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+cmake_minimum_required(VERSION 3.28)
+project(kirima_lint VERSION 0.1.0 LANGUAGES CXX)
+
+include(CTest)
+include(FetchContent)
+set(SLANG_INCLUDE_TESTS OFF CACHE BOOL "")
+set(SLANG_INCLUDE_INSTALL OFF CACHE BOOL "")
+option(KL_WITH_TIDY "Link the pinned slang-tidy checks" ON)
+set(SLANG_INCLUDE_TOOLS ${KL_WITH_TIDY} CACHE BOOL "" FORCE)
+set(SLANG_USE_MIMALLOC OFF CACHE BOOL "")
+set(SLANG_REVISION 9ab65473c609d8795d266ed3d085b7756dca42c5)
+FetchContent_Declare(slang
+    URL https://codeload.github.com/kurochan001/slang/tar.gz/${SLANG_REVISION}
+    URL_HASH SHA256=cb0d1591619b6d867fd0625336e08d2f4173b93a91a04c859dc4ff09eea03757
+    SYSTEM EXCLUDE_FROM_ALL)
+FetchContent_Declare(nlohmann_json
+    URL https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0
+    URL_HASH SHA256=4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187
+    SYSTEM EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(slang nlohmann_json)
+
+add_executable(kirima-lint src/main.cpp src/options.cpp src/report.cpp src/analysis.cpp src/rules.cpp)
+if(KL_WITH_TIDY)
+    target_link_libraries(kirima-lint PRIVATE slang_tidy_obj_lib)
+    target_include_directories(kirima-lint SYSTEM PRIVATE ${slang_SOURCE_DIR}/tools/tidy/include)
+    target_compile_definitions(kirima-lint PRIVATE KL_WITH_TIDY=1)
+endif()
+target_link_libraries(kirima-lint PRIVATE slang::slang nlohmann_json::nlohmann_json)
+target_compile_features(kirima-lint PRIVATE cxx_std_20)
+target_compile_definitions(kirima-lint PRIVATE
+    KL_VERSION="${PROJECT_VERSION}-dev" KL_SLANG_REVISION="${SLANG_REVISION}")
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(kirima-lint PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+if(BUILD_TESTING)
+    find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME cli COMMAND ${CMAKE_COMMAND} -E env
+        KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.py" -v)
+endif()

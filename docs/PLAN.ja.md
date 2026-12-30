@@ -2,11 +2,11 @@
 
 [English](PLAN.md) · [README](../README.ja.md)
 
-**草案 0.2 ｜ 2026-12-30 ｜ P0 仕様検討中**
+**草案 0.2 ｜ 2026-12-30 ｜ 解析基盤の試作中**
 
 kirima-lint は、合成を想定した Verilog / SystemVerilog RTL と、検証用 SystemVerilog を対象にした静的検査ツールです。コンパイルが通る記述でも、実際の意味が書き手の意図と食い違いやすい箇所を、実行前に知らせます。
 
-この文書は開発の提案です。以下のコマンド、診断 ID、出力形式、連携機能は設計例で、実行できるリリースはまだありません。P0 で診断の意味を決め、最初の試作では RTL とテストベンチの両方から一例ずつ、入力から診断までを通します。
+[README](../README.ja.md) に現在のビルド手順と機能、[規則票](rules/README.ja.md) に検査の範囲を記載しています。以下は開発計画であり、未実装のコマンドと連携案を含みます。
 
 ## 1. 誰に何を伝えるか
 
@@ -159,7 +159,7 @@ flowchart TD
 スタイル検査は明示的に有効にします。外部ライブラリは名前解決に使い、内部の注意は既定で集計を分けます。読み込みエラーは隠しません。マクロは呼び出し元を主位置、定義元を関連位置として示します。
 
 ```bash
-# Proposed CLI. These commands are not yet available.
+# Examples. Some options are planned.
 kirima-lint --profile rtl --top fifo -f rtl.f
 kirima-lint --profile tb --top tb_top -f tb.f --lang ja --format json
 kirima-lint --profile mixed --config lint.toml --baseline baseline.json --format sarif
@@ -212,7 +212,7 @@ tb/check.sv:18:9: warning [KL-TB-001] X/Z を含む比較で不一致を見逃�
 
 ## 6. ロードマップ
 
-日程よりも各段階の完了条件を優先します。P0 の着手点はこの文書です。P1 以降は未着手です。
+日程よりも各段階の完了条件を優先します。現在の試作はこの計画の一部を実装しています。
 
 | 段階 | 成果物 | 次へ進む条件 |
 |---|---|---|
@@ -245,7 +245,7 @@ tb/check.sv:18:9: warning [KL-TB-001] X/Z を含む比較で不一致を見逃�
 | [DDR の幅拡張の記録](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22) | 幅拡張 15 件を同じ原因でも追える形にし、機能不良と断定しない |
 | [比較を行わなかったテスト](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/docs/notes/m9-reader-test.ja.md#L59) | 比較件数の確認漏れを静的な候補にする。実行時の比較ゼロは別の証拠として扱う |
 
-これらは評価候補です。kirima-lint の検出実績はまだありません。
+実案件での評価結果は未集計です。
 
 - **規則単位**　正解が決まった小規模テストは ID、位置、原因、重大度、件数を照合します。意図した警告の欠落、余分な警告、重複、誤った関連位置を失敗とします。テストの期待値変更と検査実装の変更は分けてレビューします。
 - **実案件**　固定したリビジョン、トップ、定義、ツール版ごとに、解析完了率、真の指摘、誤検出、保留、実行時間、最大メモリを記録します。適合率はレビュー済みで判定が確定した指摘、検出率は該当する既知故障を分母にします。未確認数、対象外の理由、母数ゼロも明示します。

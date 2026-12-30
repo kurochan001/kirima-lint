@@ -2,11 +2,11 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Draft 0.2 · 2026-12-30 · P0 specification under discussion**
+**Draft 0.2 · 2026-12-30 · Analysis prototype in development**
 
 kirima-lint is a proposed static analysis tool for Verilog and SystemVerilog RTL intended for synthesis and for SystemVerilog verification code. It aims to flag code that compiles but may behave differently from what the author intended.
 
-The commands, diagnostic IDs, output formats and integrations below are design examples. There is no runnable release yet. P0 will define what each diagnostic means. The first prototype will take one RTL example and one testbench example from input to diagnostic.
+See the [README](../README.md) for the build instructions and current capabilities and the [rule specifications](rules/README.md) for scope. This plan includes proposed commands and integrations.
 
 ## 1. Who needs what information?
 
@@ -159,7 +159,7 @@ Pin the source order, compilation units, language version, top, include search o
 Style checks are opt-in. Use external libraries for name resolution and tally findings inside them separately by default. Always report loading errors. For macros, use the invocation as the primary location and the definition as a related location.
 
 ```bash
-# Proposed CLI. These commands are not yet available.
+# Examples. Some options are planned.
 kirima-lint --profile rtl --top fifo -f rtl.f
 kirima-lint --profile tb --top tb_top -f tb.f --lang ja --format json
 kirima-lint --profile mixed --config lint.toml --baseline baseline.json --format sarif
@@ -212,7 +212,7 @@ Proposed exit codes are 0 for a pass, 1 for a completed analysis that fails the 
 
 ## 6. Roadmap
 
-Each phase advances when it meets its exit criteria. This document starts P0. Work on P1 and later phases has yet to begin.
+Each phase advances when it meets its exit criteria. The current prototype implements a subset of this plan.
 
 | Phase | Deliverables | Exit criteria |
 |---|---|---|
@@ -245,7 +245,7 @@ Each phase advances when it meets its exit criteria. This document starts P0. Wo
 | [DDR width extensions](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22) | Keep all 15 width extensions traceable even if they share a cause. A width extension alone does not establish a functional defect. |
 | [Test that made no comparisons](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/docs/notes/m9-reader-test.ja.md#L59) | Flag a possible missing check on the comparison count. Treat an observed count of zero as separate runtime evidence. |
 
-These are candidate cases. There are no detection results from kirima-lint yet.
+Results on external projects are pending.
 
 - **Individual rules.** For small cases with known answers, check IDs, locations, causes, severities and counts. Fail on missing, extra or duplicate warnings and incorrect related locations. Review changes to test expectations separately from changes to the implementation.
 - **Real projects.** For each pinned revision, top, set of defines and tool version, record analysis completion rate, true findings, false positives, unresolved cases, runtime and peak memory. Use reviewed findings with settled verdicts as the denominator for precision and applicable known faults as the denominator for detection rate. Report unreviewed counts, reasons for exclusions and any zero denominators.

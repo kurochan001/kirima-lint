@@ -2,9 +2,27 @@
 
 [Development plan](docs/PLAN.md) · [日本語](README.ja.md) · [開発計画](docs/PLAN.ja.md)
 
-kirima-lint is a proposed static analysis tool for synthesizable Verilog and SystemVerilog RTL and for SystemVerilog testbenches. It will flag code that compiles but can produce an unintended result or let a test miss a failure.
+kirima-lint is a static analysis tool under development for synthesizable Verilog and SystemVerilog RTL and for SystemVerilog testbenches. It will flag code that compiles but can produce an unintended result or let a test miss a failure.
 
-**The project is at the specification stage (P0).** There is no executable release or installation procedure yet. The diagnostics below are proposals.
+**Build the development CLI from source** to try the initial RTL and testbench checks. There is no binary release yet.
+
+## Build and run
+
+Use CMake 3.28 or later, a C++20 compiler, Python 3.9 or later and Git. The first configure step downloads a pinned slang revision and dependencies.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 4
+ctest --test-dir build --output-on-failure
+build/kirima-lint --profile rtl tests/cases/shift.sv
+build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
+```
+
+Each of the last two commands intentionally emits one warning and exits with 1. A pass returns 0, incomplete input or analysis returns 2, and a tool failure returns 3. See `build/kirima-lint --help`, the [rule specifications](docs/rules/README.md) and the [JSON schema](schemas/report.schema.json).
+
+Paths in a file list passed with `-f` are relative to the containing list. Lists support `-I`, `-D`, `-G`, `+incdir+`, `+define+` and nested `-f` options. Each file is a separate compilation unit unless you use `--single-unit`. The `mixed` profile runs common checks only.
+
+Use e.g. `--tidy NoCaseX` to run a slang-tidy check on the same analysis. Advice alone passes. Configure with `-DKL_WITH_TIDY=OFF` to omit the integration. Original slang and slang-tidy messages remain in English.
 
 ## When would it help?
 

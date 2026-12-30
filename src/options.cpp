@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "lint.h"
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <set>
+#include <sstream>
+
+namespace kl {
+namespace fs = std::filesystem;
+
+void usage() {
+    std::cout << R"(Usage: kirima-lint [options] source.sv ... | -f files.f
+  --profile rtl|tb|mixed   Select rule set (default rtl, mixed = common checks)
+  --top NAME               Elaborate a top-level module
+  --std VERSION            1800-2023 (default), 1800-2017 or 1364-2005
+  -f FILE                  Read paths and compilation flags relative to FILE
+  -I DIR  -D NAME[=VALUE]  Add an include directory or preprocessor definition
+  -G NAME=VALUE            Override a top parameter
+  --single-unit            Parse all files as one compilation unit
+  --tidy NAME              Enable a slang-tidy check (repeatable)
+  --lang en|ja             Diagnostic language (default en)
+  --format text|json       Output format (default text)
+  --version  --help
+Exit codes: 0 pass, 1 policy failure, 2 input/analysis failure, 3 tool failure.
+)";
+}
+
+namespace {
+using BadInput = std::invalid_argument;
+
+// File lists are data. Do not run a shell, expand variables or accept tool options.
+Strings tokenize(std::istream &in, const std::string &name) {
+    Strings tokens;
+    std::string line;
+    size_t lineNo = 0;
+    while (std::getline(in, line)) {
+        ++lineNo;
+        char quote = 0;
+        std::string token;
+        auto flush = [&] {
+            if (!token.empty()) {
+                tokens.push_back(token);
+                token.clear();
+            }
+        };
+        for (size_t i = 0; i < line.size(); ++i) {
+            const char c = line[i];
+            if (c == '\\' && i + 1 < line.size() &&
+                (line[i + 1] == ' ' || line[i + 1] == '"' || line[i + 1] == '\\')) {
+                token += line[++i];
+            } else if (quote) {
+                if (c == quote)
+                    quote = 0;
+                else
+                    token += c;
+            } else if (c == '"' || (c == '\'' && token.empty()))
+                quote = c;
+            else if (std::isspace(static_cast<unsigned char>(c)))
+                flush();
+            else if (token.empty() && (c == '#' || line.compare(i, 2, "//") == 0))
+                break;
+            else
+                token += c;
+        }
+        if (quote)
+            throw BadInput(name + ":" + std::to_string(lineNo) + ": unmatched quote");
+        flush();
+    }
+    if (in.bad())
+        throw BadInput("cannot read " + name);
+    return tokens;
+}
+
+void arguments(Options &o, const Strings &args, const fs::path &base, std::set<fs::path> &active) {
+    bool positional = false;
+    auto path = [&](const std::string &raw) {
+        if (raw.empty())
+            throw BadInput("empty path");
+        return (base / raw).lexically_normal().string();
+    };
+    for (size_t i = 0; i < args.size(); ++i) {
+        const auto &arg = args[i];
+        auto value = [&]() -> std::string {
+            if (++i == args.size() || args[i].empty() || args[i].starts_with("--"))
+                throw BadInput("missing value for " + arg);
+            return args[i];
+        };
+        auto shortValue = [&] { return arg.size() == 2 ? value() : arg.substr(2); };
+        if (positional)
+            o.sources.push_back(path(arg));
+        else if (arg == "--")
+            positional = true;
+        else if (arg == "-f") {
+            auto list = path(value());
+            std::error_code ec;
+            auto key = fs::canonical(list, ec);
+            if (ec || !fs::is_regular_file(key, ec))
+                throw BadInput("cannot open " + list);
+            if (active.size() >= 64 || !active.insert(key).second)
+                throw BadInput("recursive or deeply nested file list: " + list);
+            std::ifstream stream(key);
+            if (!stream)
+                throw BadInput("cannot read " + list);
+            arguments(o, tokenize(stream, list), fs::path(list).parent_path(), active);
+            active.erase(key);
+        } else if (arg.starts_with("-I"))
+            o.includes.push_back(path(shortValue()));
+        else if (arg.starts_with("-D"))
+            o.defines.push_back(shortValue());
+        else if (arg.starts_with("-G"))
+            o.parameters.push_back(shortValue());
+        else if (arg.starts_with("+incdir+") || arg.starts_with("+define+")) {
+            std::istringstream input(arg.substr(8));
+            std::string part;
+            if (arg.back() == '+')
+                throw BadInput("empty argument in " + arg);
+            while (std::getline(input, part, '+')) {
+                if (part.empty())
+                    throw BadInput("empty argument in " + arg);
+                if (arg.starts_with("+incdir+"))
+                    o.includes.push_back(path(part));
+                else
+                    o.defines.push_back(part);
+            }
+        } else if (arg == "--single-unit")
+            o.singleUnit = true;
+        else if (!arg.starts_with('-') && !arg.starts_with('+'))
+            o.sources.push_back(path(arg));
+        else if (!active.empty())
+            throw BadInput("unsupported file-list option: " + arg);
+        else if (arg == "--help" || arg == "-h")
+            o.help = true;
+        else if (arg == "--version")
+            o.version = true;
+        else if (arg == "--top")
+            o.top = value();
+        else if (arg == "--tidy") {
+            auto check = value();
+            if (std::find(o.tidy.begin(), o.tidy.end(), check) == o.tidy.end())
+                o.tidy.push_back(check);
+        } else if (arg == "--std") {
+            auto v = value();
+            if (v != "1800-2023" && v != "1800-2017" && v != "1364-2005")
+                throw BadInput("unknown language standard: " + v);
+            o.standard = v;
+        } else if (arg == "--profile") {
+            auto v = value();
+            if (v != "rtl" && v != "tb" && v != "mixed")
+                throw BadInput("unknown profile: " + v);
+            o.profile = v;
+        } else if (arg == "--lang") {
+            auto v = value();
+            if (v != "en" && v != "ja")
+                throw BadInput("unknown language: " + v);
+            o.language = v;
+        } else if (arg == "--format") {
+            auto v = value();
+            if (v != "text" && v != "json")
+                throw BadInput("unknown format: " + v);
+            o.format = v;
+        } else
+            throw BadInput("unknown option: " + arg);
+    }
+}
+} // namespace
+
+void parse(Options &o, const Strings &args) {
+    // Even input errors preceding --format must produce a machine-readable report.
+    for (size_t i = 0; i + 1 < args.size() && args[i] != "--"; ++i) {
+        if (args[i] == "--format" && args[i + 1] == "json")
+            o.format = "json";
+        if (args[i] == "--lang" && args[i + 1] == "ja")
+            o.language = "ja";
+    }
+    std::set<fs::path> active;
+    arguments(o, args, {}, active);
+    if (o.help || o.version)
+        return;
+    if (o.sources.empty())
+        throw BadInput("no source files");
+    for (const auto &param : o.parameters) {
+        auto pos = param.find('=');
+        if (pos == std::string::npos || pos == 0 || pos + 1 == param.size())
+            throw BadInput("expected NAME=VALUE for -G: " + param);
+    }
+}
+} // namespace kl

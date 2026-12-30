@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "analysis.h"
+#include <algorithm>
+#include <filesystem>
+#include <slang/analysis/AnalysisManager.h>
+#include <slang/ast/Compilation.h>
+#include <slang/ast/symbols/CompilationUnitSymbols.h>
+#include <slang/parsing/Parser.h>
+#include <slang/parsing/Preprocessor.h>
+#include <slang/syntax/SyntaxTree.h>
+#if KL_WITH_TIDY
+#include <TidyFactory.h>
+#endif
+
+namespace kl {
+using namespace slang;
+
+Json Context::location(SourceLocation loc) const {
+    if (!loc || loc == SourceLocation::NoLocation)
+        return nullptr;
+    loc = sm.getFullyExpandedLoc(loc);
+    if (!loc || loc == SourceLocation::NoLocation)
+        return nullptr;
+    const auto line = sm.getLineNumber(loc);
+    const auto col = sm.getColumnNumber(loc);
+    if (!line || !col)
+        return nullptr;
+    return {{"path", sm.getFileName(loc)}, {"line", line}, {"column", col}};
+}
+
+void Context::relate(Json &f, SourceLocation loc, const std::string &message) const {
+    Json r = location(loc);
+    if (r.is_null())
+        return;
+    r["message"] = message;
+    auto &related = f["relatedLocations"];
+    if (std::find(related.begin(), related.end(), r) == related.end())
+        related.push_back(std::move(r));
+}
+
+void Context::macroOrigin(Json &f, SourceLocation loc) const {
+    if (loc && loc != SourceLocation::NoLocation && sm.isMacroLoc(loc))
+        relate(f, sm.getFullyOriginalLoc(loc), report.local("macro source", "マクロ展開元"));
+}
+
+const Diagnostic *Context::find(std::string_view name, SourceLocation at) const {
+    for (const auto &d : compilationDiagnostics) {
+        if (d.location == at && engine.getOptionName(d.code) == name && !d.isError())
+            return &d;
+    }
+    return nullptr;
+}
+
+void Context::merge(Json &f, const Diagnostic &d) {
+    merged.insert(&d);
+    f["originalDiagnostics"].push_back({{"origin", "slang"},
+                                        {"id", engine.getOptionName(d.code)},
+                                        {"message", engine.formatMessage(d)},
+                                        {"location", location(d.location)}});
+    for (const auto &note : d.notes)
+        relate(f, note.location, engine.formatMessage(note));
+}
+
+bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
+    bool ok = true;
+    for (const auto &d : diagnostics) {
+        if (merged.contains(&d))
+            continue;
+        std::string name(engine.getOptionName(d.code));
+        if (name.empty())
+            name = toString(d.code);
+        const bool error = d.isError() || name == "missing-top";
+        // Keep style checks opt-in, including the newline-at-EOF convention.
+        if (!error && (name == "newline-eof" || name.starts_with("unused-") || name.starts_with("unassigned-")) &&
+            name != "unused-result")
+            continue;
+        if (error)
+            ok = false;
+        auto &f = report.add("slang/" + name, engine.formatMessage(d), location(d.location),
+                             error ? "error" : "warning", "slang");
+        f["evidence"] = {{"stage", stage}, {"code", toString(d.code)}};
+        if (d.coalesceCount)
+            f["evidence"]["instanceCount"] = *d.coalesceCount;
+        macroOrigin(f, d.location);
+        for (const auto &note : d.notes)
+            relate(f, note.location, engine.formatMessage(note));
+    }
+    report.checks[stage] = ok ? "complete" : "failed";
+    if (!ok)
+        report.failure = std::max(report.failure, 2);
+    return ok;
+}
+
+static void runTidy(Context &ctx, const ast::RootSymbol &root,
+                    const analysis::AnalysisManager &manager) {
+    auto &report = ctx.report;
+    if (report.opts.tidy.empty())
+        return;
+    report.checks["tidy"] = "failed";
+#if KL_WITH_TIDY
+    Registry::setSourceManager(&ctx.sm);
+    const auto registered = Registry::getRegisteredChecks();
+    for (const auto &name : report.opts.tidy) {
+        if (std::find(registered.begin(), registered.end(), name) == registered.end()) {
+            report.fail(
+                3, "KL-TIDY",
+                report.local("Unavailable slang-tidy check: ", "利用できない slang-tidy 検査: ") +
+                    name);
+            return;
+        }
+    }
+    for (const auto &name : report.opts.tidy) {
+        auto check = Registry::create(name);
+        ctx.engine.setMessage(check->diagCode(), check->diagMessage());
+        if (!check->check(root, manager) && check->getDiagnostics().empty()) {
+            report.fail(3, "KL-TIDY", "slang-tidy: " + name);
+            return;
+        }
+        for (const auto &d : check->getDiagnostics()) {
+            auto &f = report.add("slang-tidy/" + name, ctx.engine.formatMessage(d),
+                                 ctx.location(d.location), "advice", "slang-tidy");
+            ctx.macroOrigin(f, d.location);
+            for (const auto &note : d.notes)
+                ctx.relate(f, note.location, ctx.engine.formatMessage(note));
+        }
+    }
+    report.checks["tidy"] = "complete";
+#else
+    (void)root;
+    (void)manager;
+    report.fail(3, "KL-TIDY",
+                report.local("Built without slang-tidy.", "slang-tidy が組み込まれていません。"));
+#endif
+}
+
+void analyze(Report &report) {
+    const auto &opts = report.opts;
+    report.checks["tidy"] = opts.tidy.empty() ? "disabled" : "skipped";
+    const auto lang = opts.standard == "1800-2023"   ? LanguageVersion::v1800_2023
+                      : opts.standard == "1800-2017" ? LanguageVersion::v1800_2017
+                                                     : LanguageVersion::v1364_2005;
+    SourceManager sm;
+    for (const auto &dir : opts.includes) {
+        if (auto ec = sm.addUserDirectories(dir))
+            throw std::invalid_argument(dir + ": " + ec.message());
+    }
+    parsing::PreprocessorOptions pp;
+    pp.predefines = opts.defines;
+    parsing::LexerOptions lexer;
+    parsing::ParserOptions parser;
+    ast::CompilationOptions co;
+    co.languageVersion = lexer.languageVersion = pp.languageVersion = parser.languageVersion = lang;
+    co.paramOverrides = opts.parameters;
+    if (!opts.top.empty())
+        co.topModules.insert(opts.top);
+    Bag syntaxOptions(pp, lexer, parser);
+    ast::Compilation compilation{Bag(co)};
+    DiagnosticEngine engine(sm);
+    auto addTree = [&](syntax::SyntaxTree::TreeOrError result) {
+        if (!result) {
+            auto [error, name] = result.error();
+            throw std::invalid_argument(std::string(name) + ": " + error.message());
+        }
+        compilation.addSyntaxTree(*result);
+    };
+
+    std::vector<std::string_view> files;
+    for (const auto &file : opts.sources) {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(file, ec))
+            throw std::invalid_argument("cannot open " + file);
+        files.emplace_back(file);
+    }
+    if (opts.singleUnit)
+        addTree(syntax::SyntaxTree::fromFiles(files, sm, syntaxOptions));
+    else
+        for (auto file : files)
+            addTree(syntax::SyntaxTree::fromFile(file, sm, syntaxOptions));
+
+    const auto &root = compilation.getRoot();
+    const auto &diagnostics = compilation.getAllDiagnostics();
+    Context ctx{report, sm, engine, diagnostics, {}};
+    // Syntax errors can be present in the trees even if elaboration recovered.
+    if (std::any_of(diagnostics.begin(), diagnostics.end(), [](const Diagnostic& d){return d.isError();}) ||
+        compilation.hasIssuedErrors() || compilation.hasFatalErrors() ||
+        root.topInstances.empty()) {
+        if (ctx.collect(diagnostics, "compilation")) {
+            report.checks["compilation"] = "failed";
+            report.fail(2, "KL-ELAB",
+                        report.local("No elaborated top module.", "トップを展開できません。"));
+        }
+        return;
+    }
+    analysis::AnalysisOptions ao;
+    ao.flags |= analysis::AnalysisFlags::CheckUnused;
+    analysis::AnalysisManager manager(ao);
+    manager.analyze(compilation);
+    auto flow = manager.getDiagnostics();
+    if (opts.profile == "mixed")
+        report.checks["rules"] = "disabled";
+    else {
+        runRules(ctx, root);
+        report.checks["rules"] = "complete";
+    }
+    ctx.collect(diagnostics, "compilation");
+    ctx.collect(flow, "analysis");
+    if (!report.failure)
+        runTidy(ctx, root, manager);
+}
+} // namespace kl
