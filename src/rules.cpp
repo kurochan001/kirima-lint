@@ -86,8 +86,16 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     // Use raw source locations so different operators inside one macro stay distinct.
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
 
+    CoverageFindings coverage;
+
   public:
     Rules(Context &c, const analysis::AnalysisManager &m) : ctx(c), report(c.report), manager(m) {}
+
+    void run(const RootSymbol &root) {
+        if (report.opts.enabled("KL-COV-001"))
+            coverage = inspectCoverage(root, report, manager);
+        root.visit(*this);
+    }
 
     void handle(const InstanceSymbol &symbol) {
         const auto &body = symbol.getCanonicalBody() ? *symbol.getCanonicalBody() : symbol.body;
@@ -120,6 +128,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 }
             }
         }
+        if (auto it = coverage.find(&body); it != coverage.end())
+            addAdvice(it->second);
         body.visit(*this);
         canonicalParent = std::move(parent);
         instance = std::move(previous);
@@ -634,6 +644,6 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
 
 void runRules(Context &context, const RootSymbol &root, const analysis::AnalysisManager &manager) {
     Rules visitor(context, manager);
-    root.visit(visitor);
+    visitor.run(root);
 }
 } // namespace kl

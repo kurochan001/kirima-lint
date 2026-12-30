@@ -112,3 +112,13 @@ Use `--profile tb --check KL-SVA-001 --check KL-SVA-002`. Both checks cover `ass
 - **KL-SVA-002**  When a simple `|->` or `|=>` antecedent is constant true, confirm whether every event should require the consequent. Reuse `seq-no-match` for constant false sequences. Evaluation counts and actual vacuous passes require runtime evidence.
 
 The [tests](../../tests/test_sva.py) exercise these limits. There were no additional findings on the [two pinned projects](../EVALUATION.md). Statements outside this scope remain unevaluated.
+
+## Seed sensitivity in coverage (opt-in)
+
+Use `--profile tb --check KL-COV-001` for a subset of [item 28](../PITFALLS.md). For a module-level covergroup without an event or arguments, this check resolves a cross to explicit coverpoints on distinct variables. It gives advice only when every axis meets these conditions.
+
+- The variable is a simple module bit vector without an initializer.
+- A single blocking assignment in an `initial` process drives the whole variable directly from a no-argument `$urandom` or a `$urandom_range` with distinct integer literal bounds.
+- There are no additional references outside coverpoints. Even read-only uses can prevent a finding. Hierarchical references, explicit bins, `iff` and assignments through wrappers are excluded.
+
+Replacing one assignment in the [example](../../tests/cases/cross.sv) with `y = 0;` removes the advice. The [controls](../../tests/test_coverage.py) also include a force from another process and an extra assignment in the same process. Consider how directed tests affect the random stream and distribution. The check cannot establish sample counts, coverage holes or unreachability. Enabling this rule added no findings on the [two pinned projects](../EVALUATION.md). Environment-specific item 29 remains deferred.

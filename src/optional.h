@@ -42,6 +42,9 @@ AdviceList inspectWildcard(const slang::ast::BinaryExpression &expr, const Repor
 AdviceList inspectForce(const slang::ast::ProceduralAssignStatement &stmt,
                         const slang::ast::ProceduralBlockSymbol &proc, const Report &report);
 std::optional<Advice> inspectUvm(const slang::ast::ExpressionStatement &stmt, const Context &ctx);
+using CoverageFindings = std::map<const slang::ast::InstanceBodySymbol *, AdviceList>;
+CoverageFindings inspectCoverage(const slang::ast::RootSymbol &root, const Report &report,
+                                 const slang::analysis::AnalysisManager &manager);
 AdviceList inspectProperty(const slang::ast::ConcurrentAssertionStatement &stmt,
                            const Report &report);
 } // namespace kl

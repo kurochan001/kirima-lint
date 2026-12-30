@@ -22,7 +22,7 @@ FetchContent_MakeAvailable(slang nlohmann_json)
 
 add_executable(kirima-lint src/main.cpp src/options.cpp src/report.cpp src/policy.cpp
                src/analysis.cpp src/identity.cpp src/locations.cpp src/flow.cpp src/format.cpp src/optional.cpp src/structure.cpp src/tb_optional.cpp
-               src/timing.cpp src/sva.cpp src/uvm.cpp src/rules.cpp)
+               src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp src/rules.cpp)
 if(NOT APPLE)
     find_package(OpenSSL REQUIRED COMPONENTS Crypto)
     target_link_libraries(kirima-lint PRIVATE OpenSSL::Crypto)
@@ -42,7 +42,7 @@ endif()
 
 if(BUILD_TESTING)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-    foreach(suite IN ITEMS cli rtl tb policy optional uvm sva editor saved remedies)
+    foreach(suite IN ITEMS cli rtl tb policy optional uvm sva editor saved remedies coverage)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)
