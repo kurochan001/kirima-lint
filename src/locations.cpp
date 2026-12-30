@@ -99,6 +99,23 @@ void Context::indexSource(const syntax::SyntaxTree &tree) {
         if (report.opts.profile == "mixed")
             report.inputRoles[file.path] = file.external ? "external" : classify(report.opts, path);
     }
+    // Two include sites can select different headers for the same spelling.
+    // Use the physical file at the expansion site as the search origin.
+    for (const auto &directive : tree.getIncludeDirectives()) {
+        if (!directive.buffer)
+            continue;
+        auto from = sm.getIncludedFrom(directive.buffer.id);
+        if (!from || from == SourceLocation::NoLocation)
+            continue;
+        auto parent = files.find(sm.getFullyExpandedLoc(from).buffer());
+        if (parent == files.end())
+            continue;
+        Json edge = {{"name", directive.path},
+                     {"path", workspacePath(sm.getFullPath(directive.buffer.id))}};
+        if (directive.isSystem)
+            edge["system"] = true;
+        report.includes[parent->second.path].insert(std::move(edge));
+    }
     // Use actual parser tokens for declarations and point diagnostics. Never
     // guess token lengths from identifier spelling or expand a macro as source.
     std::vector<const syntax::SyntaxNode *> pending{&tree.root()};

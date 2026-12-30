@@ -113,6 +113,8 @@ int Report::output() {
             Json input = {{"path", path}, {"sha256", hash}};
             if (auto it = inputRoles.find(path); it != inputRoles.end())
                 input["role"] = it->second;
+            if (auto it = includes.find(path); it != includes.end())
+                input["includes"] = it->second;
             result["inputs"].push_back(std::move(input));
         }
         for (const auto &[path, hash] : opts.setupFiles)

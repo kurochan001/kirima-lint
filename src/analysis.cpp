@@ -242,6 +242,10 @@ static void analyzeOne(Report &report) {
     }
     parsing::PreprocessorOptions pp;
     pp.predefines = opts.defines;
+    // In the pinned preprocessor, skipped include guards retain their resolved
+    // buffer in IncludeMetadata only when a buffer callback is registered.
+    auto observeBuffers = [](BufferID, bool, bool) {};
+    pp.bufferChangeCB = observeBuffers;
     parsing::LexerOptions lexer;
     parsing::ParserOptions parser;
     ast::CompilationOptions co;

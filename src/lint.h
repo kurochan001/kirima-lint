@@ -61,6 +61,7 @@ struct Report {
     Json sarif(const Json &report) const;
     std::map<std::string, std::string> sourceAliases;
     std::map<std::string, std::string> inputs;
+    std::map<std::string, std::set<Json>> includes;
     std::map<std::string, std::string> inputRoles;
     std::set<Json> externalLocations;
     std::map<Json, TimeObservation> delays;

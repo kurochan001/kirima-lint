@@ -36,6 +36,10 @@ cd tests/editor
 
 When a source spelling differs from the file read by the parser, `configuration.sourceAliases` maps that spelling to the physical path. The reader checks links within the workspace against this mapping. Redirecting a link or leaving the workspace fails verification even if the original target still exists.
 
+Each including file lists the expanded spelling `name` and resolved `path` in `inputs[].includes`. Pairs are unique per file, including references skipped by include guards. The reader searches the parent directory first, then `includeDirs` in order. A new earlier match invalidates the report even if the old header remains unchanged.
+
+Use workspace-relative header names and literal search directories with the reference tools. Verification declines absolute header names, system headers, wildcard searches and older reports whose inputs cannot be traced from the sources. Check the configuration and rerun lint.
+
 This verifier works on saved files. Document versions, highlighting, hovers and lint on save belong to the [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/a296db689e9060808015808275856f1d1411721a/docs/lint.ja.md).
 
 ## Comparison previews

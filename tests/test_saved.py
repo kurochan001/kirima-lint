@@ -18,6 +18,60 @@ def selection(report):
 
 
 class SavedTest(CliTestCase):
+    def test_include_shadowing(self):
+        src = self.write('`include "deps.svh"\nmodule m; endmodule\n', 'rtl/a.sv')
+        self.write('// initial\n', 'lib/deps.svh')
+        (self.work / 'priority').mkdir()
+        r = self.check(0, '-Ipriority', '-Ilib', src)
+        selected = selection(r)
+        verify(r, selected, self.work)
+        for shadow in ('rtl/deps.svh', 'priority/deps.svh'):
+            self.write('// initial\n', shadow)
+            with self.assertRaisesRegex(ValueError, 'include resolution changed'):
+                verify(r, selected, self.work)
+            (self.work / shadow).unlink()
+        self.write('// unrelated\n', 'priority/different.svh')
+        verify(r, selected, self.work)
+
+    def test_guarded_and_nested_includes(self):
+        src = self.write('`define HEADER "outer.svh"\n`include `HEADER\n'
+                         '`include "inner.svh"\nmodule m; endmodule\n', 'rtl/a.sv')
+        outer = self.write('`include "inner.svh"\n', 'inc/outer.svh')
+        inner = self.write('`ifndef INNER\n`define INNER\n`endif\n', 'inc/inner.svh')
+        r = self.check(0, '-Iinc', src)
+        by_path = {item['path']: item for item in r['inputs']}
+        self.assertEqual(by_path[outer]['includes'], [dict(name='inner.svh', path=inner)])
+        self.assertCountEqual(by_path[src]['includes'], [dict(name='outer.svh', path=outer),
+                                                        dict(name='inner.svh', path=inner)])
+        verify(r, selection(r), self.work)
+        # The second read is normally skipped by the guard. Its search still matters.
+        self.write('bad syntax\n', 'rtl/inner.svh')
+        with self.assertRaisesRegex(ValueError, 'include resolution changed'):
+            verify(r, selection(r), self.work)
+
+    def test_include_graph(self):
+        src = self.write('`include "../inc/main.svh"\nmodule m; endmodule\n', 'rtl/a.sv')
+        self.write('`ifndef MAIN\n`define MAIN\n`include "main.svh"\n`endif\n', 'inc/main.svh')
+        r = self.check(0, src)
+        verify(r, selection(r), self.work)
+        source, = [d for d in r['inputs'] if d['path'] == src]
+        source.pop('includes')
+        with self.assertRaisesRegex(ValueError, 'missing include provenance'):
+            verify(r, selection(r), self.work)
+
+    def test_include_directory_alias(self):
+        src = self.write('`include "opts.svh"\nmodule m; endmodule\n', 'rtl/a.sv')
+        for folder in ('one', 'two'):
+            self.write('// identical\n', folder + '/opts.svh')
+        link = self.work / 'inc'
+        link.symlink_to('one', target_is_directory=True)
+        r = self.check(0, '-Iinc', src)
+        verify(r, selection(r), self.work)
+        link.unlink()
+        link.symlink_to('two', target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, 'include resolution changed'):
+            verify(r, selection(r), self.work)
+
     def test_source_alias_binding(self):
         src = self.write('module top; endmodule\n', 'rtl/a.sv')
         alt = self.write('module other; endmodule\n', 'rtl/b.sv')

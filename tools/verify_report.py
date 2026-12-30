@@ -75,6 +75,50 @@ def check_bytes(root, entry, *, physical=False):
     return raw
 
 
+def resolve_header(root, parent, name, directories):
+    """Mirror the default local-first search for literal workspace directories."""
+    if (not name or PurePosixPath(name).is_absolute() or '\\' in name or ':' in name):
+        raise ValueError('unsupported include spelling')
+    for directory in (parent, *directories):
+        if (PurePosixPath(directory).is_absolute() or
+                any(c in directory for c in '*?[]\\:')):
+            raise ValueError('unsupported include directory')
+        candidate = root / directory / name
+        try:
+            target = candidate.resolve(strict=True)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        if not target.is_relative_to(root):
+            raise ValueError('include outside workspace')
+        if target.is_file():
+            return target.relative_to(root).as_posix()
+    raise ValueError('unresolved include: ' + name)
+
+
+def check_includes(root, config, inputs):
+    # Checking the previous header bytes alone misses a new higher-priority
+    # match. Follow the graph from the actual source buffers, including cycles.
+    aliases = config.get('sourceAliases', {})
+    pending = [aliases.get(name, name) for name in config['sources']]
+    edges = {item['path']: item.get('includes', []) for item in inputs}
+    visited = set()
+    while pending:
+        path = pending.pop()
+        if path in visited:
+            continue
+        visited.add(path)
+        parent = str(PurePosixPath(path).parent)
+        for edge in edges[path]:
+            if edge.get('system') or edge['path'] not in edges:
+                raise ValueError('unverified include')
+            current = resolve_header(root, parent, edge['name'], config['includeDirs'])
+            if current != edge['path']:
+                raise ValueError('include resolution changed: ' + edge['name'])
+            pending.append(current)
+    if visited != edges.keys():
+        raise ValueError('missing include provenance')
+
+
 class Document:
     """Convert original byte positions to zero-based UTF-16 positions."""
     def __init__(self, raw):
@@ -194,6 +238,7 @@ def verify(report, selected, workspace):
             raise ValueError('unverified source')
         if name in aliases and (name == actual or workspace_file(root, name) != root / actual):
             raise ValueError('source alias changed: ' + name)
+    check_includes(root, config, report['inputs'])
     for entry in report.get('setupFiles', []):
         check_bytes(root, entry)
     findings = report['findings']

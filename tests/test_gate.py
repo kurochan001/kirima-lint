@@ -39,6 +39,16 @@ class GateTest(CliTestCase):
         return self.gate(code, 'check', '--root', '.', '--selected',
                          selected or Path(out) / 'selected.json', Path(out) / 'report.json')
 
+    def test_gate_include_shadowing(self):
+        self.write('`include "defs.svh"\nmodule m; endmodule\n')
+        self.write('// library header\n', 'lib/defs.svh')
+        self.write('version=1\nsources=["input.sv"]\nincludeDirs=["lib"]\n', self.config)
+        original = self.launch(0)
+        self.assertEqual(self.saved(0), original)
+        self.write('broken header\n', 'defs.svh')
+        self.saved(2)
+        self.launch(2, out='fresh')
+
     def test_gate_source_alias(self):
         link = self.work / 'alias.sv'
         link.symlink_to(self.src)
