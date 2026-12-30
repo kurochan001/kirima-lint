@@ -7,6 +7,19 @@ from test_saved import selection, verify
 
 
 class ConfigTest(CliTestCase):
+    def test_duplicate_and_unused_parameters(self):
+        self.write('module top #(parameter int W=4)(); endmodule')
+        body = 'version = 1\nparameters = ["W=4"]\nsources = ["input.sv"]\n'
+        config = self.write(body, 'lint.toml')
+        self.check(0, '--config', config)
+        flags = self.write('-GW=8\n', 'args.f')
+        for args in [('--config', config, '-GW=8'), ('-GW=8', '--config', config),
+                     ('--config', config, '-f', flags)]:
+            with self.subTest(args=args):
+                self.assertEqual(ids(self.check(2, *args)), ['KL-INPUT'])
+        self.write(body.replace('W=4', 'WIDTH=4'), config)
+        self.assertEqual(ids(self.check(2, '--config', config)), ['KL-ELAB'])
+
     def test_same_settings(self):
         config = self.write((SAMPLES / 'lint.toml').read_text(), 'design/lint.toml')
         rtl = self.write((SAMPLES / 'rtl/shift.sv').read_text(), 'design/rtl/shift.sv')

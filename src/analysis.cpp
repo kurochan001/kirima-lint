@@ -6,8 +6,11 @@
 #include <slang/ast/Compilation.h>
 #include <slang/ast/symbols/CompilationUnitSymbols.h>
 #include <slang/ast/symbols/InstanceSymbols.h>
+#include <slang/ast/symbols/ParameterSymbols.h>
+#include <slang/ast/types/DeclaredType.h>
 #include <slang/parsing/Parser.h>
 #include <slang/parsing/Preprocessor.h>
+#include <slang/syntax/AllSyntax.h>
 #include <slang/syntax/SyntaxTree.h>
 #include <stdexcept>
 #if KL_WITH_TIDY
@@ -239,6 +242,31 @@ static void runTidy(Context &ctx, const ast::RootSymbol &root,
 #endif
 }
 
+// A simple -G name may be accepted by the option parser even if it matches
+// no selected top. The expression must reach each matching value parameter.
+static bool topOverrideApplied(const ast::RootSymbol &root, std::string_view name) {
+    bool matched = false;
+    for (auto top : root.topInstances) {
+        const auto &body = top->body;
+        for (auto parameter : body.getParameters()) {
+            const auto &symbol = parameter->symbol;
+            if (symbol.name != name || symbol.kind != ast::SymbolKind::Parameter)
+                continue;
+            // A second top may expose a localparam of the same name. The
+            // pinned frontend can attach the override to that declaration too.
+            const auto *node = body.hierarchyOverrideNode;
+            if (parameter->isLocalParam() || !node)
+                return false;
+            auto entry = node->paramOverrides.find(symbol.getSyntax());
+            if (entry == node->paramOverrides.end() || !entry->second.expr ||
+                symbol.getDeclaredType()->getInitializerSyntax() != entry->second.expr)
+                return false;
+            matched = true;
+        }
+    }
+    return matched;
+}
+
 static void analyzeOne(Report &report) {
     const auto &opts = report.opts;
     report.checks["tidy"] = opts.tidy.empty() ? "disabled" : "skipped";
@@ -318,6 +346,25 @@ static void analyzeOne(Report &report) {
                         report.local("No elaborated top module.", "トップを展開できません。"));
         }
         return;
+    }
+    for (const auto &assignment : opts.parameters) {
+        auto name = assignment.substr(0, assignment.find('='));
+        // Slang resolves hierarchical names as defparams and diagnoses
+        // missing paths during elaboration. Only simple names use the top map.
+        Diagnostics local;
+        const auto &target = compilation.tryParseName(name, local);
+        if (!local.empty() || (target.kind == syntax::SyntaxKind::IdentifierName &&
+                               !topOverrideApplied(root, name))) {
+            ctx.collect(diagnostics, "compilation");
+            report.checks["compilation"] = "failed";
+            report.fail(2, "KL-ELAB",
+                        report.local("Cannot apply -G to the selected tops. Check the value "
+                                     "parameter name, localparams and conflicting overrides: ",
+                                     "選択したトップに -G を適用できません。値パラメーター名、"
+                                     "localparam、指定の競合を確認してください: ") +
+                            name);
+            return;
+        }
     }
     if (opts.profile == "mixed") {
         for (auto role : {"rtl", "tb"}) {

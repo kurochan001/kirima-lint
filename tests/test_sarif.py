@@ -84,6 +84,15 @@ class SarifTest(CliTestCase):
         self.assertEqual(link['physicalLocation']['region'],
                          dict(startLine=1, startColumn=start, endLine=1, endColumn=start+len(spec)))
 
+    def test_unmatched_parameter_is_incomplete(self):
+        path = self.write('module top #(parameter int WIDTH=8)(); endmodule')
+        run = self.sarif(2, '--top', 'top', '-GWIDHT=8', path)
+        self.assertEqual(run['properties']['gate'], 'incomplete')
+        item, = run['results']
+        self.assertEqual(item['ruleId'], 'KL-ELAB')
+        self.assertEqual(item['level'], 'error')
+        self.assertNotIn('locations', item)
+
     def test_profiles_and_notes(self):
         rtl = self.write((CASES / 'shift.sv').read_text(), 'rtl/m.sv')
         tb = self.write((CASES / 'cross.sv').read_text(), 'tb/m.sv')

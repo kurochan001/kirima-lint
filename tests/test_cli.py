@@ -80,6 +80,45 @@ endmodule
                 self.assertEqual(r['checks']['analysis'], 'skipped')
         self.assertIn('slang/InvalidTopModule', ids(self.check(2, '--top', 'missing', good)))
 
+    def test_overrides_must_reach_value_parameters(self):
+        path = self.write("""module top #(parameter int W=4, parameter type T=int,
+                                        localparam int FIXED=4)
+          (input logic [W-1:0] x, output logic [3:0] y);
+          assign y=x;
+        endmodule""")
+        for bad in ('MISS=8', 'w=8', 'FIXED=8', 'T=8'):
+            with self.subTest(bad=bad):
+                r = self.check(2, '--lang', 'ja', '-G', bad, path)
+                self.assertIn('KL-ELAB', ids(r))
+                self.assertIn(bad.split('=')[0], r['findings'][0]['message'])
+                self.assertEqual(r['checks']['compilation'], 'failed')
+                self.assertEqual(r['checks']['analysis'], 'skipped')
+                self.assertEqual(r['checks']['rules'], 'skipped')
+        self.check(0, '-GW=4', path)
+        for flag in ('-GW=2+6', '-Gtop.W=8'):
+            r = self.check(1, flag, path)
+            self.assertEqual(ids(r), ['slang/width-trunc'])
+            self.assertEqual(r['findings'][0]['evidence']['fromWidth'], 8)
+        self.assertIn('KL-ELAB', ids(self.check(2, '-Gtop.W=8', '-GW=4', path)))
+        self.assertIn('KL-INPUT', ids(self.check(2, '-GW=4', '-GW=8', path)))
+
+    def test_override_scope(self):
+        body = ('module selected(a,b); parameter W=4; input [W-1:0] a; '
+                'output [3:0] b; assign b=a; endmodule\n')
+        path = self.write(body + 'module other; endmodule')
+        self.assertEqual(ids(self.check(1, '-GW=8', path)), ['slang/width-trunc'])
+        self.check(2, '--top', 'other', '-GW=8', path)
+        self.write(body + 'module other; localparam W=4; endmodule')
+        self.assertIn('KL-ELAB', ids(self.check(2, '-GW=8', path)))
+        self.assertEqual(ids(self.check(1, '--top', 'selected', '-GW=8', path)),
+                         ['slang/width-trunc'])
+        self.write('module child #(parameter int W=4)(); endmodule\n'
+                   'module top; child u(); endmodule')
+        self.check(2, '-GW=8', path)
+        self.check(0, '-Gtop.u.W=8', path)
+        self.write('module top #(parameter int W, parameter string LABEL="")(); endmodule')
+        self.check(0, '-GW=8', '-GLABEL="verified"', path)
+
     def test_lists(self):
         self.write('''`include "defs.svh"
 module test #(parameter int WIDTH=8) (input logic [WIDTH-1:0] a, output logic [`W-1:0] y);

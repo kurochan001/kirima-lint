@@ -28,7 +28,7 @@ void usage() {
   --std VERSION            1800-2023 (default), 1800-2017 or 1364-2005
   -f FILE                  Read paths and compilation flags relative to FILE
   -I DIR  -D NAME[=VALUE]  Add an include directory or preprocessor definition
-  -G NAME=VALUE            Override a top parameter
+  -G NAME=VALUE            Override a top value parameter (once per name)
   --timescale UNIT/PREC    Default time scale, e.g. 1ns/1ps
   --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
@@ -302,10 +302,13 @@ void parse(Options &o, const Strings &args) {
         throw BadInput("generate a baseline without --baseline or --waivers");
     if (o.sources.empty())
         throw BadInput("no source files");
+    std::set<std::string_view> names;
     for (const auto &param : o.parameters) {
         auto pos = param.find('=');
         if (pos == std::string::npos || pos == 0 || pos + 1 == param.size())
             throw BadInput("expected NAME=VALUE for -G: " + param);
+        if (!names.insert(std::string_view(param).substr(0, pos)).second)
+            throw BadInput("duplicate parameter override: " + param.substr(0, pos));
     }
 }
 } // namespace kl

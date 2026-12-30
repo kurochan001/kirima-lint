@@ -39,6 +39,18 @@ class GateTest(CliTestCase):
         return self.gate(code, 'check', '--root', '.', '--selected',
                          selected or Path(out) / 'selected.json', Path(out) / 'report.json')
 
+    def test_unapplied_parameter_cannot_pass_or_export_a_baseline(self):
+        self.write('module top #(parameter int SIZE=4)(); endmodule')
+        self.write('version=1\nsources=["input.sv"]\nparameters=["SISE=8"]\n', self.config)
+        self.launch(2)
+        self.assertFalse((self.work / 'run/selected.json').exists())
+        p = self.invoke('--config', self.config, '--format', 'baseline')
+        self.assertEqual(p.returncode, 2)
+        r = json.loads(p.stdout)
+        self.assertEqual(r['gate'], 'incomplete')
+        self.assertNotIn('entries', r)
+        self.assertEqual(r['findings'][0]['ruleId'], 'KL-ELAB')
+
     def test_gate_include_shadowing(self):
         self.write('`include "defs.svh"\nmodule m; endmodule\n')
         self.write('// library header\n', 'lib/defs.svh')
