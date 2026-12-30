@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Read-only reference check for a saved kirima-lint report and a selected run."""
 import argparse
+from datetime import date, datetime, timezone
 import hashlib
 import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -26,9 +27,21 @@ def reject_constant(value):
     raise ValueError('unexpected JSON number')
 
 
-def read_json(path):
-    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique,
+def decode_json(raw):
+    return json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique,
                       parse_constant=reject_constant)
+
+
+def read_json(path):
+    return decode_json(path.read_bytes())
+
+
+def parse_report(raw):
+    from jsonschema import Draft202012Validator
+    report = decode_json(raw)
+    if not Draft202012Validator(read_json(SCHEMA)).is_valid(report):
+        raise ValueError('invalid report schema')
+    return report
 
 
 def sha256(data):
@@ -118,6 +131,31 @@ def check_remedies(finding, documents):
             raise ValueError('unsupported change')
 
 
+def check_policy(root, config, findings):
+    policies = {}
+    for kind, entry in config.get('policyFiles', {}).items():
+        policy = decode_json(check_bytes(root, entry))
+        if policy['schema'] != f'kirima-lint.{kind}/1':
+            raise ValueError('unexpected policy schema')
+        policies[kind] = {(item['ruleId'], item['fingerprint']): item
+                          for item in policy['entries']}
+    today = datetime.now(timezone.utc).date()
+    for finding in findings:
+        status = finding['status']
+        if status == 'new':
+            continue
+        key = finding['ruleId'], finding['fingerprint']
+        if status == 'known-debt':
+            if key not in policies.get('baseline', {}):
+                raise ValueError('unknown baseline entry')
+        else:
+            waiver = finding['waiver']
+            if policies.get('waivers', {}).get(key) != waiver:
+                raise ValueError('unknown waiver')
+            if date.fromisoformat(waiver['expires']) < today:
+                raise ValueError('waiver expired since analysis')
+
+
 def verify(report, selected, workspace):
     """Check a schema-validated report against independently retained run data."""
     if not report['complete']:
@@ -149,10 +187,11 @@ def verify(report, selected, workspace):
         raise ValueError('unverified source')
     for entry in report.get('setupFiles', []):
         check_bytes(root, entry)
-    for entry in config.get('policyFiles', {}).values():
-        check_bytes(root, entry)
-
     findings = report['findings']
+    check_policy(root, config, findings)
+    for scope in ('project', 'external'):
+        if report['counts'][scope] != sum(f['scope'] == scope for f in findings):
+            raise ValueError('inconsistent finding count')
     failed = any(f['status'] == 'new' and f['severity'] != 'advice' for f in findings)
     if report['clean'] != (not findings) or report['exitCode'] != int(failed):
         raise ValueError('inconsistent outcome')
@@ -166,13 +205,17 @@ def verify(report, selected, workspace):
     return {'gate': report['gate'], 'findings': results}
 
 
-def read_verified(report_path, selection_path, workspace):
-    from jsonschema import Draft202012Validator
-    report = read_json(report_path)
-    if not Draft202012Validator(read_json(SCHEMA)).is_valid(report):
-        raise ValueError('invalid report schema')
+def read_verified(report_path, selection_path, workspace, *, require_receipt=False):
+    raw = report_path.read_bytes()
     selected = read_json(selection_path)
-    return report, verify(report, selected, workspace)
+    report = parse_report(raw)
+    digest = sha256(raw)
+    if require_receipt or 'reportSha256' in selected:
+        if digest != selected.get('reportSha256'):
+            raise ValueError('saved report digest mismatch')
+        if report['exitCode'] != selected.get('exitCode'):
+            raise ValueError('CLI exit code mismatch')
+    return report, verify(report, selected, workspace), digest
 
 
 def main():
@@ -182,7 +225,7 @@ def main():
     parser.add_argument('report', type=Path)
     args = parser.parse_args()
     try:
-        _, view = read_verified(args.report, args.selected, args.root)
+        _, view, _ = read_verified(args.report, args.selected, args.root)
     except ImportError:
         parser.error('install jsonschema to validate reports')
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:

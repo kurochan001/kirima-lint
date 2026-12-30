@@ -7,7 +7,7 @@ import sys
 import unittest
 
 from harness import ROOT, CliTestCase, Draft202012Validator
-from test_editor import SAMPLES
+from test_editor import SAMPLES, config_digest, digest
 
 sys.path.insert(0, str(ROOT / 'tools'))
 from verify_report import Document, IDENTITY, read_json, verify, workspace_file
@@ -89,6 +89,25 @@ class SavedTest(CliTestCase):
         self.assertEqual(view['findings'][0]['location'], {'reason': 'macro'})
         r['findings'][0]['location'] = dict(path='other', line=1, column=1, endLine=1, endColumn=4)
         self.assertRaises(ValueError, verify, r, selection(r), self.work)
+
+    def test_expired_and_unregistered_policy(self):
+        src = self.write((SAMPLES / 'tb/check.sv').read_text())
+        r = self.check(1, '--profile', 'tb', src)
+        f, = r['findings']
+        f.pop('remedies')
+        f['status'] = 'known-debt'
+        r.update(exitCode=0, gate='pass')
+        with self.assertRaisesRegex(ValueError, 'unknown baseline entry'):
+            verify(r, selection(r), self.work)
+        f['status'] = 'waived'
+        f['waiver'] = dict(ruleId=f['ruleId'], fingerprint=f['fingerprint'],
+                           reviewer='team', reason='previous run', expires='2001-01-01')
+        policy = json.dumps({'schema': 'kirima-lint.waivers/1', 'entries': [f['waiver']]})
+        path = self.write(policy, 'waivers.json')
+        r['configuration']['policyFiles'] = {'waivers': dict(path=path, sha256=digest(policy.encode()))}
+        r['configSha256'] = config_digest(r)
+        with self.assertRaisesRegex(ValueError, 'waiver expired'):
+            verify(r, selection(r), self.work)
 
     def test_tampered_previews(self):
         r = read_json(SAMPLES / 'tb/report.en.json')

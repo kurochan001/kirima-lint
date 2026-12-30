@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kirima-lint:report:1",
   "type": "object",
-  "required": ["schema","tool","profile","inputs","configuration","complete","clean","gate","exitCode","checks","findings"],
+  "required": ["schema","tool","profile","inputs","configuration","counts","complete","clean","gate","exitCode","checks","findings"],
   "properties": {
     "schema": {"const": "kirima-lint.report/1"},
     "tool": {
@@ -128,7 +128,7 @@
     },
     "finding": {
       "type":"object",
-      "required":["ruleId","origin","severity","confidence","message","location","relatedLocations","evidence","status"],
+      "required":["ruleId","origin","scope","severity","confidence","message","location","relatedLocations","evidence","status"],
       "allOf":[
         {"if":{"properties":{"status":{"const":"waived"}}},"then":{"required":["waiver"]}},
         {"if":{"properties":{"status":{"enum":["waived","known-debt"]}}},"then":{"required":["fingerprint"],"properties":{"severity":{"enum":["warning","advice"]}}}}
