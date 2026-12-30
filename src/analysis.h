@@ -31,6 +31,7 @@ struct Context {
     };
     std::map<const slang::ast::ProceduralBlockSymbol *, std::vector<PartialAssignment>> partial;
 
+    mutable Anchors anchors;
     Json location(slang::SourceLocation loc) const;
     void relate(Json &f, slang::SourceLocation loc, const std::string &message) const;
     void macroOrigin(Json &f, slang::SourceLocation loc) const;

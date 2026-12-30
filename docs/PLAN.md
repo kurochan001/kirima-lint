@@ -268,11 +268,10 @@ Provide only the information needed for AI review. Keep diagnostics, hypotheses 
 
 kirima-lint uses the same [license](../LICENSE) as [kirimasim](https://github.com/kurochan001/kirimasim/blob/b6266ce0efeab76d9b72bb57dc85636b1f67a782/LICENSE) (`Apache-2.0 WITH LLVM-exception`).
 
+### Prototype decisions
+
+The [rule notes](rules/README.md) record language versions, default checks, synthesis policy, exit codes and source position units. The prototype pins slang to `9ab65473` and runs explicitly requested slang-tidy checks against the same AST. New warnings and errors fail the gate. [Known debt and time-limited waivers](POLICY.md) use separate files. Incomplete analyses skip matching.
+
 ### Open questions
 
-- Language versions, synthesis policy and how to designate files containing both RTL and testbench code.
-- Criteria for selecting the slang revision, how to invoke slang-tidy and collect results, supported operating systems, distribution terms and license requirements for dependencies.
-- Rules enabled by default, severities, thresholds for failing CI and the waiver approval process.
-- Schema compatibility, units for source locations, acceptable false positive rates and runtime on real projects.
-
-Record decisions and open questions here before implementation begins.
+Evaluate mixed-file scope selection, supported platforms, license requirements for redistributing dependencies, waiver approval procedures, schema compatibility across versions and acceptable false positive rates and runtime on real projects.

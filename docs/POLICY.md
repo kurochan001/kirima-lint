@@ -1,0 +1,47 @@
+# Managing known debt and waivers
+
+[日本語](POLICY.ja.md) · [README](../README.md) · [Input schema](../schemas/policy.schema.json)
+
+## First review
+
+Run both commands from the project root with the same options. Each example returns 1 because it finds one warning.
+
+```sh
+build/kirima-lint --profile rtl --format json tests/cases/shift.sv > report.json
+build/kirima-lint --profile rtl --format baseline tests/cases/shift.sv > candidate.json
+```
+
+Review the locations and evidence. Retain only acknowledged unresolved entries from the candidate and save the reviewed file as `baseline.json`. Write candidates to a separate path. Shell redirection truncates an existing file before starting the command. Exit codes 2 and 3 produce an incomplete report that the tool rejects as a baseline.
+
+```sh
+build/kirima-lint --profile rtl --baseline baseline.json --format json tests/cases/shift.sv
+```
+
+Every run analyzes all specified inputs again. A report containing only the acknowledged warning shows `known-debt`, a passing gate, `clean` set to false and exit code 0. A new warning returns 1.
+
+## Time-limited waivers
+
+Use `--waivers waivers.json` for reviewed exceptions. Replace the sample `ruleId` and `fingerprint` together with the pair from the reviewed report. Listing the same target in both files is an input error.
+
+```json
+{
+  "schema": "kirima-lint.waivers/1",
+  "entries": [
+    {
+      "ruleId": "KL-RTL-001",
+      "fingerprint": "0123456789abcdef0123456789abcdef",
+      "reason": "Zero fill is required on this output and covered by boundary tests.",
+      "reviewer": "RTL team",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+
+Waivers remain valid through the end of the stated UTC date. A `waived` finding keeps its review information. Check `policyNotes` for expired or unused waivers (`expired`, `unused`), unmatched baseline entries (`unmatched`) and ambiguous matches (`ambiguous`). An unused or unmatched entry does not prove resolution. Failed analyses skip matching.
+
+## Matching limits
+
+- The key includes the rule, pinned slang revision, configuration, relative paths, source lines for the finding and related sites, columns after indentation, semantic evidence and available instance paths. Line numbers and display language can change. Run from a consistent working directory.
+- Changes within a line or in the configuration can require review. The key cannot establish equivalence of whole multiline expressions. It uses non-cryptographic hashes. Manage the authenticity of approvals in your project.
+- Ambiguous occurrences stay new and are omitted from candidates. Errors and findings without usable source locations cannot be waived. Use a regular JSON report to see all findings.

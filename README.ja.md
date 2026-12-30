@@ -24,6 +24,8 @@ build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
 
 `--tidy NoCaseX` などで同じ解析結果に slang-tidy の検査を追加できます。助言だけなら合格です。組み込みを省くには構成時に `-DKL_WITH_TIDY=OFF` を指定します。slang と slang-tidy の原文は英語で保持します。
 
+既知の指摘は `--baseline`、期限付きの除外は `--waivers` で管理します。[初回のレビューと差分検査](docs/POLICY.ja.md)に設定例があります。
+
 ## どんなときに役立つか
 
 例えば、スコアボードに次の比較があるとします。

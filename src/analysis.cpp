@@ -33,7 +33,11 @@ Json Context::location(SourceLocation loc) const {
     const auto col = sm.getColumnNumber(loc);
     if (!line || !col)
         return nullptr;
-    return {{"path", sm.getFileName(loc)}, {"line", line}, {"column", col}};
+    Json position = {{"path", sm.getFileName(loc)}, {"line", line}, {"column", col}};
+    if (report.opts.format != "text" || !report.opts.baseline.empty() ||
+        !report.opts.waivers.empty())
+        rememberSource(anchors, position, sm.getSourceLine(loc));
+    return position;
 }
 
 void Context::relate(Json &f, SourceLocation loc, const std::string &message) const {
@@ -247,5 +251,8 @@ void analyze(Report &report) {
     ctx.collect(flow, "analysis");
     if (!report.failure)
         runTidy(ctx, root, manager);
+    if (!report.failure &&
+        (opts.format != "text" || !opts.baseline.empty() || !opts.waivers.empty()))
+        report.applyPolicy(ctx.anchors);
 }
 } // namespace kl

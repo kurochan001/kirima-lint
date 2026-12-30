@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
+#include <map>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
@@ -16,7 +17,7 @@ struct Options {
     std::string format = "text";
     std::string standard = "1800-2023";
     std::string synthesis = "none";
-    std::string top;
+    std::string top, baseline, waivers;
     Strings sources, includes, defines, parameters, tidy;
     bool singleUnit = false;
     bool help = false;
@@ -26,12 +27,20 @@ struct Options {
 void parse(Options &options, const Strings &args);
 void usage();
 
+inline constexpr const char *ruleset = "1";
+using Anchors = std::map<Json, std::string>;
+void rememberSource(Anchors &anchors, const Json &loc, std::string_view line);
+
 struct Report {
     explicit Report(const Options &options) : opts(options) {}
     const Options &opts;
     Json findings = Json::array();
     Json checks = {{"compilation", "skipped"}, {"analysis", "skipped"}, {"rules", "skipped"}};
     int failure = 0;
+    Json policyNotes = Json::array();
+    Json candidate = Json::array();
+    Json configuration() const;
+    void applyPolicy(const Anchors &anchors);
 
     std::string local(std::string_view en, std::string_view ja) const {
         return std::string(opts.language == "ja" ? ja : en);

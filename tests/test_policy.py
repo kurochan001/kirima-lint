@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import json
+import unittest
+from harness import CASES, ROOT, CliTestCase, Draft202012Validator, ids
+
+BODY = (CASES / 'compare.sv').read_text()
+OPTIONS = ('--profile', 'tb', 'input.sv')
+
+
+class PolicyTest(CliTestCase):
+    def validate(self, data):
+        if Draft202012Validator:
+            schema = json.loads((ROOT / 'schemas/policy.schema.json').read_text())
+            Draft202012Validator.check_schema(schema)
+            Draft202012Validator(schema).validate(data)
+
+    def baseline(self, src=BODY, *args):
+        self.write(src)
+        result = self.invoke(*OPTIONS, *args, '--format', 'baseline')
+        self.assertEqual(result.returncode, 1, result)
+        self.assertEqual(result.stderr, '')
+        doc = json.loads(result.stdout)
+        self.validate(doc)
+        self.assertEqual(doc['schema'], 'kirima-lint.baseline/1')
+        self.write(result.stdout, 'known.json')
+        return doc['entries']
+
+    def waiver(self, entry, expires='9999-12-31'):
+        item = dict(entry, expires=expires, reviewer='RTL team', reason='Reviewed test case')
+        doc = dict(schema='kirima-lint.waivers/1', entries=[item])
+        self.validate(doc)
+        self.write(json.dumps(doc), 'waivers.json')
+        return item
+
+    def test_debt_not_clean(self):
+        for case in ['shadow.sv', 'compare.sv', 'stimulus.sv']:
+            with self.subTest(case=case):
+                body = (CASES / case).read_text()
+                entry, = self.baseline(body)
+                self.assertEqual(set(entry), {'ruleId', 'fingerprint'})
+                self.write('// moved\n\n' + '\n'.join('  ' + s for s in body.splitlines()) + '\n')
+                args = (*OPTIONS, '--baseline', 'known.json', '--lang', 'ja')
+                result = self.check(0, *args)
+                self.assertFalse(result['clean'])
+                finding, = result['findings']
+                self.assertEqual(finding['status'], 'known-debt')
+                self.assertEqual(finding['fingerprint'], entry['fingerprint'])
+                self.assertIn('(known-debt)', self.invoke(*args).stdout)
+                self.assertEqual(result['policyNotes'], [])
+
+    def test_changed_or_missing(self):
+        self.baseline()
+        args = (*OPTIONS, '--baseline', 'known.json')
+        for extra in [('--top', 'compare'), ('--single-unit',), ('-DNEW',),
+                      ('--std', '1800-2017')]:
+            r = self.check(1, *args, *extra)
+            self.assertEqual(r['findings'][0]['status'], 'new')
+            self.assertEqual(r['policyNotes'][0]['kind'], 'unmatched')
+        self.write(BODY.replace('got != exp', 'exp != got'))
+        self.assertEqual(self.check(1, *args)['findings'][0]['status'], 'new')
+        self.write(BODY.replace('!=', '!=='))
+        r = self.check(0, *args)
+        self.assertTrue(r['clean'])
+        self.assertEqual(r['policyNotes'][0]['kind'], 'unmatched')
+
+    def test_separate_sites_and_ambiguity(self):
+        line = next(line for line in BODY.splitlines() if '!=' in line)
+        entries = self.baseline(BODY.replace(line, line * 2))
+        self.assertEqual(len(entries), 2)
+        self.assertNotEqual(entries[0]['fingerprint'], entries[1]['fingerprint'])
+        args = (*OPTIONS, '--baseline', 'known.json')
+        self.assertEqual(ids(self.check(0, *args)), ['KL-TB-001'] * 2)
+        self.baseline()
+        self.write(BODY.replace(line, line + '\n' + line))
+        r = self.check(1, *args)
+        self.assertEqual([f['status'] for f in r['findings']], ['new', 'new'])
+        self.assertEqual(r['policyNotes'][0]['kind'], 'ambiguous')
+        self.assertEqual(self.baseline(BODY.replace(line, line + '\n' + line)), [])
+
+    def test_new_warning_next_to_debt(self):
+        self.baseline()
+        line = next(line for line in BODY.splitlines() if '!=' in line)
+        self.write(BODY.replace(line, line + '\n' + line.replace('got != exp', 'exp != got')))
+        result = self.check(1, *OPTIONS, '--baseline', 'known.json')
+        self.assertEqual([f['status'] for f in result['findings']], ['known-debt', 'new'])
+        self.assertEqual(result['policyNotes'], [])
+
+    def test_instance_changes(self):
+        rtl = (CASES / 'shift.sv').read_text()
+        top = ('module top(input logic signed [15:0] x, output logic [7:0] y, z);\n'
+               'shift s1(x,y), s2(x,z); endmodule\n')
+        self.write(rtl + top)
+        p = self.invoke('input.sv', '--format', 'baseline')
+        self.assertEqual(p.returncode, 1, p)
+        self.write(p.stdout, 'base')
+        args = ('input.sv', '--baseline', 'base')
+        finding, = self.check(0, *args)['findings']
+        self.assertCountEqual(finding['instances'], ['top.s1', 'top.s2'])
+        self.write(rtl + top.replace('s2', 's3'))
+        self.assertEqual(self.check(1, *args)['findings'][0]['status'], 'new')
+
+    def test_macro_changes(self):
+        src = ('`define CHECK(x,y) if ((x) != (y)) $error("bad");\n'
+               'module m; logic a,b; initial `CHECK(a,b) endmodule\n')
+        self.baseline(src)
+        args = (*OPTIONS, '--baseline', 'known.json')
+        self.write('\n' + src)
+        self.check(0, *args)
+        self.write(src.replace('$error("bad")', '$fatal(1)'))
+        self.check(1, *args)
+        self.write(src.replace('CHECK(a,b)', 'CHECK(b,a)'))
+        self.check(1, *args)
+
+    def test_expiry_and_unused(self):
+        entry, = self.baseline()
+        waiver = self.waiver(entry)
+        args = (*OPTIONS, '--waivers', 'waivers.json')
+        f, = self.check(0, *args)['findings']
+        self.assertEqual(f['status'], 'waived')
+        self.assertEqual(f['waiver'], waiver)
+        self.assertIn('(waived)', self.invoke(*args).stdout)
+        self.waiver(entry, '2000-02-29')
+        r = self.check(1, *args)
+        self.assertEqual(r['policyNotes'][0]['kind'], 'expired')
+        self.assertEqual(r['findings'][0]['status'], 'new')
+        self.waiver(entry)
+        self.write(BODY.replace('!=', '!=='))
+        self.assertEqual(self.check(0, *args)['policyNotes'][0]['kind'], 'unused')
+
+    def test_malformed_policy(self):
+        entry, = self.baseline()
+        waiver = self.waiver(entry)
+        args = (*OPTIONS, '--waivers', 'waivers.json')
+        for change in [dict(reason=' \t'), dict(reviewer=''), dict(expires='2026-02-29'),
+                       dict(expires='2028-1-01'), dict(extra='bad'), dict(ruleId=3),
+                       dict(fingerprint='*')]:
+            self.write(json.dumps(dict(schema='kirima-lint.waivers/1',
+                                       entries=[dict(waiver, **change)])), 'waivers.json')
+            self.assertIn('KL-POLICY', ids(self.check(2, *args)))
+        self.waiver(entry)
+        self.check(2, *args, '--baseline', 'known.json')
+        self.check(2, *args, '--waivers', 'waivers.json')
+        self.check(2, *OPTIONS, '--baseline', 'missing')
+        self.check(2, *OPTIONS, '--baseline', 'waivers.json')
+        for doc in ['{', '{}', 'null', '[]', '{"schema":"kirima-lint.baseline/2","entries":[]}',
+                    '{"schema":"kirima-lint.baseline/1","entries":[],"entries":[]}',
+                    json.dumps(dict(schema='kirima-lint.baseline/1', entries=[entry, entry]))]:
+            self.write(doc, 'broken')
+            self.check(2, *OPTIONS, '--baseline', 'broken')
+
+    def test_failed_analysis(self):
+        entry, = self.baseline()
+        self.waiver(entry)
+        r = self.check(3, *OPTIONS, '--tidy', 'MissingCheck', '--waivers', 'waivers.json')
+        self.assertEqual(r['policyNotes'], [])
+        self.assertTrue(all(f['status'] == 'new' for f in r['findings']))
+        self.write('module invalid(')
+        self.check(2, *OPTIONS, '--waivers', 'waivers.json')
+        r = self.invoke(*OPTIONS, '--format', 'baseline')
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(json.loads(r.stdout)['schema'], 'kirima-lint.report/1')
+        self.assertFalse(json.loads(r.stdout)['complete'])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -39,6 +39,18 @@ auto sortKey(const Json &finding) {
 }
 } // namespace
 
+Json Report::configuration() const {
+    return {{"sources", opts.sources},
+            {"top", opts.top},
+            {"synthesis", opts.synthesis},
+            {"standard", opts.standard},
+            {"defines", opts.defines},
+            {"includeDirs", opts.includes},
+            {"parameters", opts.parameters},
+            {"singleUnit", opts.singleUnit},
+            {"tidy", opts.tidy}};
+}
+
 int Report::output() {
     std::stable_sort(findings.begin(), findings.end(),
                      [](const auto &a, const auto &b) { return sortKey(a) < sortKey(b); });
@@ -48,22 +60,17 @@ int Report::output() {
             exitCode = std::max(exitCode, 1);
     }
     const bool complete = exitCode < 2;
-    if (opts.format == "json") {
-        Json config = {{"sources", opts.sources},
-                       {"top", opts.top},
-                       {"synthesis", opts.synthesis},
-                       {"standard", opts.standard},
-                       {"defines", opts.defines},
-                       {"includeDirs", opts.includes},
-                       {"parameters", opts.parameters},
-                       {"singleUnit", opts.singleUnit},
-                       {"tidy", opts.tidy}};
+    if (opts.format == "baseline" && complete) {
+        Json doc = {{"schema", "kirima-lint.baseline/1"}, {"entries", std::move(candidate)}};
+        std::cout << doc.dump(2) << '\n';
+    } else if (opts.format != "text") {
         Json result = {
             {"schema", "kirima-lint.report/1"},
             {"tool",
-             {{"version", KL_VERSION}, {"slangRevision", KL_SLANG_REVISION}, {"ruleset", "1"}}},
+             {{"version", KL_VERSION}, {"slangRevision", KL_SLANG_REVISION}, {"ruleset", ruleset}}},
             {"profile", opts.profile},
-            {"configuration", std::move(config)},
+            {"configuration", configuration()},
+            {"policyNotes", std::move(policyNotes)},
             {"complete", complete},
             {"clean", complete && findings.empty()},
             {"gate", exitCode == 0 ? "pass" : "fail"},
@@ -75,14 +82,20 @@ int Report::output() {
         for (const auto &f : findings) {
             printLocation(f.at("location"));
             std::cout << f.at("severity").get<std::string>() << " ["
-                      << f.at("ruleId").get<std::string>() << "] "
-                      << f.at("message").get<std::string>() << '\n';
+                      << f.at("ruleId").get<std::string>() << "] ";
+            if (f.at("status") != "new")
+                std::cout << '(' << f.at("status").get<std::string>() << ") ";
+            std::cout << f.at("message").get<std::string>() << '\n';
             for (const auto &r : f.at("relatedLocations")) {
                 std::cout << "  ";
                 printLocation(r);
                 std::cout << r.value("message", local("related location", "関連位置")) << '\n';
             }
         }
+        for (const auto &note : policyNotes)
+            std::cout << note.at("message").get<std::string>() << " ["
+                      << note.at("ruleId").get<std::string>() << "] "
+                      << note.at("fingerprint").get<std::string>() << '\n';
         if (!complete)
             std::cout << local("Analysis incomplete.", "解析未完了です。") << '\n';
         else if (findings.empty())

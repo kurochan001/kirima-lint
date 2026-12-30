@@ -20,7 +20,7 @@ FetchContent_Declare(nlohmann_json
     SYSTEM EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(slang nlohmann_json)
 
-add_executable(kirima-lint src/main.cpp src/options.cpp src/report.cpp
+add_executable(kirima-lint src/main.cpp src/options.cpp src/report.cpp src/policy.cpp
                src/analysis.cpp src/flow.cpp src/rules.cpp)
 if(KL_WITH_TIDY)
     target_link_libraries(kirima-lint PRIVATE slang_tidy_obj_lib)
@@ -37,7 +37,7 @@ endif()
 
 if(BUILD_TESTING)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-    foreach(suite IN ITEMS cli rtl tb)
+    foreach(suite IN ITEMS cli rtl tb policy)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

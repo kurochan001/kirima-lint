@@ -25,6 +25,18 @@
       "required": ["compilation","analysis","rules"],
       "additionalProperties": {"enum": ["complete","failed","skipped","disabled"]}
     },
+    "policyNotes": {
+      "type": "array",
+      "items": {
+        "type":"object", "required":["ruleId","fingerprint","kind","message"],
+        "properties":{
+          "ruleId":{"type":"string","minLength":1},
+          "fingerprint":{"$ref":"#/$defs/fingerprint"},
+          "kind":{"enum":["expired","ambiguous","unused","unmatched"]},
+          "message":{"type":"string","minLength":1}
+        }
+      }
+    },
     "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}
   },
   "allOf": [
@@ -33,6 +45,7 @@
     {"if": {"properties": {"clean":{"const":true}}}, "then":{"properties":{"exitCode":{"const":0},"findings":{"maxItems":0}}}}
   ],
   "$defs": {
+    "fingerprint": {"type":"string","pattern":"^[0-9a-f]{32}$"},
     "location": {
       "type":"object", "required":["path","line","column"],
       "properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":1},"column":{"type":"integer","minimum":1}}
@@ -40,6 +53,10 @@
     "finding": {
       "type":"object",
       "required":["ruleId","origin","severity","confidence","message","location","relatedLocations","evidence","status"],
+      "allOf":[
+        {"if":{"properties":{"status":{"const":"waived"}}},"then":{"required":["waiver"]}},
+        {"if":{"properties":{"status":{"enum":["waived","known-debt"]}}},"then":{"required":["fingerprint"],"properties":{"severity":{"enum":["warning","advice"]}}}}
+      ],
       "properties":{
         "ruleId":{"type":"string","minLength":1},
         "origin":{"enum":["kirima-lint","slang","slang-tidy"]},
@@ -49,6 +66,8 @@
         "location":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/location"}]},
         "relatedLocations":{"type":"array","items":{"$ref":"#/$defs/location"}},
         "evidence":{"type":"object"},
+        "fingerprint":{"$ref":"#/$defs/fingerprint"},
+        "waiver":{"type":"object", "required":["ruleId","fingerprint","expires","reason","reviewer"]},
         "status":{"enum":["new","known-debt","waived"]}
       }
     }
