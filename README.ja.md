@@ -28,3 +28,9 @@ if (got != exp) $error("mismatch");
 最初の試作では、RTL のシフトとテストベンチの比較を一例ずつ扱います。slang の診断を再利用し、必要に応じて slang-tidy と独自の検査を組み合わせます。同じ原因の警告はまとめ、根拠と対処の選択肢を日英で示します。
 
 [開発計画](docs/PLAN.ja.md) には、四つのコード例、合成方針と検証用の検査の切り分け、P0〜P7 の完了条件、誤検出の評価方法、VS Code・回帰試験・AI レビューとの連携案を記載しています。
+
+## ライセンス
+
+Copyright (c) 2026 The kirima-lint Authors
+
+別途記載がない限り、kirima-lint には [Apache License 2.0 with LLVM Exceptions](LICENSE)（`Apache-2.0 WITH LLVM-exception`）を適用します。[日本語の参考訳](LICENSE.ja.md)と[閲覧用の英語版](LICENSE.md)もあります。

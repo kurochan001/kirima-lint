@@ -259,8 +259,12 @@ AI レビューには必要最小限の情報を渡し、診断、原因仮説�
 
 ## 9. P0 で決めること
 
+kirima-lint の[ライセンス](../LICENSE)は [kirimasim](https://github.com/kurochan001/kirimasim/blob/b6266ce0efeab76d9b72bb57dc85636b1f67a782/LICENSE) と同じ `Apache-2.0 WITH LLVM-exception` に決定しました。
+
+### 未決定事項
+
 - 対象言語の版、合成方針、RTL と TB が混在するファイルの指定方法。
-- slang の版の選定基準、slang-tidy の呼び出し方と結果取得方法、対応 OS、配布条件とライセンス。
+- slang の版の選定基準、slang-tidy の呼び出し方と結果取得方法、対応 OS、配布条件と依存ライブラリのライセンス対応。
 - 既定で有効な規則、重大度、CI を止めるしきい値、除外を承認する手順。
 - スキーマの互換性、ファイル位置の単位、実案件で許容できる誤検出と処理時間。
 

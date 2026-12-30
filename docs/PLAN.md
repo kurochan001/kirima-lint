@@ -259,8 +259,12 @@ Provide only the information needed for AI review. Keep diagnostics, hypotheses 
 
 ## 9. Decisions for P0
 
+kirima-lint uses the same [license](../LICENSE) as [kirimasim](https://github.com/kurochan001/kirimasim/blob/b6266ce0efeab76d9b72bb57dc85636b1f67a782/LICENSE) (`Apache-2.0 WITH LLVM-exception`).
+
+### Open questions
+
 - Language versions, synthesis policy and how to designate files containing both RTL and testbench code.
-- Criteria for selecting the slang revision, how to invoke slang-tidy and collect results, supported operating systems, distribution terms and licensing.
+- Criteria for selecting the slang revision, how to invoke slang-tidy and collect results, supported operating systems, distribution terms and license requirements for dependencies.
 - Rules enabled by default, severities, thresholds for failing CI and the waiver approval process.
 - Schema compatibility, units for source locations, acceptable false positive rates and runtime on real projects.
 

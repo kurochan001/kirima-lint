@@ -28,3 +28,9 @@ If `got` is `8'b0000_000x` and `exp` is `8'b0000_0000`, the comparison returns X
 The first prototype will cover the RTL shift and the testbench comparison. The plan is to reuse slang diagnostics, add optional slang-tidy checks and implement dedicated rules where needed. Findings with a common cause should explain the evidence and possible remedies in English and Japanese.
 
 The [development plan](docs/PLAN.md) includes the four examples, synthesis and verification policies, milestones P0 through P7, tests for false positives and proposed integrations with VS Code, regression testing and AI review.
+
+## License
+
+Copyright (c) 2026 The kirima-lint Authors
+
+Unless otherwise noted, kirima-lint is licensed under the [Apache License 2.0 with LLVM Exceptions](LICENSE) (`Apache-2.0 WITH LLVM-exception`). An [English reading copy](LICENSE.md) and an [unofficial Japanese translation](LICENSE.ja.md) are also available.
