@@ -45,6 +45,20 @@ Use e.g. `--tidy NoCaseX` to run a slang-tidy check on the same analysis. Advice
 
 Use `--baseline` for known debt and `--waivers` for time-limited exceptions. See [first review and differential checks](docs/POLICY.md) for examples.
 
+### Saved reports and schema validation
+
+Some saved-report tests skip when Python lacks `jsonschema`. CTest uses the interpreter selected during CMake configuration. To select a dedicated test environment, run the following from the repository root.
+
+```bash
+python3 -m venv build/venv
+build/venv/bin/python -m pip install jsonschema==4.25.1
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$PWD/build/venv/bin/python"
+cmake --build build --parallel 4
+KL_FULL_MATRIX=1 ctest --test-dir build --output-on-failure
+```
+
+For [SARIF validation](docs/SARIF.md), use this Python environment and set `KL_SARIF_SCHEMA` to the absolute path of the local copy of the official schema before running CTest.
+
 ### Sanitizer builds
 
 With Clang or GCC and the corresponding runtimes, enable AddressSanitizer and UndefinedBehaviorSanitizer for the CLI and dependencies built from source. Use a separate build directory. The macOS CI configuration uses these options.

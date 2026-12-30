@@ -45,6 +45,20 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
 
 既知の指摘は `--baseline`、期限付きの除外は `--waivers` で管理します。[初回のレビューと差分検査](docs/POLICY.ja.md)に設定例があります。
 
+### 保存報告とスキーマも検証する場合
+
+Python の `jsonschema` がない場合、保存報告の一部のテストはスキップされます。CTest は CMake の構成時に選んだ Python を使います。次の例でテスト用の環境を指定できます。
+
+```bash
+python3 -m venv build/venv
+build/venv/bin/python -m pip install jsonschema==4.25.1
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$PWD/build/venv/bin/python"
+cmake --build build --parallel 4
+KL_FULL_MATRIX=1 ctest --test-dir build --output-on-failure
+```
+
+[SARIF の検証](docs/SARIF.ja.md)も含めるには、上の Python 環境を指定し、CTest の実行前に `KL_SARIF_SCHEMA` を公式スキーマのローカルファイルの絶対パスに設定してください。
+
 ### メモリ検査を含める場合
 
 Clang または GCC と対応ランタイムのある環境では、AddressSanitizer と UndefinedBehaviorSanitizer を有効にして CLI とソースからビルドする依存関係を検査できます。通常のビルドと分けてください。macOS の CI 設定ではこの組み合わせを使います。
