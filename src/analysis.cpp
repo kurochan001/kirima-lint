@@ -38,6 +38,22 @@ Json Context::location(SourceLocation loc) const {
     if (!line || !col)
         return nullptr;
     Json position = {{"path", sm.getFileName(loc)}, {"line", line}, {"column", col}};
+    if (!report.opts.externalDirs.empty()) {
+        auto [it, fresh] = externalBuffers.try_emplace(loc.buffer(), false);
+        if (fresh) {
+            const auto &file = sm.getFullPath(loc.buffer());
+            for (const auto &dir : report.opts.externalDirs) {
+                std::error_code ec;
+                auto rel = std::filesystem::relative(file, dir, ec);
+                if (!ec && !rel.empty() && !rel.is_absolute() && *rel.begin() != "..") {
+                    it->second = true;
+                    break;
+                }
+            }
+        }
+        if (it->second)
+            report.externalLocations.insert(position);
+    }
     if (report.opts.format != "text" || !report.opts.baseline.empty() ||
         !report.opts.waivers.empty())
         rememberSource(report.anchors, position, sm.getSourceLine(loc));
@@ -117,6 +133,9 @@ void Context::addInstances(Json &finding, const Diagnostic &diag) const {
 
 bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
     bool ok = true;
+    // Generic class specializations can repeat the same cast site in varying
+    // order. Keep successful and failed casts separate, with every raw message.
+    std::map<std::pair<SourceLocation, std::string>, size_t> casts;
     for (const auto &d : diagnostics) {
         if (merged.contains(&d))
             continue;
@@ -130,6 +149,21 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
              name.starts_with("unassigned-")) &&
             name != "unused-result")
             continue;
+        if (!error && name == "dynamic-cast-const" && d.args.size() == 3) {
+            if (auto outcome = std::get_if<std::string>(&d.args.back())) {
+                auto [it, inserted] =
+                    casts.try_emplace(std::make_pair(d.location, *outcome), report.findings.size());
+                if (inserted) {
+                    auto &f = report.add("slang/" + name, engine.formatMessage(d),
+                                         location(d.location), "warning", "slang");
+                    f["evidence"] = {
+                        {"stage", stage}, {"code", toString(d.code)}, {"outcome", *outcome}};
+                    macroOrigin(f, d.location);
+                }
+                merge(report.findings[it->second], d);
+                continue;
+            }
+        }
         if (error)
             ok = false;
         auto &f = report.add("slang/" + name, engine.formatMessage(d), location(d.location),
@@ -155,6 +189,17 @@ bool Context::collect(const Diagnostics &diagnostics, std::string_view stage) {
         macroOrigin(f, d.location);
         for (const auto &note : d.notes)
             relate(f, note.location, engine.formatMessage(note));
+    }
+    for (const auto &[key, index] : casts) {
+        auto &f = report.findings[index];
+        auto &originals = f["originalDiagnostics"];
+        std::sort(originals.begin(), originals.end());
+        // Show a stable headline and retain all type pairs in the JSON.
+        if (originals.size() > 1)
+            f["message"] = report.local("$cast will always ", "$cast の判定結果が一定です　") +
+                           key.second +
+                           report.local(" for some specializations. Check the original type pairs.",
+                                        "。特殊化ごとの型の組を確認してください。");
     }
     report.checks[stage] = ok ? "complete" : "failed";
     if (!ok)
@@ -221,6 +266,11 @@ static void analyzeOne(Report &report) {
     parsing::ParserOptions parser;
     ast::CompilationOptions co;
     co.languageVersion = lexer.languageVersion = pp.languageVersion = parser.languageVersion = lang;
+    if (!opts.timescale.empty()) {
+        co.defaultTimeScale = TimeScale::fromString(opts.timescale);
+        if (!co.defaultTimeScale)
+            throw std::invalid_argument("invalid --timescale: " + opts.timescale);
+    }
     co.paramOverrides = opts.parameters;
     if (!opts.top.empty())
         co.topModules.insert(opts.top);
@@ -301,6 +351,7 @@ void analyze(Report &report) {
         Report other(alternate);
         report.checks["timeOrder"] = "failed";
         analyzeOne(other);
+        report.externalLocations.merge(other.externalLocations);
         if (other.failure) {
             report.fail(other.failure, "KL-TIME-ORDER",
                         report.local("Cannot analyze the alternate file order.",

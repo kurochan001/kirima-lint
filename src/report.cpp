@@ -42,6 +42,8 @@ auto sortKey(const Json &finding) {
 Json Report::configuration() const {
     return {{"sources", opts.sources},
             {"timeOrder", opts.timeOrder},
+            {"timescale", opts.timescale},
+            {"externalDirs", opts.externalDirs},
             {"top", opts.top},
             {"synthesis", opts.synthesis},
             {"standard", opts.standard},
@@ -57,7 +59,11 @@ int Report::output() {
     std::stable_sort(findings.begin(), findings.end(),
                      [](const auto &a, const auto &b) { return sortKey(a) < sortKey(b); });
     int exitCode = failure;
-    for (const auto &f : findings) {
+    size_t externalCount = 0;
+    for (auto &f : findings) {
+        bool external = externalLocations.contains(f.at("location"));
+        f["scope"] = external ? "external" : "project";
+        externalCount += external;
         if (f.at("status") == "new" && f.at("severity") != "advice")
             exitCode = std::max(exitCode, 1);
     }
@@ -71,6 +77,7 @@ int Report::output() {
             {"tool",
              {{"version", KL_VERSION}, {"slangRevision", KL_SLANG_REVISION}, {"ruleset", ruleset}}},
             {"profile", opts.profile},
+            {"counts", {{"project", findings.size() - externalCount}, {"external", externalCount}}},
             {"configuration", configuration()},
             {"policyNotes", std::move(policyNotes)},
             {"complete", complete},
@@ -84,6 +91,8 @@ int Report::output() {
         std::cout << result.dump(2, ' ', false, Json::error_handler_t::replace) << '\n';
     } else {
         for (const auto &f : findings) {
+            if (f.at("scope") == "external")
+                std::cout << local("[external] ", "[外部] ");
             printLocation(f.at("location"));
             std::cout << f.at("severity").get<std::string>() << " ["
                       << f.at("ruleId").get<std::string>() << "] ";
@@ -100,6 +109,10 @@ int Report::output() {
             std::cout << note.at("message").get<std::string>() << " ["
                       << note.at("ruleId").get<std::string>() << "] "
                       << note.at("fingerprint").get<std::string>() << '\n';
+        if (!opts.externalDirs.empty())
+            std::cout << local("Project findings: ", "プロジェクトの指摘　")
+                      << findings.size() - externalCount << local(", external: ", "　外部の指摘　")
+                      << externalCount << '\n';
         if (!timing.is_null())
             std::cout << local("Matched delay sites: ", "照合した遅延の数　")
                       << timing.at("matchedSites") << " / " << timing.at("primarySites") << '\n';

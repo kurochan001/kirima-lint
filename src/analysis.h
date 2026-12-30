@@ -22,6 +22,7 @@ class Symbol;
 namespace kl {
 struct Context {
     Report &report;
+    mutable std::map<slang::BufferID, bool> externalBuffers;
     slang::SourceManager &sm;
     slang::DiagnosticEngine &engine;
     Context(Report &report, slang::SourceManager &sm, slang::DiagnosticEngine &engine,

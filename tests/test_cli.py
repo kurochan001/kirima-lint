@@ -105,6 +105,30 @@ endmodule
         src = self.write('module a(input en,d, output q); assign q=en & d; endmodule')
         self.assertTrue(self.check(0, '--std', '1364-2005', src)['clean'])
 
+    def test_timescale(self):
+        path = self.write('module m; timeunit 1ps; timeprecision 1ps; endmodule\nmodule n; endmodule')
+        self.assertIn('slang/MissingTimeScale', ids(self.check(2, path)))
+        for args in [('--timescale', '1ns/1ps'), ('--timescale=1ns/1ps',)]:
+            r = self.check(0, *args, path)
+            self.assertEqual(r['configuration']['timescale'], '1ns/1ps')
+        for scale in ['1ps/1ns', '3ns/1ps', '1ps', '']:
+            self.check(2, '--timescale=' + scale, path)
+
+    def test_external_scope(self):
+        body = 'module m(input logic [3:0] x,output logic [1:0] y); assign y=x; endmodule'
+        a = self.write(body, 'vendor/lib/a.sv')
+        b = self.write(body.replace('module m', 'module n'), 'vendor2/b.sv')
+        args = ('--external-dir', 'vendor', a, b)
+        r = self.check(1, *args)
+        self.assertEqual(r['counts'], {'project': 1, 'external': 1})
+        self.assertEqual([f['scope'] for f in r['findings']], ['external', 'project'])
+        self.assertEqual(self.invoke(*args).stdout.count('[external]'), 1)
+        self.assertEqual(self.check(1, a, b)['counts']['external'], 0)
+        self.check(2, '--external-dir', 'not-found', a)
+        self.write('module bad(', a)
+        r = self.check(2, *args)
+        self.assertIn('external', [f['scope'] for f in r['findings'] if f['severity'] == 'error'])
+
     def test_tidy(self):
         src = self.write('''module test(input logic sel, output logic y);
   always_comb casex(sel)

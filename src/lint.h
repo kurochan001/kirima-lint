@@ -18,8 +18,8 @@ struct Options {
     std::string format = "text";
     std::string standard = "1800-2023";
     std::string synthesis = "none";
-    std::string top, baseline, waivers;
-    Strings sources, includes, defines, parameters, tidy, timeOrder;
+    std::string top, baseline, waivers, timescale;
+    Strings sources, includes, defines, parameters, tidy, timeOrder, externalDirs;
     std::set<std::string, std::less<>> optionalChecks;
     bool enabled(std::string_view id) const { return optionalChecks.contains(id); }
     bool singleUnit = false;
@@ -47,6 +47,7 @@ struct Report {
     Json checks = {{"compilation", "skipped"}, {"analysis", "skipped"}, {"rules", "skipped"}};
     int failure = 0;
     Anchors anchors;
+    std::set<Json> externalLocations;
     std::map<Json, TimeObservation> delays;
     Json timing;
     Json policyNotes = Json::array();

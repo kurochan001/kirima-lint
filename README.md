@@ -22,6 +22,8 @@ Each of the last two commands intentionally emits one warning and exits with 1. 
 
 Paths in a file list passed with `-f` are relative to the containing list. Lists support `-I`, `-D`, `-G`, `+incdir+`, `+define+` and nested `-f` options. Each file is a separate compilation unit unless you use `--single-unit`. The `mixed` profile runs common checks only.
 
+Use `--timescale 1ns/1ps` to supply a default time unit and precision. With `--external-dir vendor`, JSON distinguishes external findings in `scope` and `counts`. External warnings and errors still affect the gate.
+
 Select optional advice individually with `--check KL-RTL-005` and other IDs in the rule notes.
 
 Use e.g. `--tidy NoCaseX` to run a slang-tidy check on the same analysis. Advice alone passes. Configure with `-DKL_WITH_TIDY=OFF` to omit the integration. Original slang and slang-tidy messages remain in English.

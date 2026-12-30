@@ -22,6 +22,8 @@ build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
 
 `-f` で指定したファイルリストのパスは、そのリストの場所を基準に解決します。リスト内で `-I`、`-D`、`-G`、`+incdir+`、`+define+`、入れ子の `-f` を使用できます。既定はファイルごとに別のコンパイル単位です。`--single-unit` でまとめます。`mixed` は共通検査のみです。
 
+既定の時間単位と精度は `--timescale 1ns/1ps` で指定できます。`--external-dir vendor` を指定すると、外部の指摘を JSON の `scope` と `counts` で分けます。警告・エラーは合否にも反映されます。
+
 記述規約による助言は `--check KL-RTL-005` などで個別に選択できます。
 
 `--tidy NoCaseX` などで同じ解析結果に slang-tidy の検査を追加できます。助言だけなら合格です。組み込みを省くには構成時に `-DKL_WITH_TIDY=OFF` を指定します。slang と slang-tidy の原文は英語で保持します。

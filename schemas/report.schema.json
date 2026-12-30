@@ -25,6 +25,14 @@
       "required": ["compilation","analysis","rules"],
       "additionalProperties": {"enum": ["complete","failed","skipped","disabled"]}
     },
+    "counts": {
+      "type": "object",
+      "required": ["project","external"],
+      "properties": {
+        "project": {"type":"integer","minimum":0},
+        "external": {"type":"integer","minimum":0}
+      }
+    },
     "timingComparison": {
       "type": "object",
       "required": ["primarySites","alternateSites","matchedSites"],
@@ -68,6 +76,7 @@
       ],
       "properties":{
         "ruleId":{"type":"string","minLength":1},
+        "scope":{"enum":["project","external"]},
         "origin":{"enum":["kirima-lint","slang","slang-tidy"]},
         "severity":{"enum":["advice","warning","error"]},
         "confidence":{"enum":["low","medium","high"]},

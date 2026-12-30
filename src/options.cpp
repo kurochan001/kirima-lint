@@ -19,6 +19,8 @@ void usage() {
   -f FILE                  Read paths and compilation flags relative to FILE
   -I DIR  -D NAME[=VALUE]  Add an include directory or preprocessor definition
   -G NAME=VALUE            Override a top parameter
+  --timescale UNIT/PREC    Default time scale, e.g. 1ns/1ps
+  --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
                            rtl: KL-RTL-004 through KL-RTL-010
@@ -145,7 +147,19 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             o.version = true;
         else if (arg == "--top")
             o.top = value();
-        else if (arg == "--time-order") {
+        else if (arg == "--timescale")
+            o.timescale = value();
+        else if (arg.starts_with("--timescale=")) {
+            o.timescale = arg.substr(12);
+            if (o.timescale.empty())
+                throw BadInput("missing value for --timescale");
+        } else if (arg == "--external-dir") {
+            auto dir = path(value());
+            std::error_code ec;
+            if (!fs::is_directory(dir, ec))
+                throw BadInput("cannot open external directory " + dir);
+            o.externalDirs.push_back(dir);
+        } else if (arg == "--time-order") {
             if (!o.timeOrder.empty())
                 throw BadInput("duplicate --time-order");
             Options order;

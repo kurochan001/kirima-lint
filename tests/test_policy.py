@@ -148,6 +148,28 @@ class PolicyTest(CliTestCase):
             self.write(doc, 'broken')
             self.check(2, *OPTIONS, '--baseline', 'broken')
 
+    def test_cast_outcomes(self):
+        src = """module m;
+        class c; endclass class a; endclass class b; endclass
+        class helper #(type T=c);
+          function void cast(T src);
+            c dest;
+            if ($cast(dest,src)) $display("ok");
+          endfunction
+        endclass
+        helper#(c) ok; helper#(a) u;
+        endmodule"""
+        entries = self.baseline(src)
+        self.assertEqual(len(entries), 2)
+        args = (*OPTIONS, '--baseline', 'known.json')
+        fs = self.check(0, *args)['findings']
+        self.assertEqual({f['evidence']['outcome'] for f in fs}, {'succeed', 'fail'})
+        self.assertTrue(all(f['originalDiagnostics'] for f in fs))
+        self.write(src.replace('helper#(a)', 'helper#(b)'))
+        fs = self.check(1, *args)['findings']
+        self.assertEqual({f['evidence']['outcome']: f['status'] for f in fs},
+                         {'succeed': 'known-debt', 'fail': 'new'})
+
     def test_failed_analysis(self):
         entry, = self.baseline()
         self.waiver(entry)

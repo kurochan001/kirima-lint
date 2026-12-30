@@ -245,7 +245,7 @@ Each phase advances when it meets its exit criteria. The current prototype imple
 | [DDR width extensions](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22) | Keep all 15 width extensions traceable even if they share a cause. A width extension alone does not establish a functional defect. |
 | [Test that made no comparisons](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/docs/notes/m9-reader-test.ja.md#L59) | Flag a possible missing check on the comparison count. Treat an observed count of zero as separate runtime evidence. |
 
-Results on external projects are pending.
+See [trials on pinned projects](EVALUATION.md) for initial results and open questions.
 
 - **Individual rules.** For small cases with known answers, check IDs, locations, causes, severities and counts. Fail on missing, extra or duplicate warnings and incorrect related locations. Review changes to test expectations separately from changes to the implementation.
 - **Real projects.** For each pinned revision, top, set of defines and tool version, record analysis completion rate, true findings, false positives, unresolved cases, runtime and peak memory. Use reviewed findings with settled verdicts as the denominator for precision and applicable known faults as the denominator for detection rate. Report unreviewed counts, reasons for exclusions and any zero denominators.

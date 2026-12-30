@@ -54,4 +54,6 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(obj['complete'], code < 2)
         self.assertEqual(obj['clean'], code < 2 and not obj['findings'])
         self.assertEqual(obj['gate'], 'fail' if code else 'pass')
+        for scope in ['project', 'external']:
+            self.assertEqual(obj['counts'][scope], sum(f['scope'] == scope for f in obj['findings']))
         return obj

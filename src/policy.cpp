@@ -39,7 +39,7 @@ std::string relativePath(const std::string &path) {
 
 std::string configId(const Report &r) {
     Json config = r.configuration();
-    for (auto field : {"sources", "includeDirs", "timeOrder"})
+    for (auto field : {"sources", "includeDirs", "timeOrder", "externalDirs"})
         for (auto &p : config.at(field))
             p = relativePath(p.get<std::string>());
     return digest(Json::array({ruleset, KL_SLANG_REVISION, r.opts.profile, config}).dump());
@@ -61,7 +61,13 @@ std::string fingerprint(const Json &f, const Anchors &anchors, const std::string
     evidence.erase("outerDeclaration");
     Json key = Json::array(
         {f.at("ruleId"), f.at("severity"), primary, evidence, f.value("instances", Json::array())});
-    if (f.at("origin") != "kirima-lint")
+    if (f.at("ruleId") == "slang/dynamic-cast-const") {
+        // Never let an old waiver cover a newly diagnosed type pair.
+        std::set<std::string> variants;
+        for (const auto &d : f.at("originalDiagnostics"))
+            variants.insert(d.at("message").get<std::string>());
+        key.push_back(variants);
+    } else if (f.at("origin") != "kirima-lint")
         key.push_back(f.at("message"));
     for (const auto &loc : f.at("relatedLocations")) {
         auto anchor = site(loc);
