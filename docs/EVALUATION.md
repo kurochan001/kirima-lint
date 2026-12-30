@@ -14,3 +14,7 @@ Measured on 2026-12-30 on macOS arm64 with a Release build and slang `9ab65473`.
 - Without the default time scale DDR stopped with 39 `MissingTimeScale` errors. Both projects use the default above in their simulation setup. Local declarations take precedence.
 - Specializations of a generic class can trigger both outcomes of `dynamic-cast-const` at a single site. Group by site and outcome and retain the messages in `originalDiagnostics`. Totals after grouping agreed across four successive runs. The set of type pairs reported by slang can vary, so changes in that set require review.
 - Passing the randomization result to the template's checking function did not trigger a discard warning. Project-specific kirima-lint advice consisted of 1 and 7 `KL-TB-003` findings respectively. The intended padding remains unreviewed.
+
+## DDR comparison constants
+
+Run the same 14 design files alone with `--profile rtl --top ddr_mc --timescale 1ns/1ps --check KL-RTL-011`. Advice covered all 15 comparison sites in `mc_limits` identified in the [D6 record](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22). There were no other findings for this rule. Changing only these 15 constants from 7 to 8 bits in a temporary copy eliminated this advice. Both runs returned 1 with 128 other findings awaiting review.

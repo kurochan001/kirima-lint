@@ -150,6 +150,20 @@ class OptionalTest(CliTestCase):
         self.inspect('KL-TB-009', 'module top; logic a; initial force top.a=1; endmodule', False)
         self.inspect('KL-TB-009', s.replace('force ', ''), False)
 
+    def test_comparison_literal_width(self):
+        s = "module n(input logic [7:0] a,b, output logic y); assign y= a+b >= 7'd5; endmodule"
+        f = self.inspect('KL-RTL-011', s)
+        self.assertEqual(f['evidence'], dict(operator='>=', fromWidth=7, toWidth=8, side='right'))
+        self.inspect('KL-RTL-011', s.replace("7'd5", "8'd5"), False)
+        self.inspect('KL-RTL-011', s.replace("7'd5", "8'(7'd5)"), False)
+        self.inspect('KL-RTL-011', s.replace("7'd5", '5'), False)
+        self.inspect('KL-RTL-011', s.replace("7'd5", "7'hx"), False)
+        multi = s.replace("a+b >= 7'd5", "7'd5 == a || 7'd5 == b")
+        args = ('--check', 'KL-RTL-011', self.write(multi))
+        a, b = self.check(0, *args)['findings']
+        self.assertEqual(a['evidence']['side'], 'left')
+        self.assertNotEqual(a['fingerprint'], b['fingerprint'])
+
     def test_time_order(self):
         self.write('`timescale 1ns/1ps\n', 'a.sv')
         self.write('`timescale 10ns/1ns\n', 'b.sv')

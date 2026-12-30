@@ -34,6 +34,7 @@ AdviceList inspectFork(const slang::ast::BlockStatement &block, const Report &re
 AdviceList inspectDispatch(const slang::ast::CallExpression &call, const Report &report);
 AdviceList inspectHandle(const slang::ast::Expression &object, slang::SourceLocation use,
                          const Context &ctx);
+AdviceList inspectLiteralWidth(const slang::ast::BinaryExpression &expr, const Report &report);
 AdviceList inspectWildcard(const slang::ast::BinaryExpression &expr, const Report &report);
 AdviceList inspectForce(const slang::ast::ProceduralAssignStatement &stmt,
                         const slang::ast::ProceduralBlockSymbol &proc, const Report &report);

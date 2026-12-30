@@ -131,4 +131,36 @@ AdviceList inspectStream(const StreamingConcatenationExpression &expr, const Con
     }
     return result;
 }
+
+AdviceList inspectLiteralWidth(const BinaryExpression &expr, const Report &report) {
+    if (!OpInfo::isRelational(expr.op) && expr.op != BinaryOperator::Equality &&
+        expr.op != BinaryOperator::Inequality)
+        return {};
+    const auto &left = expr.left().unwrapImplicitConversions();
+    const auto &right = expr.right().unwrapImplicitConversions();
+    bool onLeft = left.kind == ExpressionKind::IntegerLiteral;
+    auto literal = (onLeft ? left : right).as_if<IntegerLiteral>();
+    const auto &other = onLeft ? right : left;
+    if (!literal || literal->isDeclaredUnsized || literal->type->isSigned() ||
+        literal->getValue().hasUnknown() || !other.type->isIntegral() || other.type->isSigned() ||
+        other.kind == ExpressionKind::IntegerLiteral || other.getConstant())
+        return {};
+    const auto &effective = onLeft ? expr.left() : expr.right();
+    auto from = literal->type->getBitWidth(), to = effective.type->getBitWidth();
+    if (from >= to || other.type->getBitWidth() != to)
+        return {};
+    auto message =
+        report.local("Sized literal extended in comparison (", "比較の定数が幅拡張されます（") +
+        std::to_string(from) + " → " + std::to_string(to) +
+        report.local(" bits). Check whether the different widths are intentional.",
+                     " ビット）。幅の違いが意図どおりか確認してください。");
+    return {{"KL-RTL-011",
+             literal->sourceRange.start(),
+             std::move(message),
+             {{"operator", OpInfo::getText(expr.op)},
+              {"fromWidth", from},
+              {"toWidth", to},
+              {"side", onLeft ? "left" : "right"}},
+             {{other.sourceRange.start(), report.local("other operand", "もう一方のオペランド")}}}};
+}
 } // namespace kl

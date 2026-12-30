@@ -69,6 +69,8 @@ For example, use `--profile rtl --check KL-RTL-004 --check KL-RTL-005`. These ch
 | 17 | `--check KL-RTL-009` | Concatenation assigned to a packed struct with matching total width and count but mismatched field boundaries. Exclude assignment patterns |
 | 18 | `--check KL-RTL-010` | Direct unsized integer literals in streaming concatenations. Ordinary concatenations use the default `unsized-concat` diagnostic. Exclude sized literals and `'0` |
 
+**KL-RTL-011 (optional comparison widths)**  Use `--check KL-RTL-011` for an explicitly sized unsigned literal implicitly extended to match the other operand in an equality, inequality or relational comparison. Exclude signed, unknown, unsized and explicitly cast values. A width difference alone does not establish a functional bug. See the [DDR control experiment](../EVALUATION.md).
+
 ## Optional TB checks (21–27)
 
 Use `--profile tb --check KL-TB-004` and the IDs below. These advisories flag static evidence. Actual failures require runtime evidence.

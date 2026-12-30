@@ -270,6 +270,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const BinaryExpression &expr) {
+        if (report.opts.enabled("KL-RTL-011"))
+            addAdvice(inspectLiteralWidth(expr, report));
         if (report.opts.enabled("KL-TB-007"))
             addAdvice(inspectWildcard(expr, report));
         if (report.opts.profile == "rtl" && expr.op == BinaryOperator::ArithmeticShiftRight)
