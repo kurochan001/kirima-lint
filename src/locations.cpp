@@ -177,8 +177,18 @@ Json Context::location(SourceRange range) const {
     if (file.external)
         report.externalLocations.insert(result);
     if (report.opts.format != "text" || !report.opts.baseline.empty() ||
-        !report.opts.waivers.empty())
-        rememberSource(report.anchors, result, sm.getSourceLine(loc));
+        !report.opts.waivers.empty()) {
+        auto extentEnd = end;
+        if (macro || (end && sm.isMacroLoc(end))) {
+            auto rangeEnd = end ? end : range.start();
+            extentEnd = sm.getFullyExpandedRange(SourceRange(range.start(), rangeEnd)).end();
+        }
+        std::string_view extent;
+        if (extentEnd && extentEnd.buffer() == loc.buffer() && extentEnd.offset() > start &&
+            extentEnd.offset() <= file.bytes.size())
+            extent = file.bytes.substr(start, extentEnd.offset() - start);
+        rememberSource(report.anchors, result, sm.getSourceLine(loc), extent);
+    }
     return result;
 }
 } // namespace kl

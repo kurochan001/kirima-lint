@@ -159,7 +159,8 @@ void readEntries(Entries &entries, Json &files, const std::string &file, bool wa
 }
 } // namespace
 
-void rememberSource(Anchors &anchors, const Json &loc, std::string_view line) {
+void rememberSource(Anchors &anchors, const Json &loc, std::string_view line,
+                    std::string_view extent) {
     auto begin = line.find_first_not_of(" \t");
     if (begin == std::string_view::npos)
         return;
@@ -167,7 +168,12 @@ void rememberSource(Anchors &anchors, const Json &loc, std::string_view line) {
     if (column <= begin)
         return;
     auto trimmed = line.substr(begin, line.find_last_not_of(" \t") - begin + 1);
-    auto anchor = digest(Json::array({loc.at("path"), column - begin, digest(trimmed)}).dump());
+    auto key = Json::array({loc.at("path"), column - begin, digest(trimmed)});
+    // Keep existing single-line identities. A changed continuation, including
+    // a changed macro argument, must invalidate the previous review.
+    if (extent.find_first_of("\r\n") != std::string_view::npos)
+        key.push_back(digest(extent));
+    auto anchor = digest(key.dump());
     auto [it, inserted] = anchors.try_emplace(loc, anchor);
     if (!inserted && it->second != anchor)
         it->second.clear();

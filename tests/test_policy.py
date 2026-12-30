@@ -111,6 +111,23 @@ class PolicyTest(CliTestCase):
         self.write(src.replace('CHECK(a,b)', 'CHECK(b,a)'))
         self.check(1, *args)
 
+    def test_multiline_changes_require_another_review(self):
+        header = 'module t(input logic got, input logic [7:0] exp);\n'
+        for src in [
+                header + 'initial if (got !=\n            exp[0]) $error;\nendmodule\n',
+                '`define CHECK(a,b) if (a != b) $error;\n' + header +
+                'initial `CHECK(got,\n               exp[0])\nendmodule\n']:
+            with self.subTest(source=src):
+                entry, = self.baseline(src)
+                self.waiver(entry)
+                flags = (*OPTIONS, '--waivers', 'waivers.json')
+                self.write('\n' + src)
+                self.assertEqual(self.check(0, *flags)['findings'][0]['status'], 'waived')
+                self.write(src.replace('exp[0]', 'exp[1]'))
+                r = self.check(1, *flags)
+                self.assertEqual(r['findings'][0]['status'], 'new')
+                self.assertEqual(r['policyNotes'][0]['kind'], 'unused')
+
     def test_expiry_and_unused(self):
         entry, = self.baseline()
         waiver = self.waiver(entry)

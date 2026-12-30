@@ -41,7 +41,8 @@ void usage();
 
 inline constexpr const char *ruleset = "1";
 using Anchors = std::map<Json, std::string>;
-void rememberSource(Anchors &anchors, const Json &loc, std::string_view line);
+void rememberSource(Anchors &anchors, const Json &loc, std::string_view line,
+                    std::string_view extent);
 
 struct TimeObservation {
     std::string scale;
