@@ -1,0 +1,31 @@
+[
+  {
+    "file": "shift.sv", "profile": "rtl", "id": "KL-RTL-001", "token": ">>>",
+    "controls": [
+      ["sample[7:0]", "$signed(sample[7:0])"],
+      [">>>", ">>"]
+    ]
+  },
+  {
+    "file": "compare.sv", "profile": "tb", "id": "KL-TB-001", "token": "!=",
+    "controls": [
+      ["input logic", "input bit"],
+      ["got != exp", "$isunknown({got, exp}) || (got !== exp)"],
+      ["!=", "!=="]
+    ]
+  },
+  {
+    "file": "stimulus.sv", "profile": "tb", "id": "KL-RAND-001", "token": "tr.randomize",
+    "controls": [
+      ["assert (tr.randomize());", "if (!tr.randomize()) $fatal(1);"],
+      ["assert (tr.randomize());", "automatic bit ok = tr.randomize(); assert (ok);"]
+    ]
+  },
+  {
+    "file": "shadow.sv", "profile": "tb", "id": "KL-RAND-002", "token": "==",
+    "controls": [
+      ["addr == addr", "this.addr == local::addr"],
+      ["addr == addr", "this.addr == 8'h42"]
+    ]
+  }
+]

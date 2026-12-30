@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kirima-lint:report:1",
+  "type": "object",
+  "required": ["schema","tool","profile","configuration","complete","clean","gate","exitCode","checks","findings"],
+  "properties": {
+    "schema": {"const": "kirima-lint.report/1"},
+    "tool": {
+      "type": "object",
+      "required": ["version","slangRevision","ruleset"],
+      "properties": {
+        "version": {"type": "string"},
+        "slangRevision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "ruleset": {"type": "string"}
+      }
+    },
+    "profile": {"enum": ["rtl","tb","mixed"]},
+    "configuration": {"type": "object", "required": ["sources","top","standard","defines","includeDirs"]},
+    "complete": {"type": "boolean"},
+    "clean": {"type": "boolean"},
+    "gate": {"enum": ["pass","fail"]},
+    "exitCode": {"enum": [0,1,2,3]},
+    "checks": {
+      "type": "object",
+      "required": ["compilation","analysis","rules"],
+      "additionalProperties": {"enum": ["complete","failed","skipped","disabled"]}
+    },
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}
+  },
+  "allOf": [
+    {"if": {"properties": {"exitCode":{"const":0}}}, "then":{"properties":{"gate":{"const":"pass"}}}, "else":{"properties":{"gate":{"const":"fail"}}}},
+    {"if": {"properties": {"exitCode":{"enum":[2,3]}}}, "then":{"properties":{"complete":{"const":false},"clean":{"const":false}}}, "else":{"properties":{"complete":{"const":true}}}},
+    {"if": {"properties": {"clean":{"const":true}}}, "then":{"properties":{"exitCode":{"const":0},"findings":{"maxItems":0}}}}
+  ],
+  "$defs": {
+    "location": {
+      "type":"object", "required":["path","line","column"],
+      "properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":1},"column":{"type":"integer","minimum":1}}
+    },
+    "finding": {
+      "type":"object",
+      "required":["ruleId","origin","severity","confidence","message","location","relatedLocations","evidence","status"],
+      "properties":{
+        "ruleId":{"type":"string","minLength":1},
+        "origin":{"enum":["kirima-lint","slang","slang-tidy"]},
+        "severity":{"enum":["advice","warning","error"]},
+        "confidence":{"enum":["low","medium","high"]},
+        "message":{"type":"string","minLength":1},
+        "location":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/location"}]},
+        "relatedLocations":{"type":"array","items":{"$ref":"#/$defs/location"}},
+        "evidence":{"type":"object"},
+        "status":{"enum":["new","known-debt","waived"]}
+      }
+    }
+  }
+}
