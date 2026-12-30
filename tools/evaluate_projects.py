@@ -56,13 +56,13 @@ def uvm_digest(inputs):
                              sort_keys=True, separators=(',', ':')).encode())
 
 
-def measure(cli, root, sources=()):
+def measure(cli, root, extra=()):
     # The timing process reports the peak for this child alone, excluding Git,
     # Python validation and previous measurements.
     mac = sys.platform == 'darwin'
     flags = ['-l'] if mac else ['-f', '%M peak_kib']
     start = time.monotonic()
-    run = subprocess.run(['/usr/bin/time', *flags, cli, '--config', 'lint.toml', '--format', 'json', *sources],
+    run = subprocess.run(['/usr/bin/time', *flags, cli, '--config', 'lint.toml', '--format', 'json', *extra],
                          cwd=root, stdin=subprocess.DEVNULL, capture_output=True,
                          timeout=120, env={**os.environ, 'LC_ALL': 'C'})
     wall = time.monotonic() - start
@@ -112,6 +112,47 @@ def check_ddr_control(cli, root, report):
     if any(f['ruleId'] == 'KL-RTL-011' for f in control['findings']):
         raise ValueError('a width finding remains in the control')
     return {'detected': len(locations), 'controlFindings': 0}
+
+
+def check_policy_control(cli, root, report):
+    """Round-trip every unique candidate only in the disposable archive."""
+    def key(item):
+        return item['ruleId'], item.get('fingerprint')
+
+    groups = Counter(key(f) for f in report['findings'] if f.get('fingerprint'))
+    unique = {k for k, count in groups.items() if count == 1}
+    ambiguous = set(groups) - unique
+    path = root / 'trial-baseline.json'
+    before = None
+    for lang in ('en', 'ja'):
+        run = subprocess.run([cli, '--config', 'lint.toml', '--format', 'baseline',
+                              '--lang', lang], cwd=root, stdin=subprocess.DEVNULL,
+                             capture_output=True, timeout=120)
+        if run.returncode != report['exitCode']:
+            raise ValueError('baseline export changed the lint outcome')
+        doc = json.loads(run.stdout)
+        if (doc['schema'] != 'kirima-lint.baseline/1' or len(doc['entries']) != len(unique)
+                or {key(f) for f in doc['entries']} != unique):
+            raise ValueError('candidate list differs from the unambiguous findings')
+        if before is None:
+            path.write_bytes(run.stdout)
+            before = run.stdout
+        elif run.stdout != before:
+            raise ValueError('candidate export changed across languages')
+        trial, _, _ = measure(cli, root, ('--lang', lang, '--baseline', path.name))
+        if signature(trial) != signature(report) or trial['inputs'] != report['inputs']:
+            raise ValueError('applying a baseline changed the finding set')
+        for f in trial['findings']:
+            expected = 'known-debt' if key(f) in unique else 'new'
+            if f['status'] != expected:
+                raise ValueError('baseline assigned the wrong status')
+        notes = trial.get('policyNotes', [])
+        if (len(notes) != len(ambiguous) or {key(n) for n in notes} != ambiguous
+                or any(n['kind'] != 'ambiguous' for n in notes)):
+            raise ValueError('unexpected baseline note')
+    return dict(matched=len(unique), ambiguousGroups=len(ambiguous),
+                newByScope=Counter(f['scope'] for f in trial['findings'] if f['status'] == 'new'),
+                gate=trial['gate'])
 
 
 def check_experiments(cli, root, report):
@@ -169,7 +210,7 @@ def check_experiments(cli, root, report):
     return {'detected': sorted(EXPERIMENTS), 'controlFindings': 0}
 
 
-def evaluate(name, repo, uvm, cli, count, experimental):
+def evaluate(name, repo, uvm, cli, count, experimental, policy_control):
     revision = REVISIONS[name]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -194,6 +235,8 @@ def evaluate(name, repo, uvm, cli, count, experimental):
                                     if f['ruleId'].startswith('KL-')),
                       changedFingerprints=changed_keys,
                       medianSeconds=round(statistics.median(elapsed), 3), maxRssBytes=peak)
+        if policy_control:
+            result['policyControl'] = check_policy_control(cli, root, report)
         if experimental:
             result['experimentalControl'] = check_experiments(cli, root, report)
         if name == 'ddr':
@@ -208,6 +251,8 @@ def main():
     parser.add_argument('--ddr', required=True, type=Path)
     parser.add_argument('--uvm-src', required=True, type=Path)
     parser.add_argument('--repeat', type=int, default=3)
+    parser.add_argument('--policy-control', action='store_true',
+                        help='check English and Japanese baseline matching in temporary copies')
     parser.add_argument('--experimental', action='store_true',
                         help='include the three path checks and verify paired project probes')
     args = parser.parse_args()
@@ -215,7 +260,8 @@ def main():
         parser.error('--repeat must be positive')
     try:
         cli = args.cli.resolve(strict=True)
-        result = {key: evaluate(key, getattr(args, key), args.uvm_src, cli, args.repeat, args.experimental)
+        result = {key: evaluate(key, getattr(args, key), args.uvm_src, cli, args.repeat,
+                                args.experimental, args.policy_control)
                   for key in REVISIONS}
     except (KeyError, ValueError, RuntimeError, ImportError, OSError, tarfile.TarError,
             subprocess.SubprocessError) as exc:

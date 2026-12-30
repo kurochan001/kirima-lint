@@ -62,3 +62,16 @@ All 48 runs completed with `gate: fail` due to existing warnings. No finding ide
 
 - After timing, the evaluator adds [transfer](../tests/cases/transfer.sv), [reset](../tests/cases/reset.sv) and [real UVM](../tests/projects/objection.sv) probes in disposable copies and binds them under each project top. Each check identified its target token once per project. Switching to a nonblocking write, adding the reset assignment and dropping the objection on the early path left zero extra findings.
 - An [independent matrix](../tests/test_paths.py) identified 8 of 64 transfer variants, 16 of 32 reset variants and 8 of 16 objection variants. All 32 expected matches were found, with no extra findings on 80 controls. All 112 were quiet by default. These labels describe the [bounded patterns](rules/README.md). Runtime failure has not been assessed.
+
+## Baseline matching
+
+Append `--policy-control` to export and match candidates in disposable copies. The trial checks that English and Japanese agree on candidates, inputs, finding locations, fingerprints and statuses, and that ambiguous findings stay new. No actual project approvals or waivers are made.
+
+The mixed configuration above was measured on 2026-12-30 before and after [including declaration names](POLICY.md) in matching (`6877683` and `f6e0a74`). Every finding had a fingerprint. All occurrences of a repeated fingerprint stayed new.
+
+| Project | Total | Unique matches | Ambiguous findings | New findings after change |
+|---|---:|---:|---:|---|
+| Template | 2,585 | 2,148 → 2,357 | 437 → 228 | 137 project, 91 external |
+| DDR | 2,267 | 1,854 → 2,052 | 413 → 215 | 124 project, 91 external |
+
+Both trials retained new warnings and `gate: fail` even with every unique candidate marked known. The updated keys still had 75 and 70 ambiguous groups respectively. These counts measure matching only. Diagnostic accuracy and the number of underlying bugs remain unassessed.
