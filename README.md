@@ -4,13 +4,22 @@ We use AI to assist development. People decide specifications and acceptance. [A
 
 Do not run, compare, reverse engineer or inspect commercial simulators or other commercial programs for comparison or verification, or ask others to do so. Do not use or post their output or diagnostics, including third-party results, anonymized summaries, attachments or links.
 
-[Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan) · [日本語](README.ja.md) · [開発計画](docs/PLAN.ja.md)
+[日本語](README.ja.md)
 
-[Implementation status](docs/PLAN.md#prototype-status) · [Verify saved reports](docs/EDITOR.md) · [Reuse a lint configuration](docs/CONFIG.md) · [Regression gate](docs/GATE.md) · [SARIF](docs/SARIF.md) · [Review one finding](docs/REVIEW.md)
+[Build and run](#build-and-run) · [Rule reference](docs/rules/README.md) · [Configuration](docs/CONFIG.md) · [Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan)
 
-kirima-lint is a static analysis tool under development for synthesizable Verilog and SystemVerilog RTL and for SystemVerilog testbenches. It will flag code that compiles but can produce an unintended result or let a test miss a failure.
+[![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
+[![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)](#build-and-run)
+[![Linux](https://img.shields.io/badge/OS-Linux-FCC624?logo=linux&logoColor=black)](#build-and-run)
+[![macOS](https://img.shields.io/badge/OS-macOS-000000?logo=apple&logoColor=white)](#build-and-run)
+[![Apache-2.0 WITH LLVM-exception](https://img.shields.io/badge/license-Apache--2.0%20WITH%20LLVM--exception-blue)](LICENSE)
 
-**Build the development CLI from source** to try the initial RTL and testbench checks. There is no binary release yet.
+kirima-lint checks Verilog and SystemVerilog RTL and SystemVerilog testbenches. It flags code that can compile yet lose signedness or let a mismatch slip through a test.
+
+**Build `0.1.0-dev` from source.** There is no binary release yet. [Implementation status](docs/PLAN.md#prototype-status) · [Project evaluations](docs/EVALUATION.md)
+
+![Sources and settings feed slang and kirima-lint. Consolidated findings and policy decisions are available as text, JSON or SARIF.](docs/images/analysis.svg)
 
 ## Build and run
 
@@ -24,9 +33,17 @@ build/kirima-lint --profile rtl tests/cases/shift.sv
 build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
 ```
 
-Each of the last two commands intentionally emits one warning and exits with 1. A pass returns 0, incomplete input or analysis returns 2, and a tool failure returns 3. See `build/kirima-lint --help`, the [rule specifications](docs/rules/README.md) and the [JSON schema](schemas/report.schema.json).
+The last two commands each emit a warning and exit with `1`. A pass returns `0`, incomplete input or analysis returns `2`, and a tool failure returns `3`. Run `build/kirima-lint --help` for all options.
 
-Paths in a file list passed with `-f` are relative to the containing list. Lists support `-I`, `-D`, `-G`, `+incdir+`, `+define+` and nested `-f` options. Each file is a separate compilation unit unless you use `--single-unit`. The `mixed` profile defaults to common checks.
+### Choosing a profile
+
+| What to check | Options | Examples in this repository |
+|---|---|---|
+| Design RTL | `--profile rtl` (default) | [Right shift of a part-select](tests/editor/rtl/shift.sv) |
+| Testbench | `--profile tb` | [X/Z comparisons](tests/editor/tb/check.sv) and [randomization constraints](tests/editor/random/stimulus.sv) |
+| RTL and testbench in one elaboration | `--profile mixed` with directory options | [Mixed configuration](tests/editor/lint.toml) |
+
+Paths in a file list passed with `-f` are relative to the containing list. Lists support `-I`, `-D`, `-G`, `+incdir+`, `+define+`, `--single-unit` and nested `-f` options. Each file is a separate compilation unit unless you use `--single-unit`.
 
 Classify RTL and testbench inputs in the same elaboration with directory options. This example emits two warnings.
 
@@ -35,15 +52,33 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
   --format json tests/editor/rtl/shift.sv tests/editor/tb/check.sv
 ```
 
-Repeat `--rtl-dir`, `--tb-dir` and `--shared-dir` as needed. The deepest physical directory wins. An enclosing `--external-dir` always takes precedence. In mixed mode shared, unclassified and external files receive only common checks. Requesting an RTL or TB role without matching inputs makes the run incomplete. Headers use their own paths and macros use the invocation site. Inspect `inputs[].role` in JSON. Source-order comparison requires `tb`.
+In `mixed` mode, unclassified files receive only common checks. Inspect `inputs[].role` in JSON. See [configuration and precedence](docs/CONFIG.md) for nested directories and external libraries.
 
 Use `--timescale 1ns/1ps` to supply a default time unit and precision. With `--external-dir vendor`, JSON distinguishes external findings in `scope` and `counts`. External warnings and errors still affect the gate.
 
-Select optional advice individually with `--check KL-RTL-005` and other IDs in the rule notes.
+### Enabling more checks
 
-Use e.g. `--tidy NoCaseX` to run a slang-tidy check on the same analysis. Advice alone passes. Configure with `-DKL_WITH_TIDY=OFF` to omit the integration. Original slang and slang-tidy messages remain in English.
+Add any of these options to the default checks. Repeat `--check` and `--tidy` to select multiple checks.
 
-Use `--baseline` for known debt and `--waivers` for time-limited exceptions. See [first review and differential checks](docs/POLICY.md) for examples.
+| Goal | Example | Applies to |
+|---|---|---|
+| Find delays, dynamic allocation and file operations | `--synthesis portable` | RTL |
+| Find reads before assignment in `always_comb` | `--check KL-RTL-005` | RTL |
+| Check for discarded `uvm_config_db::get` results | `--check KL-UVM-001` | Testbench |
+| Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
+| Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
+
+See the [rule index](docs/rules/README.md#rule-index) for default, optional and experimental checks. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+
+### Using the results
+
+| Goal | Guide |
+|---|---|
+| Distinguish known debt from time-limited exceptions | [`--baseline` and `--waivers`](docs/POLICY.md) |
+| Check source ranges and preview changes for an editor | [Verify a saved report](docs/EDITOR.md) · [JSON schema](schemas/report.schema.json) |
+| Decide whether to start a regression | [Run and recheck the lint gate](docs/GATE.md) |
+| Send results to another tool | [SARIF 2.1.0](docs/SARIF.md) |
+| Review one finding | [Evidence, choices and retesting](docs/REVIEW.md) |
 
 ### Saved reports and schema validation
 
@@ -79,22 +114,32 @@ Consider this comparison in a scoreboard.
 if (got != exp) $error("mismatch");
 ```
 
-If `got` is `8'b0000_000x` and `exp` is `8'b0000_0000`, the comparison returns X and the test reports no error. **Should any X or Z fail the check, or should identical X or Z values in corresponding bits match?** The answer determines whether to add an explicit `$isunknown` check or use `!==` alone.
+If `got` is `8'b0000_000x` and `exp` is `8'b0000_0000`, the result of `!=` is X. The `if` branch only runs on true, so `$error` is skipped.
 
-## First four diagnostics
+**Should matching X/Z bits count as equal?** The table varies only the low bit and holds all other bits at zero.
 
-| ID | Code to examine | What the diagnostic should explain |
+| Low bits of `got` and `exp` | Original `!=` result | Compare with `!==` | Reject any X/Z |
+|---|---|---|---|
+| `0` and `0` | 0 | Match | Match |
+| `1` and `0` | 1 | Error | Error |
+| `X` and `0` | X (missed mismatch) | Error | Error |
+| `X` and `X` | X (branch skipped) | Match | Error |
+| `X` and `Z` | X (missed mismatch) | Error | Error |
+
+To reject any X/Z, test both operands with `$isunknown({got, exp})` before comparing them, as in [`check_known`](tests/editor/tb/check.sv).
+
+## Four diagnostics to try first
+
+| ID | Code to examine | What the diagnostic explains |
 |---|---|---|
 | `KL-RTL-001` | `sample[7:0] >>> 1` | Where a part-select loses the signedness of its source |
 | `KL-TB-001` | `if (got != exp)` | Which four-state inputs can bypass the error report |
 | `KL-RAND-001` | `assert (tr.randomize())` | How skipping assertion expression evaluation can also remove stimulus |
 | `KL-RAND-002` | `randomize() with { addr == addr; }` | Why both operands refer to the same member and ignore the caller's value |
 
-All four checks are available. Use `rtl` for the shift and `tb` for the other three. Grouped slang diagnostics retain their original IDs and locations in JSON. Use `--profile rtl --synthesis portable` to check for delays, dynamic allocation and file operations.
+Use `rtl` for the shift and `tb` for the other three examples. The CLI groups related slang warnings into one finding and retains their original IDs and locations in JSON.
 
-The [development plan](docs/PLAN.md) includes the four examples, synthesis and verification policies, milestones P0 through P7, tests for false positives and proposed integrations with VS Code, regression testing and AI review.
-
-The [plan for common pitfalls](docs/PITFALLS.md) prioritizes 29 cases and gives controls for avoiding false positives.
+See [29 common pitfalls](docs/PITFALLS.md) for check selection and controls. The [development plan](docs/PLAN.md) covers P0–P7 exit criteria, VS Code integration and regression testing.
 
 ## License
 

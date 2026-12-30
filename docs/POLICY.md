@@ -2,6 +2,21 @@
 
 [日本語](POLICY.ja.md) · [README](../README.md) · [Input schema](../schemas/policy.schema.json)
 
+## Reading `gate` and `clean`
+
+The `gate` field records the policy decision. A run is `clean` only when analysis finishes with zero findings, including known debt and waivers.
+
+| Report contents | Finding `status` | `gate` | `clean` | Exit code |
+|---|---|---|---|---:|
+| No findings | — | `pass` | `true` | 0 |
+| New advice only | `new` | `pass` | `false` | 0 |
+| Only warnings in the reviewed baseline | `known-debt` | `pass` | `false` | 0 |
+| Only warnings with active waivers | `waived` | `pass` | `false` | 0 |
+| At least one new warning | Includes `new` | `fail` | `false` | 1 |
+| Incomplete analysis | Matching skipped | `incomplete` | `false` | 2 or 3 |
+
+The [mixed report](../tests/editor/project/en/report.json) contains one known finding, one waived finding and one new warning. Resolving just the new warning leaves two findings, so `clean` stays `false`.
+
 ## First review
 
 Run both commands from the project root with the same options. Each example returns 1 because it finds one warning.

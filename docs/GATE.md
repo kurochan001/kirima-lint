@@ -13,12 +13,20 @@ python3 tools/lint_gate.py check --root . --selected build/run-001/selected.json
 
 Expect two warnings and exit code 1 from each command. The second command only verifies the saved result. Use a new output directory for each run.
 
+## Reading the gate
+
+![An incomplete run returns 2 or 3. Otherwise new warnings or errors give 1 and a pass gives 0.](images/lint-gate.svg)
+
 | Exit code | Gate | Caller action |
 |---|---|---|
 | 0 | pass | Proceed according to policy. Advice, known debt and waivers keep `clean` false. |
 | 1 | fail | Record lint failure. Mark DUT tests as unexecuted if the gate blocks them. |
 | 2 | incomplete | Check input, configuration, analysis, stale data and existing output directories. |
 | 3 | incomplete | Check the executable, timeout, internal errors and requested tool failures. |
+
+See [the `gate` and `clean` table](POLICY.md) for examples of passing reports with outstanding findings.
+
+## Saving and checking a run
 
 - Resolve `--cli` and `--out` from the caller's working directory. Resolve `--config`, `--baseline` and `--waivers` from `--root`. Place all inputs, external libraries, setup and policy files under the verified root. Select a trusted executable. The CLI timeout defaults to 300 seconds.
 - The runner saves stdout as `report.json`. Only a complete, verified run produces `selected.json` containing settings, inputs, the SHA-256 of the report bytes and the observed CLI exit code. Nonempty stderr goes to `stderr.txt`. Existing directories are never overwritten.

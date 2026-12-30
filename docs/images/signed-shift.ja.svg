@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="900" height="304" viewBox="0 0 900 304">
+  <title id="title">KL-RTL-001　右シフトで最上位ビットに何が入るか</title>
+  <desc id="desc">下位 8 ビットが 80 のとき、部分選択のままでは 40、シフト前に符号付きに変換すると c0 になります。値はすべて 16 進数です。</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif; font-size: 18px; fill: #344862 }
+    .label { font-size: 19px; font-weight: bold; fill: #132e4b }
+    .expr, .bits, .hex { font-family: Menlo, Consolas, monospace; fill: #173554 }
+    .bits { font-size: 22px; text-anchor: middle }
+    .hex { font-size: 21px; font-weight: bold; text-anchor: middle }
+  </style>
+  <defs>
+    <g id="byte">
+      <rect width="352" height="46" rx="7" fill="#ffffff" stroke="#c7d5e5"/>
+      <path d="M44 0v46M88 0v46M132 0v46M176 0v46M220 0v46M264 0v46M308 0v46" stroke="#cfdae8"/>
+    </g>
+  </defs>
+  <rect x="1" y="1" width="898" height="302" rx="15" fill="#f6f9fd" stroke="#ccd9e7"/>
+  <text class="label" x="28" y="42">入力の下位 8 ビット</text>
+  <text class="expr" x="28" y="71">sample[7:0]</text>
+  <text x="402" y="27" text-anchor="middle">7</text>
+  <text x="710" y="27" text-anchor="middle">0</text>
+  <path d="M425 21h263" stroke="#acbfd4"/>
+  <g transform="translate(380 38)">
+    <use href="#byte"/>
+    <rect x="1" y="1" width="42" height="44" rx="6" fill="#d6e8ff"/>
+    <text class="bits" x="22 66 110 154 198 242 286 330" y="31">10000000</text>
+    <text class="hex" x="432" y="31">8'h80</text>
+  </g>
+  <path d="M28 105h844 M28 201h844" stroke="#d3dfeb"/>
+  <path d="M402 85l44 43m-1-12 1 12-12-1" fill="none" stroke="#1a559e" stroke-width="2.5" stroke-linejoin="round"/>
+  <text class="label" x="28" y="146">符号なしのままゼロ埋め</text>
+  <text class="expr" x="28" y="176">a = sample[7:0] &gt;&gt;&gt; 1</text>
+  <g transform="translate(380 133)">
+    <use href="#byte"/>
+    <rect width="44" height="46" rx="6" fill="#94430a"/>
+    <rect x="45" y="1" width="42" height="44" rx="5" fill="#d6e8ff"/>
+    <text class="bits" x="22 66 110 154 198 242 286 330" y="31"><tspan fill="white">0</tspan>1000000</text>
+    <text class="hex" x="432" y="31" style="fill: #94430a">8'h40</text>
+  </g>
+  <text class="label" x="28" y="241">符号付きに変換して符号拡張</text>
+  <text class="expr" x="28" y="271">b = $signed(sample[7:0]) &gt;&gt;&gt; 1</text>
+  <g transform="translate(380 228)">
+    <use href="#byte"/>
+    <rect width="44" height="46" rx="6" fill="#067064"/>
+    <rect x="45" y="1" width="42" height="44" rx="5" fill="#d6e8ff"/>
+    <text class="bits" x="22 66 110 154 198 242 286 330" y="31"><tspan fill="white">1</tspan>1000000</text>
+    <text class="hex" x="432" y="31" style="fill: #07594f">8'hc0</text>
+  </g>
+</svg>

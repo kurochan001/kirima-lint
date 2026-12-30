@@ -4,13 +4,22 @@
 
 商用シミュレータや比較・検証用の商用プログラムは実行・比較・リバースエンジニアリング・内部調査をせず、他者にも依頼しません。出力や診断は、第三者の結果、匿名化した要約、添付やリンクを含め、利用も投稿もしません。
 
-[開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan) · [English](README.md) · [Development plan](docs/PLAN.md)
+[English](README.md)
 
-[開発の現在地](docs/PLAN.ja.md#prototype-status) · [保存済み報告の照合](docs/EDITOR.ja.md) · [解析設定を再利用する](docs/CONFIG.ja.md) · [回帰試験前の判定](docs/GATE.ja.md) · [SARIF](docs/SARIF.ja.md) · [指摘のレビュー](docs/REVIEW.ja.md)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
-kirima-lint は、合成用の Verilog / SystemVerilog RTL と検証用 SystemVerilog を対象とする静的検査ツールです。コンパイルが通っても、意図と違う回路になったり、テストが不具合を見逃したりする記述を実行前に指摘することを目指します。
+[![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
+[![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)](#ビルドと実行)
+[![Linux](https://img.shields.io/badge/OS-Linux-FCC624?logo=linux&logoColor=black)](#ビルドと実行)
+[![macOS](https://img.shields.io/badge/OS-macOS-000000?logo=apple&logoColor=white)](#ビルドと実行)
+[![Apache-2.0 WITH LLVM-exception](https://img.shields.io/badge/license-Apache--2.0%20WITH%20LLVM--exception-blue)](LICENSE)
 
-**開発版をソースからビルドできます。** 初期の RTL とテストベンチの検査を試せます。配布用バイナリはまだありません。
+kirima-lint は、合成用の Verilog / SystemVerilog RTL と検証用の SystemVerilog を対象にした静的検査ツールです。コンパイルが通っても、符号が失われたり、テストで不一致を見逃したりする記述を実行前に指摘します。
+
+**開発版 `0.1.0-dev` をソースからビルドできます。** 配布用バイナリはまだありません。[実装状況](docs/PLAN.ja.md#prototype-status) · [公開プロジェクトでの評価](docs/EVALUATION.ja.md)
+
+![ソースと設定を基に slang と kirima-lint で検査し、指摘をまとめて判定をテキスト・JSON・SARIF で出力します。](docs/images/analysis.ja.svg)
 
 ## ビルドと実行
 
@@ -24,9 +33,17 @@ build/kirima-lint --profile rtl tests/cases/shift.sv
 build/kirima-lint --profile tb --lang ja --format json tests/cases/compare.sv
 ```
 
-末尾の 2 例は警告を 1 件ずつ出し、終了値 1 を返します。0 は合格、2 は入力・解析の未完了、3 はツールの失敗です。使えるオプションは `build/kirima-lint --help`、詳細は[規則票](docs/rules/README.ja.md)と [JSON 定義](schemas/report.schema.json)を参照してください。
+末尾の 2 例は警告を 1 件ずつ出すため、終了値は `1` です。`0` は合格、`2` は入力・解析の未完了、`3` はツールの失敗です。オプションの一覧は `build/kirima-lint --help` で確認できます。
 
-`-f` で指定したファイルリストのパスは、そのリストの場所を基準に解決します。リスト内で `-I`、`-D`、`-G`、`+incdir+`、`+define+`、入れ子の `-f` を使用できます。既定はファイルごとに別のコンパイル単位です。`--single-unit` でまとめます。`mixed` で範囲を指定しない場合は共通検査のみです。
+### プロファイルの選び方
+
+| 検査したいもの | 指定 | このリポジトリで試せる例 |
+|---|---|---|
+| 設計の RTL | `--profile rtl`（既定） | [部分選択と右シフト](tests/editor/rtl/shift.sv) |
+| テストベンチ | `--profile tb` | [X/Z を含む比較](tests/editor/tb/check.sv)、[乱数生成と制約](tests/editor/random/stimulus.sv) |
+| RTL とテストベンチを一緒に展開 | `--profile mixed` とディレクトリ指定 | [混在構成](tests/editor/lint.toml) |
+
+`-f` で指定したファイルリストのパスは、そのリストの場所を基準に解決します。リスト内で `-I`、`-D`、`-G`、`+incdir+`、`+define+`、`--single-unit`、入れ子の `-f` を使用できます。既定はファイルごとに別のコンパイル単位です。`--single-unit` でまとめます。
 
 同じ構成の中で RTL とテストベンチを分けて検査するには次のように指定します。例では 2 件の警告を出します。
 
@@ -35,15 +52,33 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
   --format json tests/editor/rtl/shift.sv tests/editor/tb/check.sv
 ```
 
-`--rtl-dir`、`--tb-dir`、`--shared-dir` は繰り返し指定できます。実パスで最も深いディレクトリが優先され、`--external-dir` があればその配下は常に外部です。混在時は共有・未分類・外部に共通検査だけを適用します。指定した RTL または TB の区分に入力がない場合は未完了になります。ヘッダーは自分のパス、マクロは呼び出し元で分類します。JSON の `inputs[].role` で確認できます。ファイル順比較は `tb` 専用です。
+`mixed` では、分類を指定しなかったファイルに共通検査だけを適用します。分類は JSON の `inputs[].role` で確認できます。ディレクトリを入れ子にする場合や外部ライブラリを含む場合は、[設定と分類の優先順](docs/CONFIG.ja.md)を参照してください。
 
 既定の時間単位と精度は `--timescale 1ns/1ps` で指定できます。`--external-dir vendor` を指定すると、外部の指摘を JSON の `scope` と `counts` で分けます。警告・エラーは合否にも反映されます。
 
-記述規約による助言は `--check KL-RTL-005` などで個別に選択できます。
+### 検査を追加する
 
-`--tidy NoCaseX` などで同じ解析結果に slang-tidy の検査を追加できます。助言だけなら合格です。組み込みを省くには構成時に `-DKL_WITH_TIDY=OFF` を指定します。slang と slang-tidy の原文は英語で保持します。
+既定の検査に加えて、次のオプションを指定できます。`--check` と `--tidy` は繰り返し指定できます。
 
-既知の指摘は `--baseline`、期限付きの除外は `--waivers` で管理します。[初回のレビューと差分検査](docs/POLICY.ja.md)に設定例があります。
+| 目的 | 指定例 | 適用先 |
+|---|---|---|
+| 遅延・動的確保・ファイル操作を調べる | `--synthesis portable` | RTL |
+| `always_comb` の代入前の読み出しを調べる | `--check KL-RTL-005` | RTL |
+| `uvm_config_db::get` の戻り値の破棄を確認する | `--check KL-UVM-001` | テストベンチ |
+| `$past` の履歴や cross の乱数依存を調べる | `--check KL-SVA-001 --check KL-COV-001` | テストベンチ |
+| `casex` を探す | `--tidy NoCaseX` | slang-tidy を組み込んだビルド |
+
+[規則一覧](docs/rules/README.ja.md#rule-index)で、既定の検査と選択式・実験中の検査を確認できます。助言だけなら合格です。slang と slang-tidy の原文は英語で保持します。slang-tidy を省くにはビルド構成時に `-DKL_WITH_TIDY=OFF` を指定します。
+
+### 検査結果の使い方
+
+| 目的 | 使うもの |
+|---|---|
+| 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
+| エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
+| 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |
+| ほかのツールに結果を渡す | [SARIF 2.1.0](docs/SARIF.ja.md) |
+| 指摘を 1 件ずつ検討する | [根拠・修正候補・再検査の手順](docs/REVIEW.ja.md) |
 
 ### 保存報告とスキーマも検証する場合
 
@@ -79,9 +114,21 @@ ctest --test-dir build-sanitize --output-on-failure
 if (got != exp) $error("mismatch");
 ```
 
-`got` が `8'b0000_000x`、`exp` が `8'b0000_0000` なら、比較結果は X になり、エラーを報告しません。ここで確認したいのは、**X/Z を一つでも含めば不合格にするか、同じ位置の X/Z 同士は一致とするか**です。それによって、`$isunknown` での検査を加えるか、`!==` で比較するかが変わります。
+`got` が `8'b0000_000x`、`exp` が `8'b0000_0000` なら、`!=` の結果は X です。`if` は真のときだけ分岐するため、`$error` は呼ばれません。
 
-## 最初の四つの診断
+**同じ位置の X/Z 同士を一致とみなすか**で検査方法が変わります。表は最下位ビットだけを変え、ほかのビットはすべて 0 にした場合です。
+
+| `got` と `exp` の最下位ビット | 元の `!=` の結果 | `!==` で比較 | X/Z を常にエラーにする |
+|---|---|---|---|
+| `0` と `0` | 0 | 一致 | 一致 |
+| `1` と `0` | 1 | エラー | エラー |
+| `X` と `0` | X（見逃し） | エラー | エラー |
+| `X` と `X` | X（分岐せず） | 一致 | エラー |
+| `X` と `Z` | X（見逃し） | エラー | エラー |
+
+X/Z を一つでも含めばエラーにする場合は、[`check_known`](tests/editor/tb/check.sv) のように `$isunknown({got, exp})` で両辺を調べてから比較します。
+
+## 最初に試す四つの診断
 
 | ID | 注意する記述 | 診断で示すこと |
 |---|---|---|
@@ -90,11 +137,9 @@ if (got != exp) $error("mismatch");
 | `KL-RAND-001` | `assert (tr.randomize())` | アサーション式の評価を省く設定で、刺激生成も消える可能性 |
 | `KL-RAND-002` | `randomize() with { addr == addr; }` | 両辺が同じメンバーを指し、呼び出し側の値が使われない理由 |
 
-上の 4 件を実装しました。シフトの例は `rtl`、残りは `tb` で検査します。関連する slang の警告は 1 件にまとめ、元の ID と位置を JSON に残します。`--profile rtl --synthesis portable` で遅延、動的な生成、ファイル入出力も検査できます。
+シフトの例には `rtl`、残りには `tb` を使います。関連する slang の警告は 1 件にまとめ、元の ID と位置を JSON に残します。
 
-[開発計画](docs/PLAN.ja.md) には、四つのコード例、合成方針と検証用の検査の切り分け、P0〜P7 の完了条件、誤検出の評価方法、VS Code・回帰試験・AI レビューとの連携案を記載しています。
-
-[見落としやすい記述の検査計画](docs/PITFALLS.ja.md)では、29 項目の優先順位と、誤検出を避けるための対照例を紹介しています。
+[29 項目の検査状況](docs/PITFALLS.ja.md)で各項目の有効化方法と対照例を、[開発計画](docs/PLAN.ja.md)で P0〜P7 の完了条件や VS Code・回帰試験との連携状況を確認できます。
 
 ## ライセンス
 

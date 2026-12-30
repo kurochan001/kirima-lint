@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="900" height="292" viewBox="0 0 900 292">
+  <title id="title">同じ比較式の UTF-8 と UTF-16 の位置</title>
+  <desc id="desc">tb/check.sv の got != exp は、報告では 6 行目の列 27 から 37 の直前、エディターでは行 5 の列 20 から 30 の直前にあります。</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif; font-size: 17px; fill: #344862 }
+    .code, .num { font-family: Menlo, Consolas, monospace; font-size: 20px }
+    .code { fill: #f6f9fd }
+    .label { font-size: 19px; font-weight: bold; fill: #14375b }
+    .num { text-anchor: middle; font-weight: bold; fill: #165298 }
+    .teal { fill: #086359 }
+  </style>
+  <rect x="1" y="1" width="898" height="290" rx="15" fill="#f6f9fd" stroke="#ccd9e7"/>
+  <path d="M1 16Q1 1 16 1H884Q899 1 899 16V103H1Z" fill="#142e49"/>
+  <text x="26" y="32" style="font-family: Menlo, Consolas, monospace; fill: #b3cee8">tb/check.sv</text>
+  <text x="873" y="32" text-anchor="end" style="font-family: Menlo, Consolas, monospace; fill: #9ee1d7">KL-TB-001</text>
+  <text class="code" x="42" y="80" style="fill:#adbed1">6</text>
+  <path d="M74 55v34" stroke="#577089"/>
+  <text class="code" x="157" y="80" style="fill:#b7dacd">/* 比較</text>
+  <!-- Draw the magnifying glass in the fixture's comment without an emoji font. -->
+  <g stroke="#b7dacd" fill="none" stroke-width="2.3">
+    <circle cx="254" cy="71" r="7"/>
+    <path d="M259 76l6 6" stroke-linecap="round"/>
+  </g>
+  <text class="code" x="276" y="80" style="fill:#b7dacd">*/</text>
+  <text class="code" x="316" y="80">if (</text>
+  <rect x="365" y="54" width="134" height="37" rx="5" fill="#a6eddb"/>
+  <text class="code" x="432" y="80" text-anchor="middle" style="fill:#0b3a3c">got != exp</text>
+  <text class="code" x="500" y="80">) $error("mismatch");</text>
+  <path d="M365 91v20m0 30v108M499 91v20m0 30v108" stroke="#6886a4" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="365" y="132" text-anchor="middle">開始</text>
+  <text x="499" y="132" text-anchor="middle">終了</text>
+  <text x="30" y="173" class="label">JSON 報告</text>
+  <text x="240" y="173" text-anchor="middle">6 行目</text>
+  <path d="M365 166h134" stroke="#165298" stroke-width="3"/>
+  <circle cx="365" cy="166" r="6" fill="#165298"/>
+  <circle cx="499" cy="166" r="5" fill="#f6f9fd" stroke="#165298" stroke-width="2.5"/>
+  <text class="num" x="332" y="173">27</text>
+  <text class="num" x="532" y="173">37</text>
+  <text x="588" y="173">UTF-8 のバイト数、1 始まり</text>
+  <path d="M26 194H874" stroke="#cedbe8"/>
+  <text x="30" y="229" class="label">エディター</text>
+  <text x="240" y="229" text-anchor="middle">行 5</text>
+  <path d="M365 222h134" stroke="#067064" stroke-width="3"/>
+  <circle cx="365" cy="222" r="6" fill="#067064"/>
+  <circle cx="499" cy="222" r="5" fill="#f6f9fd" stroke="#067064" stroke-width="2.5"/>
+  <text class="num teal" x="332" y="229">20</text>
+  <text class="num teal" x="532" y="229">30</text>
+  <text x="588" y="229">UTF-16 コード単位、0 始まり</text>
+  <text x="432" y="270" text-anchor="middle">開始位置を含み、終了位置は含まない</text>
+</svg>

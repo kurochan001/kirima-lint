@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" role="img" aria-labelledby="title desc"
+     width="900" height="326" viewBox="0 0 900 326">
+  <title id="title">Reading the lint gate and exit code</title>
+  <desc id="desc">An incomplete run returns 2 or 3. A completed run fails with 1 for new warnings or errors. Otherwise it passes with 0 and may still have findings.</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif; font-size: 17px; fill: #233c56 }
+    .test { font-size: 19px; font-weight: bold; text-anchor: middle; fill: #16395f }
+    .branch { font-weight: bold; fill: #185396 }
+    .state { font-family: Menlo, Consolas, monospace; font-size: 21px; font-weight: bold }
+    .path { fill: none; stroke: #47678b; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+  <rect x="1" y="1" width="898" height="324" rx="15" fill="#f6f9fd" stroke="#ccd9e7"/>
+  <rect x="25" y="31" width="352" height="62" rx="10" fill="white" stroke="#a4bbd8" stroke-width="1.5"/>
+  <text class="test" x="201" y="69">Run and verification complete?</text>
+  <rect x="25" y="132" width="352" height="62" rx="10" fill="white" stroke="#a4bbd8" stroke-width="1.5"/>
+  <text class="test" x="201" y="170">Any new warnings or errors?</text>
+
+  <g class="path">
+    <path d="M377 62H485m-9-7 9 7-9 7 M377 163H485m-9-7 9 7-9 7"/>
+    <path d="M201 93v33m-7-9 7 9 7-9 M201 194v56q0 14 14 14h270m-9-7 9 7-9 7"/>
+  </g>
+  <text class="branch" x="431" y="51" text-anchor="middle">No</text>
+  <text class="branch" x="218" y="118">Yes</text>
+  <text class="branch" x="431" y="152" text-anchor="middle">Yes</text>
+  <text class="branch" x="218" y="232">No</text>
+
+  <g transform="translate(494 21)">
+    <rect width="382" height="82" rx="10" fill="#fff1d8" stroke="#edd7a4"/>
+    <circle cx="32" cy="27" r="13" fill="#884808"/>
+    <path d="M28 22v10m8-10v10" stroke="white" stroke-width="3"/>
+    <text class="state" x="58" y="34" style="fill:#804407">incomplete</text>
+    <text class="state" x="358" y="34" text-anchor="end" style="fill:#804407">2 / 3</text>
+    <text x="20" y="64">Check the cause and rerun lint.</text>
+  </g>
+  <g transform="translate(494 122)">
+    <rect width="382" height="82" rx="10" fill="#ffe9e8" stroke="#f0c9c7"/>
+    <circle cx="32" cy="27" r="13" fill="#a53037"/>
+    <path d="M27 22l10 10m0-10-10 10" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
+    <text class="state" x="58" y="34" style="fill:#932633">fail</text>
+    <text class="state" x="358" y="34" text-anchor="end" style="fill:#932633">1</text>
+    <text x="20" y="64">Review the new findings.</text>
+  </g>
+  <g transform="translate(494 223)">
+    <rect width="382" height="82" rx="10" fill="#def4ed" stroke="#b5e1d3"/>
+    <circle cx="32" cy="27" r="13" fill="#067064"/>
+    <path d="M25 27l5 5 9-11" fill="none" stroke="white" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <text class="state" x="58" y="34" style="fill:#07594f">pass</text>
+    <text class="state" x="358" y="34" text-anchor="end" style="fill:#07594f">0</text>
+    <text x="20" y="64">If findings remain, clean is false.</text>
+  </g>
+</svg>

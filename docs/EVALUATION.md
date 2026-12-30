@@ -2,7 +2,11 @@
 
 [日本語](EVALUATION.ja.md) · [Development plan](PLAN.md) · [Rule notes](rules/README.md)
 
+**Latest mixed-profile results.** At [`0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626) we ran two configurations of each project 12 times. All 48 analyses completed with `gate: fail` due to warnings. Finding identities were stable within each configuration. [Reproduction steps and measurements](#mixed-trials)
+
 Measured on 2026-12-30 on macOS arm64 with a Release build and slang `9ab65473`. The trials checked analysis completion and counts. They did not run simulations or DPI, or adjudicate every finding.
+
+## Initial trials using the `tb` profile
 
 | Input | Top | Project | External UVM | Wall time | Peak RSS |
 |---|---|---:|---:|---:|---:|
@@ -30,6 +34,8 @@ We used the same inputs, tops and timescales as above with `--profile mixed --rt
 
 We checked the input roles and finding breakdown. All inputs were classified. Common checks ran on all files, while external files were excluded from profile-specific rules. The absence of a finding gives no measure of detection coverage. Individual findings still require review.
 
+<a name="mixed-trials"></a>
+
 ## Repeating the mixed trials
 
 The [evaluation tool](../tools/evaluate_projects.py) uses Python 3.12 or newer, `jsonschema==4.25.1`, Git and macOS or GNU `/usr/bin/time`. Supply local clones containing the revisions above and an unpacked copy of Accellera UVM 2020.3.2. The tool extracts pinned revisions into temporary directories independently of the working trees. It checks the paths and SHA-256 digests of 170 UVM inputs. It requires no network access or simulation.
@@ -40,12 +46,12 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 12 \
   --uvm-src ../kirimasim-uvm-template/third_party/uvm/2020.3.2/src
 ```
 
-Measured on 2026-12-30 on macOS arm64 with a Release build corresponding to kirima-lint `f1ae31f`. Times are medians from CLI startup through JSON output. Peak RSS is the largest of 12 observations. Python validation is excluded.
+For the repeat measurements we added `--format-control --policy-control` to the command above. Both controls run in temporary copies after timing. We measured the Release build at `0dca157` on 2026-12-30 on macOS arm64. Times are medians from CLI startup through JSON output. Peak RSS is the largest of 12 observations. Python validation is excluded. [Earlier measurements](https://github.com/kurochan001/kirima-lint/blob/0dca1575f0fa0a41b7df1f870109d761c9678626/docs/EVALUATION.md)
 
 | Project | Completed | Median | Peak RSS | Changed finding identities |
 |---|---|---|---|---|
-| Template | 12 / 12 | 0.442 s | 225 MiB | 0 |
-| DDR | 12 / 12 | 0.503 s | 212 MiB | 0 |
+| Template | 12 / 12 | 0.362 s | 224 MiB | 0 |
+| DDR | 12 / 12 | 0.347 s | 213 MiB | 0 |
 
 Previously, some external UVM `$cast` findings changed identity between identical runs. All identities agreed after [matching resolved class specializations](POLICY.md). The original message breakdown can still vary, so reports can differ byte for byte. All 15 target DDR sites were detected. Widening those literals in the temporary copy removed all findings for that rule. Other findings remain unadjudicated. Exit code 0 from the evaluation tool denotes successful reproduction. Each lint outcome remains in its own `gate` field.
 
@@ -53,7 +59,7 @@ Previously, some external UVM `$cast` findings changed identity between identica
 
 Add `--format-control` to check the locations of `?` and `%s` for `KL-TB-003`, the byte lengths of both literals and the common packed width against the pinned sources. The tool then casts both branches explicitly to `string` in temporary copies and repeats the check with the same configuration.
 
-The 2026-12-30 run used `f4df0ce`. One site shared by the two projects counts once in each.
+Results agreed at `f4df0ce` and `0dca157`. One site shared by both projects counts once in each.
 
 | Project | Advice with expected locations and widths | Of these, inside macro arguments | Same rule after casts |
 |---|---|---|---|
@@ -64,12 +70,12 @@ Three DDR results share one UVM macro expansion site. The [related locations](ED
 
 ## Experimental checks
 
-Append `--experimental` to the command above to add `KL-RTL-012` (same-edge transfer), `KL-RTL-013` (partial asynchronous reset), `KL-RTL-014` (read after a conditional write) and `KL-UVM-003` (return before dropping an objection). Each configuration ran 12 times on 2026-12-30 in the same environment at `66781ca`. Values are median elapsed time and peak RSS.
+We added `--experimental` to the same command to enable `KL-RTL-012` (same-edge transfer), `KL-RTL-013` (partial asynchronous reset), `KL-RTL-014` (read after a conditional write) and `KL-UVM-003` (return before dropping an objection). Values are median elapsed time and peak RSS from 12 runs per configuration at `0dca157`.
 
 | Project | Six selected checks | With four experiments | Added findings |
 |---|---|---|---:|
-| Template | 0.469 s, 224 MiB | 0.453 s, 224 MiB | 0 |
-| DDR | 0.448 s, 213 MiB | 0.417 s, 213 MiB | 0 |
+| Template | 0.362 s, 224 MiB | 0.358 s, 224 MiB | 0 |
+| DDR | 0.347 s, 213 MiB | 0.329 s, 213 MiB | 0 |
 
 All 48 runs completed with `gate: fail` due to existing warnings. No finding identities changed within a configuration. Load and cache effects are included. With no new findings in the original projects, precision is undefined. Misses in these projects remain unknown.
 
@@ -87,4 +93,4 @@ The mixed configuration above was measured on 2026-12-30 before and after [inclu
 | Template | 2,585 | 2,148 → 2,357 | 437 → 228 | 137 project, 91 external |
 | DDR | 2,267 | 1,854 → 2,052 | 413 → 215 | 124 project, 91 external |
 
-Both trials retained new warnings and `gate: fail` even with every unique candidate marked known. The updated keys still had 75 and 70 ambiguous groups respectively. These counts measure matching only. Diagnostic accuracy and the number of underlying bugs remain unassessed.
+At `0dca157` both configurations reproduced the updated unique match and ambiguous group counts. Both trials retained new warnings and `gate: fail` even with every unique candidate marked known. The updated keys still had 75 and 70 ambiguous groups respectively. These counts measure matching only. Diagnostic accuracy and the number of underlying bugs remain unassessed.

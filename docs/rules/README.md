@@ -1,17 +1,39 @@
-# Initial rule decisions and tests
+# Rule reference and detection conditions
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
+
+<a name="rule-index"></a>
+
+## Selecting checks
+
+Version `0.1.0-dev` defines 34 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+
+| Checks | Rule IDs | How to enable |
+|---|---|---|
+| [RTL](#rtl-defaults) | `KL-RTL-001`–`003` | Default in `rtl` |
+| [Comparisons and formats](#formats), [randomization](#kl-rand-001) | `KL-TB-001`–`003`, `KL-RAND-001`–`002` | Default in `tb` |
+| [Synthesis policy](#rtl-defaults) | `KL-SYNTH-001`–`003` | `--synthesis portable` for RTL |
+| [Additional RTL checks](#rtl-options) | `KL-RTL-004`–`011` | `--check` for RTL |
+| [Additional testbench checks](#tb-options) | `KL-TB-004`–`009` | `--check` for TB. `008` requires [`--time-order`](#time-order) |
+| [UVM](#uvm), [SVA](#sva), [coverage](#coverage) | `KL-UVM-001`–`002`, `KL-SVA-001`–`002`, `KL-COV-001` | `--check` for TB |
+| [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
+
+In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
 
 ## Shared decisions
 
 - Default to SystemVerilog 2023. Select Verilog 2005 or SystemVerilog 2017 explicitly. The default profile is `rtl`. Use `tb` for verification checks. Unclassified input in `mixed` receives only common analysis.
-- All four rules are warnings. Use high confidence for resolved types and declarations and medium for assumptions about runtime settings or paths. Language selection must preserve verdicts and positions. Lines and UTF-8 byte columns start at one. Prefer macro call sites and retain the original location.
+- The four initial rules (`KL-RTL-001`, `KL-TB-001`, `KL-RAND-001` and `KL-RAND-002`) produce warnings. The format checks `KL-TB-002` and `KL-TB-003` give advice. English and Japanese share verdicts and positions. Lines and UTF-8 byte columns start at one with exclusive ends. See [macro argument mapping](../EDITOR.md) for the limits on navigation.
 - New warnings or errors fail the gate. Exit with 0 on success, 1 on completed policy failure, 2 on configuration, input, syntax or elaboration failure, and 3 on internal or requested external check failure. The highest applicable code wins. Incomplete runs set both `complete` and `clean` to false.
 - Analyze each example as a separate top. Check for extra findings, location changes and misses. Add standard clause numbers after verification.
 
 ## KL-RTL-001
 
-Flag `>>>` when a part-select from a signed integral value leaves its left operand unsigned. Retain the declaration and select locations. Merge `unsigned-arith-shift` for that operation. Exclude signed casts after selection and logical shifts. Keep only the compiler diagnostic if the original value is unsigned. With a low byte of 0x80, check whether 0x40 or 0xc0 is intended.
+Highlight the part-select when it turns a signed integral value into the unsigned left operand of `>>>`. Retain the declaration and select locations. Merge `unsigned-arith-shift` for that operation. Exclude signed casts after selection and logical shifts. Keep only the compiler diagnostic if the original value is unsigned. With a low byte of 0x80, check whether 0x40 or 0xc0 is intended.
+
+![Shifting an unsigned slice of 8'h80 gives 8'h40. Casting it to signed before shifting gives 8'hc0.](../images/signed-shift.svg)
+
+[Trigger and control in the shift fixture](../../tests/editor/rtl/shift.sv)
 
 ## KL-TB-001
 
@@ -26,6 +48,8 @@ Flag built-in `randomize()` calls in immediate assert conditions. Skipping expre
 ## KL-RAND-002
 
 Flag inline equality constraints where both names resolve to the same member and shadow a same-named declaration at the call site. Keep both operands and both declarations. Merge paired `randomize-var-shadow` diagnostics. Exclude distinct references using `local::` and cases without an outer declaration. Recheck satisfiability after a change.
+
+<a name="rtl-defaults"></a>
 
 ## Priority RTL checks (01–09)
 
@@ -48,6 +72,8 @@ Running the four [RTL lint exercises](https://github.com/kurochan001/lsi-verific
 - **19**  Use slang's `unused-result` for a bare `randomize()` call and opt into `--tidy NoVoidCastOfRandomize` for an explicit discard. Passing the result to a function counts as use. `KL-RAND-002` also groups a `tautological-self-compare` at the same operator with the two shadow warnings.
 - **20**  Reuse `fork-loop-var` from flow analysis. The [regression suite](../../tests/test_tb.py) exercises child processes that refer to a loop variable with `join_none` and `join_any`, a copy into an automatic variable before launch and a regular `join`.
 
+<a name="formats"></a>
+
 ## Comparison examples and display formats
 
 For two distinct simple names of equal width (1–32 bits), `KL-TB-001` shows operand values producing X in the message and `evidence.example`. It keeps known operands free of X. The pair illustrates the operator. Reachability in a particular test needs separate evidence.
@@ -56,6 +82,8 @@ The `tb` profile uses slang's format parser for literal formats in `$display`, `
 
 - **KL-TB-002**  Passing an associative array's `exists()` directly to `%b` displays the full width of int. Consider `%0b` for one digit or specify an intended fixed width. Exclude user-defined methods with the same name and explicit one-bit casts.
 - **KL-TB-003**  Check padding when a conditional expression passed to `%s` gives unequal string literals a common packed width. Convert both branches to `string` to preserve lengths. Exclude equal lengths, constant selections and string-typed results.
+
+<a name="rtl-options"></a>
 
 ## Optional RTL checks (10–18)
 
@@ -75,6 +103,8 @@ For example, use `--profile rtl --check KL-RTL-004 --check KL-RTL-005`. These ch
 
 **KL-RTL-011 (optional comparison widths)**  Use `--check KL-RTL-011` for an explicitly sized unsigned literal implicitly extended to match the other operand in an equality, inequality or relational comparison. Exclude signed, unknown, unsized and explicitly cast values. A width difference alone does not establish a functional bug. See the [DDR control experiment](../EVALUATION.md).
 
+<a name="tb-options"></a>
+
 ## Optional TB checks (21–27)
 
 Use `--profile tb --check KL-TB-004` and the IDs below. These advisories flag static evidence. Actual failures require runtime evidence.
@@ -88,6 +118,8 @@ Use `--profile tb --check KL-TB-004` and the IDs below. These advisories flag st
 | 25 | `KL-TB-008` | An effective time scale changes for the same delay in a second source order. Supply the file list described below |
 | 26–27 | `KL-TB-009` | Simple hierarchical `force` across module boundaries. Show the resolved target and whether the prefix matches the enclosing module name. Exclude local targets and avoid suggesting prefix removal |
 
+<a name="time-order"></a>
+
 ### Comparing time scales
 
 For example, the first two files each set a different timescale directive and the last module contains `#1`.
@@ -99,6 +131,8 @@ build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alte
 
 `--time-order` enables `KL-TB-008`. Supply the same files in another order, relative to the list. Both runs use the original compilation options. Compare unitless numeric literal delays at the same site and instance in both analyses. Skip zero, explicit units, computed delays and ambiguous matches. See `timingComparison` for site and match counts. Related locations include immediately preceding directives when available. Failure of either analysis makes the report incomplete. Warnings specific to the alternate run are excluded from the primary report.
 
+<a name="uvm"></a>
+
 ## UVM results (opt-in)
 
 Use `--profile tb --check KL-UVM-001 --check KL-UVM-002`. These checks resolve the declaring package, class, method, arguments and one-bit return type. A bare call groups the original `unused-result` into one warning. An explicit `void'` cast triggers advice. Branches, assignments and results passed to another function are excluded.
@@ -107,6 +141,8 @@ Use `--profile tb --check KL-UVM-001 --check KL-UVM-002`. These checks resolve t
 - **KL-UVM-002**  For a discarded `uvm_pkg::uvm_object::compare` result, check how a mismatch reaches the test verdict, including custom reporting. The check cannot establish runtime comparison counts or actual misses.
 
 In addition to [tests with stand-in declarations](../../tests/test_uvm.py), both checks ran against Accellera UVM 2020.3.2 with bare calls, explicit discards and conditional checks. The [two pinned projects](../EVALUATION.md) produced no additional project findings and one advisory each for an explicit discard in the external `uvm_sequencer_base.svh`. Whether the setting is mandatory remains open.
+
+<a name="sva"></a>
 
 ## SVA sampling (opt-in)
 
@@ -117,6 +153,8 @@ Use `--profile tb --check KL-SVA-001 --check KL-SVA-002`. Both checks cover `ass
 
 The [tests](../../tests/test_sva.py) exercise these limits. There were no additional findings on the [two pinned projects](../EVALUATION.md). Statements outside this scope remain unevaluated.
 
+<a name="coverage"></a>
+
 ## Seed sensitivity in coverage (opt-in)
 
 Use `--profile tb --check KL-COV-001` for a subset of [item 28](../PITFALLS.md). For a module-level covergroup without an event or arguments, this check resolves a cross to explicit coverpoints on distinct variables. It gives advice only when every axis meets these conditions.
@@ -126,6 +164,8 @@ Use `--profile tb --check KL-COV-001` for a subset of [item 28](../PITFALLS.md).
 - There are no additional references outside coverpoints. Even read-only uses can prevent a finding. Hierarchical references, explicit bins, `iff` and assignments through wrappers are excluded.
 
 Replacing one assignment in the [example](../../tests/cases/cross.sv) with `y = 0;` removes the advice. The [controls](../../tests/test_coverage.py) also include a force from another process and an extra assignment in the same process. Consider how directed tests affect the random stream and distribution. The check cannot establish sample counts, coverage holes or unreachability. Enabling this rule added no findings on the [two pinned projects](../EVALUATION.md). Environment-specific item 29 remains deferred.
+
+<a name="experiments"></a>
 
 ## Same-edge transfers (experimental, disabled by default)
 

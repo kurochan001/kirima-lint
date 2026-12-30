@@ -1,14 +1,19 @@
-# Plan for common pitfalls
+# Common pitfalls and available checks
 
 [日本語](PITFALLS.ja.md) · [Development plan](PLAN.md) · [README](../README.md)
 
-**P0 proposal · 2026-12-30**  This plan covers 29 candidate cases. For each, it identifies when to evaluate it, which diagnostics to compare and when to withhold a finding. The numbers identify items in this plan only. Reuse an existing diagnostic whenever it covers the case. The number of new rules is still open. See the [rule notes](rules/README.md) for current results.
+**Development build `0.1.0-dev` · 2026-12-30**  The 29 numbers identify cases related to the [first four rules](PLAN.md#2-four-diagnostics-to-try-first). See the [rule index](rules/README.md#rule-index) for detection conditions and exceptions.
 
-## Where to start
+## Choosing checks
 
-1. **P0 — Set expectations.** Keep the [first four rules](PLAN.md#2-four-diagnostics-to-try-first). Use the examples below to check existing diagnostics. Review assignment widths, inferred latches, declaration initializers, randomization results and loop variables first. These five cases illustrate when to reuse a diagnostic, add context or investigate a separate check.
-2. **P1 — Verify diagnostic collection.** Keep the prototype focused on `KL-RTL-001` and `KL-TB-001`. Collect diagnostics from compilation and subsequent analysis separately for the same configuration. Verify that the report preserves types and locations and identifies a skipped analysis.
-3. **P2 and P3 — Choose defaults.** Prioritize the 11 items (01–09 and 19–20) supported by types, drivers, return value use or name resolution. Evaluate 10–18 and 21–27 as opt-in checks. In P4, assess coverage and separate limitations specific to a particular runtime.
+| Items | Current coverage | Selection |
+|---|---|---|
+| 01–09 | slang diagnostics, width and initializer evidence, incomplete assignments in implicit combinational logic | [Default `rtl` checks](rules/README.md#rtl-defaults) |
+| 10–18 | Initializers and drivers, assignment order, X behavior and coding conventions | [`KL-RTL-004`–`010` and tidy](rules/README.md#rtl-options). Ordinary concatenations get `unsized-concat` by default |
+| 19–20 | Unused randomization results and loop variable captures | Default in `tb`. Use `--tidy NoVoidCastOfRandomize` for explicit discards |
+| 21–27 | Tasks, classes, wildcard comparisons, time scales and hierarchical references | [`KL-TB-004`–`009`](rules/README.md#tb-options). Item 25 needs `--time-order`. Items 26 and 27 share a rule |
+| 28 | A subset of crosses driven solely by random values | [`--check KL-COV-001`](rules/README.md#coverage) |
+| 29 | Deferred pending evidence specific to the environment | No general rule |
 
 ## Small comparison cases
 
@@ -51,15 +56,28 @@ endmodule
 | 20 `launch` | 0 | 1 `fork-loop-var` | Use `begin automatic int n=k; fork $display(n); join_none end` as the loop body |
 | 12 `choose` | 0 | 0 | Use `always_comb y = s ? a : b;` |
 
-All controls returned zero diagnostics at both stages. Explicitly discarding the result with `void'(p.randomize());` in `gen` also returned zero at both stages. These counts come from the two APIs. The comparison did not run slang-tidy, simulation or kirima-lint.
+The table counts diagnostics from each pyslang API. All controls and the explicit discard `void'(p.randomize());` in `gen` returned zero at both stages.
+
+### Results with the current CLI
+
+We reran each module separately with the development CLI using slang `9ab65473`. We used `rtl` for `clip`, `hold`, `snap` and `choose`, and `tb` for `gen` and `launch`.
+
+| Input | Result without optional checks | Exit code |
+|---|---|---|
+| `clip` and `hold` | One `slang/width-trunc` and one `slang/inferred-latch` respectively | 1 |
+| `snap` | One `KL-RTL-002` combining two original diagnostics | 1 |
+| `gen` and `launch` | One `slang/unused-result` and one `slang/fork-loop-var` respectively | 1 |
+| `choose`, the explicit discard and all six controls above | No findings | 0 |
+
+With `--tidy NoVoidCastOfRandomize` the explicit discard produces one advisory. Advice alone returns 0.
 
 - Subsequent analysis caught `hold` and `launch`. Checks based only on an absent `else` or a `fork` inside a loop would also flag the controls.
 - For `snap`, keep the locations of both `a` and `b`. Explain the availability of values at initialization separately from the fact that later changes do not update the variable.
-- `choose` is a candidate for a custom check. For `s=X, a=1, b=0`, the `if` assigns 0 and the control assigns X. Let the designer decide which behavior matches the intended X policy.
+- With `--check KL-RTL-006`, `choose` produces one advisory and the control stays quiet. For `s=X, a=1, b=0`, the `if` assigns 0 and the control assigns X. The designer decides which behavior matches the intended X policy.
 
-## Candidates and controls
+## Checks and controls
 
-The mappings below use the [diagnostics](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/scripts/diagnostics.txt), [analysis API](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/include/slang/analysis/AnalysisManager.h#L145-L155) and [slang-tidy checks](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/tools/tidy/CMakeLists.txt#L5-L59) listed in slang `9ab65473`. They are provisional. Pin the revision and analysis options in P1 and compare the results with the observations above.
+The mappings below use the [diagnostics](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/scripts/diagnostics.txt), [analysis API](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/include/slang/analysis/AnalysisManager.h#L145-L155) and [slang-tidy checks](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/tools/tidy/CMakeLists.txt#L5-L59) listed in slang `9ab65473`. The tables also include conditions to check before broadening current coverage.
 
 ### P2 — RTL connections, types and drivers
 
@@ -114,5 +132,5 @@ The mappings below use the [diagnostics](https://github.com/kurochan001/slang/bl
 
 - **At least three cases per rule.** For a positive, a negative and a boundary case, pin the configuration, original diagnostics, merged count, primary and related locations and severity. Keep the check off by default if it produces false positives, misses or duplicates.
 - **Separate causes.** Multiple reports of the same width conversion in 01 yield one finding. With a four-bit `v` and an eight-bit `y`, check `assign y = {v, 2};`. If both checks fire, retain the unsized operand (18) and assignment truncation (01) separately. Use `assign y = {v, 4'd2};` as the control.
-- **Compare enabled and disabled runs.** Optional checks start disabled and initially produce `advice` when enabled. For example, if the analyzer reports mixed continuous and procedural assignments in 07 as an error, disabling the explanation must preserve that error. Fail the test if a failed analysis requested by the user becomes a pass.
+- **Compare enabled and disabled runs.** Optional checks start disabled. Additional advice preserves the severity of existing warnings and errors. For example, if the analyzer reports mixed continuous and procedural assignments in 07 as an error, disabling the explanation must preserve that error. Fail the test if a failed analysis requested by the user becomes a pass.
 - **P3 trial release.** Verify positive and negative cases for the first four rules in CI. For each of the 11 priority items (01–09 and 19–20), record a decision and rationale. Choose among reusing a diagnostic, enriching its explanation, implementing a custom check or deferring the item. Omit deferred checks from the list of supported features.

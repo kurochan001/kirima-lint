@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" role="img" aria-labelledby="title desc"
+     width="900" height="274" viewBox="0 0 900 274">
+  <title id="title">How kirima-lint analyzes a design</title>
+  <desc id="desc">slang resolves types and hierarchy. kirima-lint and optional slang-tidy checks share the syntax tree. The report groups findings and applies the review policy.</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif; font-size: 17px; fill: #344862 }
+    .title { font-size: 22px; font-weight: bold; fill: #132e4b }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 17px; fill: #165298 }
+    .strong { font-size: 19px; font-weight: bold; fill: #153b60 }
+    .icon { fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+    .wire { stroke: #8da5bd; stroke-width: 2; fill: none }
+  </style>
+  <rect x="1" y="1" width="898" height="272" rx="15" fill="#f6f9fd" stroke="#ccd9e7"/>
+  <path d="M271 82V248 M610 82V248" stroke="#d0dce9"/>
+  <g class="wire">
+    <path d="M164 44H276 M474 44H615"/>
+    <path d="M268 37l8 7-8 7m339-14 8 7-8 7" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Inputs -->
+  <circle cx="48" cy="44" r="22" fill="#1a559e"/>
+  <path class="icon" d="M38 32h13l7 7v17H38z M51 32v7h7 M43 44h10m-10 6h7"/>
+  <text class="title" x="82" y="52">Inputs</text>
+  <text class="strong" x="30" y="108">Verilog / SystemVerilog</text>
+  <text x="30" y="137">Sources and headers</text>
+  <text class="code" x="30" y="187">-f</text>
+  <text x="121" y="187">File lists</text>
+  <text class="code" x="30" y="226">--config</text>
+  <text x="121" y="226">TOML settings</text>
+
+  <!-- Shared elaboration -->
+  <circle cx="317" cy="44" r="22" fill="#1a559e"/>
+  <path class="icon" d="M312 32h10v8h-10z M317 40v5m-9 4v-4h18v4 M304 49h8v7h-8z M322 49h8v7h-8z"/>
+  <text class="title" x="351" y="52">Analysis</text>
+  <text class="strong" x="302" y="108">slang</text>
+  <text x="302" y="137">Syntax, types, hierarchy and flow</text>
+  <path class="wire" d="M311 152v58q0 10 10 10h8 M311 174q0 7 8 7h10"/>
+  <circle cx="330" cy="181" r="3.5" fill="#1a559e"/>
+  <circle cx="330" cy="220" r="3.5" fill="#1a559e"/>
+  <text class="strong" x="345" y="187">kirima-lint</text>
+  <text x="455" y="187">Lint rules</text>
+  <text class="strong" x="345" y="226">slang-tidy</text>
+  <text x="455" y="226">Opt-in checks</text>
+
+  <!-- Report -->
+  <circle cx="656" cy="44" r="22" fill="#067064"/>
+  <path class="icon" d="M644 38l3 3 5-6m-8 15 3 3 5-6m4-9h11m-11 12h11"/>
+  <text class="title" x="690" y="52">Results</text>
+  <text class="strong" x="640" y="108">Group findings</text>
+  <text x="640" y="137">Keep origins and locations</text>
+  <text x="640" y="178">Check debt and waivers</text>
+  <rect x="639" y="201" width="231" height="39" rx="6" fill="#d9f1eb"/>
+  <text x="754" y="227" text-anchor="middle" style="font-family: Menlo, Consolas, monospace; font-size: 17px; fill: #07594f">text · JSON · SARIF</text>
+</svg>

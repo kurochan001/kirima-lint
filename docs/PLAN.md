@@ -2,7 +2,7 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Draft 0.4 · 2026-12-30 · Development build available from source**
+**Development build `0.1.0-dev` · 2026-12-30 · [Implementation checked at `0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626)**
 
 kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and SystemVerilog verification code. It flags code that compiles but may behave differently from what the author intended. See the [build instructions](../README.md) and [rule specifications](rules/README.md).
 
@@ -12,8 +12,8 @@ kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and Syst
 
 | Phase | Available in this repository | Next checks |
 |---|---|---|
-| P0–P3 | Four initial rules, [decisions on 11 priority items](rules/README.md), [reproducible settings](CONFIG.md), [known debt and time-limited waivers](POLICY.md) | Check Linux and macOS build results and review existing entries against current fingerprints before a trial release |
-| P1–P5 editor integration | [Bilingual fixtures and reference reader](EDITOR.md), [SARIF](SARIF.md) and mixed-project change previews | Run the [shared VS Code checks](#vscode-plan) for highlighting, declaration links, stale results, cancellation and rechecking |
+| P0–P3 | [Eight default rules across profiles and an optional synthesis policy](rules/README.md#rule-index), [11 priority decisions](PITFALLS.md), [reproducible settings](CONFIG.md), [known debt and time-limited waivers](POLICY.md) | Check CI on each OS and review entries created before the fingerprint changes for a trial release |
+| P1–P5 editor integration | [Bilingual fixtures and previews](EDITOR.md), [720 cases comparing editor and SARIF ranges](SARIF.md) | Run the [shared VS Code checks](#vscode-plan) for highlighting, declaration links, cancellation and rechecking in the editor |
 | P4 | Opt-in UVM, SVA and coverage checks, [two reproducible public project trials](EVALUATION.md) | Both analyses completed and failed the gate on existing warnings. Review outstanding findings by rule. Defer item 29 until there is evidence for a specific environment |
 | P5–P6 | [Pre-regression lint gate](GATE.md) and [single-finding review](REVIEW.md) | Verify consumption by regress and kirima-db and evaluate proposed changes on independent cases |
 | P7 | Four experiments on process transfers, resets, reads before assignment and objections | Keep these disabled by default and assess accuracy on naturally occurring findings |
@@ -34,7 +34,7 @@ The exit criteria in §6 guide future decisions. Track prototype tests and confi
 
 ## 2. Four diagnostics to try first
 
-For each diagnostic, prepare a positive example, a control that should produce no warning and possible fixes for different intentions. Confirm the design intent before applying a fix.
+The [test inputs and controls](../tests/cases/rules.json) exercise the detection conditions for each rule. Choose a fix according to the design or test intent.
 
 ### KL-RTL-001 Arithmetic right shift of a part-select from signed data
 
@@ -46,6 +46,8 @@ module shift_example(input logic signed [15:0] sample,
   assign b = $signed(sample[7:0]) >>> 1;
 endmodule
 ```
+
+![Shifting an unsigned slice of 8'h80 gives 8'h40. Casting it to signed before shifting gives 8'hc0.](images/signed-shift.svg)
 
 A part-select yields an unsigned value. With `8'h80` in the low eight bits, `a` is `8'h40` and `b` is `8'hc0`. To treat the low byte as signed, cast it **before** shifting. For zero fill, `>>` makes the intent clear. If the shift should operate on all 16 bits, reconsider where to select the byte.
 
@@ -67,7 +69,7 @@ endmodule
 
 With `got = 8'b0000_000x` and `exp = 8'b0000_0000`, the first task's `!=` returns X, so the error branch does not run. If any X or Z is an error, check explicitly as in the second task. If identical X or Z values in corresponding positions should match, `!==` alone suffices. For masked comparisons, first decide which bits to compare.
 
-Initially, restrict this rule to comparisons that directly control error reporting. Exclude two-state comparisons and paths where the analysis can establish that the code already checked for unknowns. The rule does not call for replacing every `!=` in RTL.
+The rule covers `!=` as the entire condition of an `if` that directly calls `$error` or `$fatal` on true. It excludes two-state pairs and paths where the analysis can establish that both operands are known. See [guard conditions](rules/README.md#kl-tb-001).
 
 ### KL-RAND-001 Stimulus generation depends on evaluating an immediate assertion
 
@@ -107,41 +109,28 @@ Both operands of the first constraint resolve to `tr.addr`, so the constraint do
 
 We analyzed the four modules above separately with the default settings of `pyslang 12.3.0`. For each syntax tree, we created a `Compilation`, added the tree, called `getRoot()` and collected `getAllDiagnostics()`. There were no syntax or semantic errors.
 
-| Example | Warnings observed | What to try in kirima-lint |
+| Example | Compilation warnings from pyslang | Current CLI result |
 |---|---|---|
-| RTL shift | One `unsigned-arith-shift` | Trace the original declaration and explain how the part-select changes signedness. |
-| Four-state comparison | None | Show a concrete input that bypasses error reporting. |
-| Immediate assertion | None | Show that stimulus generation depends on evaluating the expression. |
-| Inline constraint | Two `randomize-var-shadow` warnings, one on each side of `addr == addr`. None on the control. | Report one finding for the constraint and retain both operand locations and the outer declaration. |
+| RTL shift | One `unsigned-arith-shift` | `KL-RTL-001` incorporates the warning and links the declaration and part-select |
+| Four-state comparison | None | `KL-TB-001` shows an input that bypasses error reporting |
+| Immediate assertion | None | `KL-RAND-001` identifies stimulus that depends on assertion evaluation |
+| Inline constraint | Two `randomize-var-shadow` warnings | `KL-RAND-002` groups both with the subsequent `tautological-self-compare` diagnostic |
 
-This preliminary check helps prioritize the prototype. It covered neither slang-tidy nor simulation. Repeat it with the selected slang revision and options once pinned.
+We reran the four examples individually with the CLI using slang `9ab65473`. The shift used `rtl` and the others used `tb`. Each produced one warning and exit code 1. The [regression tests](../tests/test_cli.py) also check the original diagnostics and controls.
 
 ## 3. Architecture and existing tools
 
-```mermaid
-flowchart TD
-    I["Sources, file lists and configuration"] --> S["Parse, type-check and elaborate with slang"]
-    S --> D["Compilation diagnostics"]
-    S --> A["Analyze drivers and control flow with slang"]
-    S --> K["kirima-lint checks"]
-    I --> T["Optionally run slang-tidy with the same configuration"]
-    D --> M["Merge findings and retain origins and related locations"]
-    A --> M
-    K --> M
-    T --> M
-    M --> P["Apply profiles, known findings and exclusions"]
-    P --> O["Terminal, JSON and SARIF"]
-    O --> V["VS Code, regression, run database and AI review"]
-```
+![slang resolves types and hierarchy. kirima-lint combines findings from the shared analysis and optional slang-tidy checks before applying policy.](images/analysis.svg)
 
-- Initial candidates are C++, CMake and the [slang library](https://sv-lang.com/). Use the syntax tree to trace source locations and macro expansions, and the semantic AST to resolve types, names, parameters and hierarchy. Python is a candidate for tests and reporting. Try the minimal setup on Linux x86-64 and macOS arm64, then check the instructions on WSL2.
-- Start by evaluating slang `9ab65473`, the revision [pinned by kirimasim](https://github.com/kurochan001/kirimasim/blob/b6266ce0efeab76d9b72bb57dc85636b1f67a782/cmake/Dependencies.cmake#L32-L45). Decide on dependencies in P1. The kirimasim build disables `SLANG_INCLUDE_TOOLS`, so check for `slang-tidy` separately. kirima-lint will have no dependency on the kirimasim executable.
+- The CLI uses C++20, CMake and [slang](https://sv-lang.com/). The syntax tree tracks source locations and macro expansions. The semantic AST resolves types, names, parameters and hierarchy. Additional analysis checks drivers and control flow. Python handles tests, evaluation and report verification.
+- The [build](../CMakeLists.txt) pins slang `9ab65473`, the revision [used by kirimasim](https://github.com/kurochan001/kirimasim/blob/b6266ce0efeab76d9b72bb57dc85636b1f67a782/cmake/Dependencies.cmake#L32-L45). The CLI runs independently of the kirimasim executable. Builds can omit slang-tidy.
+- JSON feeds the [reference reader](EDITOR.md), [regression gate](GATE.md) and [single-finding review](REVIEW.md). Section 8 covers proposed integration with VS Code, regress and run databases, along with the scope of AI review. Plans include checking the build on WSL2 alongside Linux x86-64 and macOS arm64.
 - Inventory [slang diagnostics](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/scripts/diagnostics.txt) and [slang-tidy checks](https://github.com/kurochan001/slang/blob/9ab65473c609d8795d266ed3d085b7756dca42c5/tools/tidy/CMakeLists.txt#L5-L59). Run the pinned version to verify the conditions that enable each diagnostic and the defaults.
 - Merge findings only when a rule mapping, configuration, target expression and source location establish a common cause. Preserve the original check names, messages and origins. Keep distinct expressions or causes separate even on the same line. When analysis is incomplete, record which checks could not run and why.
 
-## 4. Candidate rules and scope
+## 4. Scope and candidate extensions
 
-The [plan for common pitfalls](PITFALLS.md) maps 29 cases across these areas to existing diagnostics and controls. For example, if a variable has a declaration initializer and no later driver, check whether the author expected it to track signal changes. If it has another driver, examine how the initializer interacts with that driver.
+The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 34 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
 
 | Area | Checks to try first | Implementation and safeguards against false positives |
 |---|---|---|
@@ -156,19 +145,19 @@ The [plan for common pitfalls](PITFALLS.md) maps 29 cases across these areas to 
 | Coverage | Configurations that include instrumentation in the measured scope, potentially hard-to-reach bins | Require a resolved target hierarchy. Use regression and UNR results to establish actual counts and unreachability. |
 | Data flow and races | Reads and writes on the same event, reads before assignment, unintended state retention | Show the relationship between clock events and processes, with possible counterexamples. Mark paths beyond the analysis boundary as undetermined. |
 
-## 5. Proposed usage and diagnostic format
+## 5. CLI usage and report format
 
 ### Inputs and profiles
 
-Pin the source order, compilation units, language version, top, include search order, macros, parameters and libraries for each project. Record different configurations of the same file as separate analyses. The target languages are SystemVerilog (using IEEE 1800-2023 as the reference) and Verilog RTL. Accellera UVM 2020.3.2 is the proposed starting point for UVM evaluation.
+Pin source order, compilation units, top, include search order, macros and parameters in a [configuration file](CONFIG.md). The default language version is `1800-2023`. Use `--std` to select `1800-2017` or `1364-2005`. The [two project trials](EVALUATION.md) use Accellera UVM 2020.3.2.
 
-| Profile | Scope | Default behavior |
+| Profile | Default checks | Additional options |
 |---|---|---|
-| `rtl` | Modules intended for synthesis and their connections | Check synthesis policy, data widths, signedness, combinational logic and sequential logic. |
-| `tb` | Testbenches, classes, constraints, UVM, SVA and coverage | Prioritize code that could hide verification failures. Omit synthesis restrictions. |
-| `mixed` | DUT and verification environment elaborated together | Configure RTL, testbench, shared and external scopes. Identify unclassified scopes and apply only common checks there. |
+| `rtl` (default) | Connections, widths, drivers and `KL-RTL-001`–`003` | Enable the synthesis policy with `--synthesis portable` |
+| `tb` | Comparisons, display formats and randomization | Select UVM, SVA and coverage rules with `--check` |
+| `mixed` | Common checks plus RTL and TB checks according to each input's role | Classify inputs with `--rtl-dir` and `--tb-dir`. Shared, external and unclassified files receive common checks only |
 
-Style checks are opt-in. Use external libraries for name resolution and tally findings inside them separately by default. Always report loading errors. For macros, use the invocation as the primary location and the definition as a related location.
+Use `--external-dir` to count external findings separately. New external warnings also affect the gate. For a macro expansion without an exact range, inspect `unmappedReason` and use the [verified related locations](EDITOR.md).
 
 ```bash
 cd tests/editor
@@ -223,7 +212,7 @@ All three commands return 1 because of warnings. The second reports only `got !=
 ```
 
 - Use `KL-<area>-<number>` for IDs. Never reuse a retired number. For each rule, record applicability, exceptions, positive and negative examples, potential side effects of fixes, the standard edition and verified clause numbers. Cite the source of project-specific conventions.
-- Proposed severity levels are `error`, `warning` and `advice`. Confidence levels are `high`, `medium` and `low`. Confidence reflects the strength of the evidence for the detection conditions. It does not estimate the likelihood of intent or harm. English and Japanese output should share IDs and verdicts and retain the evidence, related locations and steps to check each finding.
+- Severity is `error`, `warning` or `advice`. Confidence (`high`, `medium` or `low`) reflects the evidence for the detection conditions. It does not predict harm. English and Japanese reports share IDs, verdicts and locations.
 - The [JSON schema](../schemas/report.schema.json) also covers tool and ruleset versions, configuration, input identities and execution status. Tests compare results with [SARIF 2.1.0](SARIF.md).
 
 ### Locating a finding in the editor
@@ -238,10 +227,10 @@ Following the [handbook's guidance on findings](https://github.com/kurochan001/l
 
 1. Show all findings on the first run and output a proposed baseline separately. Adopt it after review. Even in differential mode, analyze the target configuration to catch new findings caused by dependency changes.
 2. Match findings by ID, configuration, relative path and features of the declaration or expression. Moving a line alone should not create a new finding. Flag ambiguous matches for review. If a check fails or a rule is disabled, leave any resulting missing findings unresolved.
-3. Require each waiver to specify the rule, scope, reason, reviewer and expiration date or condition for reassessment. Report expired waivers, changes to their targets and unused waivers. Prevent source directives from suppressing syntax errors or analysis failures.
+3. [Waivers](POLICY.md) require `ruleId`, `fingerprint`, `reason`, `reviewer` and `expires`. The UTC expiration date is inclusive. Ambiguous matches stay new. Errors cannot be waived.
 4. `complete` indicates that the requested analysis finished. `clean` requires completion with zero findings before waivers. `gate` reports the outcome under the selected policy. A differential check can pass with `clean: false`. By default, any new `warning` or `error` fails the gate. An `advice` finding is informational. A partial report must carry `complete: false`, `clean: false` and `gate: "incomplete"`.
 
-Proposed exit codes are 0 for a pass, 1 for a completed analysis that fails the policy, 2 for incomplete analysis due to configuration, input, syntax or elaboration problems, and 3 for an internal error or failure to run a requested external check. If several codes apply, use the first in the order 3, 2, 1, 0. Never report incomplete analysis as zero warnings.
+[Exit codes](GATE.md) are 0 for a pass, 1 for a completed analysis that fails the policy, 2 for incomplete analysis due to configuration, input, syntax or elaboration problems, and 3 for an internal error or failure to run a requested check. Never treat incomplete analysis as zero warnings.
 
 ## 6. Roadmap
 
@@ -254,7 +243,7 @@ Each phase advances when it meets its exit criteria. The current prototype imple
 | P2 RTL and synthesis | `KL-RTL-001`, connection, width, signedness and latch checks, synthesis policy and a tidy integration prototype | Run controls covering parameter variations, intentional exceptions and duplicate reports of a common cause. Check the RTL in the teaching examples. |
 | P3 Testbench and randomization | `KL-TB-001`, `KL-RAND-001`, `KL-RAND-002`, format checks, suppression and differential analysis | Verify positive and negative cases for all four examples, macro locations, waiver expiration and partial failures in CI. Consider a first trial release for users. |
 | P4 UVM, SVA and coverage | Type-aware UVM checks, sampling and history advisories, coverage scope checks | Analyze pinned revisions of the UVM template and DDR. Document false positives, unsupported syntax and exceptions per rule where disclosure is permitted. |
-| P5 External integration | JSON compatibility tests, SARIF, project-wide lint in VS Code, regress and kirima-db integration | Check samples with actual consumers. Unsupported versions, missing data and corrupt reports must never appear successful. Decide separately on registration with kirima-meta. |
+| P5 External integration | JSON compatibility tests, SARIF, project-wide lint in VS Code, regress and kirima-db integration | Check samples with actual consumers. Unsupported versions, missing data and corrupt reports must never appear successful. Verify build and smoke tests in kirima-meta. |
 | P6 AI assistance | Review output limited to evidence, related locations, verification steps and suggested fixes | Obtain the same diagnostics and verdict for identical inputs with or without AI. Use hidden cases to evaluate incorrect fixes, weakened checks and decisions to defer judgment. |
 | P7 Advanced analysis | Prototypes for data flow, races between processes and path analysis for resets and objections | Show the basis and limits of each finding with minimal examples and counterexamples. Measure time, memory and false positives. Keep experimental rules off by default. |
 
@@ -262,11 +251,11 @@ Each phase advances when it meets its exit criteria. The current prototype imple
 
 ### VS Code integration from P1
 
-[Verify saved reports](EDITOR.md)
+**What you can check here.** The [reference reader](EDITOR.md) verifies saved reports and previews changes. The [range tests](SARIF.md) compare UTF-16 conversions with SARIF. Lint on save and applying changes in the table below are acceptance targets for the extension.
 
 kirima-lint owns the [report format](#lint-report) and the examples. The [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/main/docs/lint.md) covers the editor, execution and user confirmation. The phase numbers below belong to kirima-lint.
 
-| Phase | What the analyzer provides | How to check the integration |
+| Phase | Available from kirima-lint | Extension acceptance checks |
 |---|---|---|
 | P1 | Saved JSON for the RTL and testbench prototypes in §2 with ranges, short messages, evidence and example values | Open a report manually. Check the underline, end-of-line summary, hover detail and Problems entry for each finding. |
 | P2 | A reproducible configuration and `relatedLocations` for resolved declarations using the same coordinates | Opt in to lint on save. Follow the part-select to the declaration of `sample`. A late result after another edit must leave no stale marks. |
@@ -275,27 +264,25 @@ kirima-lint owns the [report format](#lint-report) and the examples. The [kirima
 
 **Shared acceptance case.** Pin both revisions. Import the P1 sample reports, then repeat with fresh CLI output. Expect one `KL-TB-001` on `got != exp` in `check` and one `KL-RTL-001` on `sample[7:0]` in the assignment to `a`. Expect neither rule on the controls `check_known` and `b`. Repeat in both languages with Japanese text and an emoji in a comment before the expression, a BOM and CRLF. The same expressions must be marked exactly once.
 
-### First implementation steps
+### Checks before a trial release
 
-- In P0, decide how to organize rule descriptions in `docs/rules/`, JSON definitions in `schemas/` and expected results in `tests/cases/`. Provide at least one positive, one negative and one boundary case for every rule.
-- Prototype `KL-RTL-001` and `KL-TB-001` in P1. Use the first to enrich an existing diagnostic and the second to try a custom check. Route both through the same output format. Test the analysis infrastructure by collecting diagnostics separately from `Compilation` and `AnalysisManager`. Verify that the latter catches inferred latches and loop variable captures.
-- In P2, prioritize widths at assignments and ports, signedness, drivers, latches and declaration initializers (items 01–09). In P3, prioritize discarded randomization results and loop variables in parallel processes (19–20). Record the decision and rationale for each before the trial release.
-- Evaluate the remaining coding and portability checks (10–18 and 21–27) as opt-in checks. In P4, evaluate crosses that rely on random stimulus (28). Defer any general rule for behavior specific to a UVM implementation (29).
-- Reproduce small examples locally before moving to external projects. Record the source and version of the UVM library and designs needed for tests. Obtain permission before incorporating external project sources.
+1. Verify [rule examples and controls](../tests/cases/rules.json), [parameter and configuration handling](../tests/test_config.py) and [saved reports](../tests/test_saved.py) on both operating systems. Review changes to entries created with older fingerprints before accepting them.
+2. Use the [mixed fixture](../tests/editor/project/) to check highlights and cancellation in the editor and confirm that the regression runner reads the lint decision.
+3. Review outstanding findings by rule in the [two public trials](EVALUATION.md). Keep experimental checks opt-in until accuracy can be assessed on real examples. Defer environment-specific item 29. Obtain permission before incorporating external sources.
 
 ## 7. Evaluation cases and acceptance criteria
 
 | Input or evidence | What to evaluate |
 |---|---|
-| [Six paired examples and an explicit discard](PITFALLS.md#small-comparison-cases) | Recheck the diagnostic stage and count with the selected slang revision. Verify that a prior default assignment and a loop value copied before spawning a child process prevent false positives. |
+| [Six paired examples and an explicit discard](PITFALLS.md#small-comparison-cases) | The current CLI reports no findings on the six controls. The explicit discard produces one advisory with `--tidy NoVoidCastOfRandomize`. |
 | [Handbook RTL lint exercise](https://github.com/kurochan001/lsi-verification-handbook/blob/affc0b2ef950b20a3215d2fd6978d7621a86fd2d/examples/local-lint/README.ja.md) | Compare width, latch, implicit net and unconnected port examples with existing tools. Matching warning names alone cannot establish correctness. |
-| [kirimasim-tests #174](https://github.com/kurochan001/kirimasim-tests/issues/174) | Check the width of the associative array method `exists()` result displayed with `%b`. Consider `%0b` when a single digit is intended. Distinguish cases that require fixed width. |
-| [kirimasim-tests #176](https://github.com/kurochan001/kirimasim-tests/issues/176) | Consider separate rules for a conditional expression selecting string literals of different lengths for `%s` and for measurement code that can affect its own coverage. |
+| [kirimasim-tests #174](https://github.com/kurochan001/kirimasim-tests/issues/174) | `KL-TB-002` checks the width of `exists()` displayed with `%b`. Consider `%0b` for one digit and check the required width for fixed-width output. |
+| [kirimasim-tests #176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-TB-003` checks conditionals selecting unequal-length string literals for `%s`. Measurement code affecting its own coverage remains a separate question. |
 | [UVM call site](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/tb/agents/apb/apb_random_seq.svh#L22) and [base class](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/tb/agents/apb/apb_base_seq.svh#L10-L13) | The wrapper checks the result in `must(tr.randomize() with {...})`. Avoid reporting a discarded result. |
 | [DDR width extensions](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22) | Keep all 15 width extensions traceable even if they share a cause. A width extension alone does not establish a functional defect. |
 | [Test that made no comparisons](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/docs/notes/m9-reader-test.ja.md#L59) | Flag a possible missing check on the comparison count. Treat an observed count of zero as separate runtime evidence. |
 
-See [trials on pinned projects](EVALUATION.md) for initial results and open questions.
+See [trials on pinned projects](EVALUATION.md) for measurements with the current CLI and outstanding questions.
 
 - **Individual rules.** For small cases with known answers, check IDs, locations, causes, severities and counts. Fail on missing, extra or duplicate warnings and incorrect related locations. Review changes to test expectations separately from changes to the implementation.
 - **Real projects.** For each pinned revision, top, set of defines and tool version, record analysis completion rate, true findings, false positives, unresolved cases, runtime and peak memory. Use reviewed findings with settled verdicts as the denominator for precision and applicable known faults as the denominator for detection rate. Report unreviewed counts, reasons for exclusions and any zero denominators.
@@ -310,11 +297,11 @@ See [trials on pinned projects](EVALUATION.md) for initial results and open ques
 | kirimasim-regress | Static checks before execution, target configuration, differences and exit status | Distinguish a run skipped because of lint from a DUT failure. |
 | kirima-db | References linking findings to design revisions and configurations | A warning at the same location as a runtime error does not establish causation. |
 | kirimasim-formal tools / kirimasim-unr | Locations of antecedents and potentially missed points, assumptions and target configurations | Leave proof and exclusion approval to the responsible tools and reviewers. |
-| kirima-meta | Version information, minimal checks and compatibility check procedures | Handle registration and baseline recording as separate tasks. |
+| [kirima-meta](https://github.com/kurochan001/kirima-meta/blob/0d5b9e7b44f2ceba1e527c74fd1367e5205b0d43/manifest.toml#L39-L46) | Listed in the manifest | This manifest revision disables builds and smoke tests. Pinning and integration checks remain pending. |
 
 Provide only the information needed for AI review. Keep diagnostics, hypotheses about causes and verification results distinct. After accepting a fix, rerun lint with the same configuration and run the relevant functional tests. Identify changes that pass solely because of relaxed expectations or additional waivers.
 
-## 9. Decisions for P0
+## 9. Current decisions and open questions
 
 kirima-lint uses the same [license](../LICENSE) as [kirimasim](https://github.com/kurochan001/kirimasim/blob/b6266ce0efeab76d9b72bb57dc85636b1f67a782/LICENSE) (`Apache-2.0 WITH LLVM-exception`).
 

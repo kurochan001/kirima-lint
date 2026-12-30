@@ -2,6 +2,21 @@
 
 [English](POLICY.md) · [README](../README.ja.md) · [入力の JSON 定義](../schemas/policy.schema.json)
 
+## `gate` と `clean` の違い
+
+`gate` は方針に基づく合否です。`clean` が `true` になるのは、解析が完了し、既知・除外を含む指摘が 0 件のときだけです。
+
+| 報告の内容 | 指摘の `status` | `gate` | `clean` | 終了値 |
+|---|---|---|---|---:|
+| 指摘なし | — | `pass` | `true` | 0 |
+| 新規の助言だけ | `new` | `pass` | `false` | 0 |
+| baseline に登録した警告だけ | `known-debt` | `pass` | `false` | 0 |
+| 期限内の除外を適用した警告だけ | `waived` | `pass` | `false` | 0 |
+| 新規の警告が 1 件以上 | `new` を含む | `fail` | `false` | 1 |
+| 解析未完了 | 照合しない | `incomplete` | `false` | 2 または 3 |
+
+[混在構成の保存例](../tests/editor/project/ja/report.json)では、3 件のうち既知が 1 件、除外が 1 件、新規の警告が 1 件です。この新規警告だけを解消した場合も、残りの 2 件があるので `clean` は `false` のままです。
+
 ## 初回のレビュー
 
 プロジェクトのルートから同じオプションで 2 回実行します。次の例ではどちらも警告 1 件のため終了値 1 です。

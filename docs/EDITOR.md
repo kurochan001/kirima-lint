@@ -36,7 +36,7 @@ cd tests/editor
 ## Reader contract
 
 1. Retain `tool`, `profile`, `configuration`, `inputs` and any `setupFiles` independently for the selected run, as in `selected.json`. Deriving expectations from an incoming report defeats the cross-run check. The hashes check consistency only. They do not establish authorship.
-2. Check the version and schema. Exit codes 2 and 3 mean `gate: "incomplete"`. Codes 0 and 1 mean pass and fail. Known debt and waivers can yield a passing gate with `clean` false. Render messages as plain text.
+2. Check the version and schema. The [pre-regression gate](GATE.md) requires `reportSha256` and `exitCode` in the saved selection. Check the original report bytes and the observed CLI exit code. The reference reader rejects incomplete analyses. Completed reports with a failing gate still provide locations. Render messages as plain text.
 3. Compute `configSha256` over a JSON object with exactly `tool`, `profile` and `configuration`. Sort object keys recursively, preserve array order and encode compact UTF-8 without a trailing newline. Keep non-ASCII characters literal and use required JSON escapes. See `config_hash` in the [reader](../tools/verify_report.py). Language and output format are excluded. File lists contribute expanded settings. Optional `policyFiles` records the path and digest for the baseline and waivers.
 4. Resolve paths relative to the CLI working directory. Compare the original bytes of every source and include in `inputs` and all policy files against the 64 lowercase hexadecimal SHA-256 digits. Rerun to detect changed search results, file lists, symlink targets or expired waivers. Disable highlighting for paths outside the root, unsaved edits and superseded runs.
 5. Both `location` and `relatedLocations` use physical, one-based lines and UTF-8 byte columns with an exclusive end. Count tabs as one byte, an initial BOM as three bytes and CRLF as one newline. Verify both character boundaries and remove the initial BOM before counting UTF-16 code units. For null locations or `unmappedReason`, show the reason and disable navigation.
@@ -47,7 +47,7 @@ Each including file lists the expanded spelling `name` and resolved `path` in `i
 
 Use workspace-relative header names and literal search directories with the reference tools. Verification declines absolute header names, system headers, wildcard searches and older reports whose inputs cannot be traced from the sources. Check the configuration and rerun lint.
 
-This verifier works on saved files. Document versions, highlighting, hovers and lint on save belong to the [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/a296db689e9060808015808275856f1d1411721a/docs/lint.ja.md).
+The [reader](../tools/verify_report.py) also checks `checks`, input roles, counts, [policy matches](POLICY.md), the gate and the exit code for consistency. Document versions, highlighting, hovers and lint on save belong to the [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/a296db689e9060808015808275856f1d1411721a/docs/lint.md).
 
 ### Navigating macro arguments
 
@@ -82,3 +82,18 @@ python3 tools/verify_report.py --root "$p" --selected "$p/en/selected.json" \
 | 3 | `waived` | A deliberate demonstration of an X skip in the same TB, with an expiring waiver and no previews |
 
 Numbers are one-based indices in the original `findings` array. Select `reject-unknown` or `match-unknown` with `--preview`. The command returns input and configuration hashes, range, intent, side effect, original expression and replacement for one choice without editing the file. The [test](../tests/test_project.py) applies each change in a temporary copy, rejects the stale preview and reruns lint. The gate changes from `fail` to `pass` while known debt and the waived finding keep `clean` false.
+
+### Why the column numbers differ
+
+On [line 6 of `tb/check.sv`](../tests/editor/project/tb/check.sv#L6), the indentation and `/* 比較 🔍 */ if (` precede `got != exp`. Together they occupy 26 UTF-8 bytes and 20 UTF-16 code units.
+
+![Finding 2 spans line 6, columns 27 to 37 in JSON and line 5, columns 20 to 30 in the editor. Both ranges exclude the end column.](images/source-range.svg)
+
+| Characters before the expression | UTF-8 bytes | UTF-16 code units |
+|---|---:|---:|
+| ASCII spaces, punctuation and `if` | 16 | 16 |
+| `比較` | 6 | 2 |
+| `🔍` | 4 | 2 |
+| **Total** | **26** | **20** |
+
+The report counts from one, so the start column is `26 + 1 = 27`. The editor counts from zero, so the start is `20`. The expression contains ten ASCII characters. Both ranges stop just before the closing parenthesis.
