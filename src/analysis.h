@@ -12,6 +12,7 @@ class AnalysisManager;
 }
 namespace slang::ast {
 class RootSymbol;
+class CallExpression;
 class ProceduralBlockSymbol;
 class Symbol;
 } // namespace slang::ast
@@ -39,6 +40,14 @@ struct Context {
     void merge(Json &f, const slang::Diagnostic &diag);
     bool collect(const slang::Diagnostics &diagnostics, std::string_view stage);
 };
+struct FormatIssue {
+    std::string id;
+    slang::SourceLocation site, format;
+    std::string message;
+    Json evidence;
+};
+std::vector<FormatIssue> inspectFormats(const slang::ast::CallExpression &call,
+                                        const Report &report);
 void trackImplicitLatches(Context &context, slang::analysis::AnalysisManager &manager);
 void runRules(Context &context, const slang::ast::RootSymbol &root,
               const slang::analysis::AnalysisManager &manager);

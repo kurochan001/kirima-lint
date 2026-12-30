@@ -57,6 +57,18 @@ bool provesKnown(const Expression &expr, bool branch, const Symbol &symbol) {
            call->arguments().size() == 1 && testsValue(*call->arguments()[0], symbol);
 }
 
+// A concrete pair of operand values, without assuming that a particular
+// simulation can reach them. Avoid constants, aliases and transformed expressions.
+std::string exampleValueName(const Expression &value) {
+    if (value.kind != ExpressionKind::NamedValue || !value.type->isSimpleBitVector())
+        return {};
+    auto symbol = value.getSymbolReference();
+    if (!symbol || (symbol->kind != SymbolKind::Variable && symbol->kind != SymbolKind::Net &&
+                    symbol->kind != SymbolKind::FormalArgument))
+        return {};
+    return std::string(symbol->name);
+}
+
 class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     Context &ctx;
     Report &report;
@@ -140,6 +152,16 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             if (std::find(std::begin(fileCalls), std::end(fileCalls), name) != std::end(fileCalls))
                 synthesisCheck("KL-SYNTH-003", call.sourceRange.start(), name,
                                report.local("File operations", "ファイル入出力"));
+        }
+        if (report.opts.profile == "tb" && call.isSystemCall()) {
+            for (auto &issue : inspectFormats(call, report)) {
+                if (!first(issue.site, issue.id, issue.evidence))
+                    continue;
+                auto &f = report.add(issue.id, issue.message, ctx.location(issue.site), "advice");
+                f["confidence"] = "medium";
+                details(f, issue.site, std::move(issue.evidence));
+                ctx.relate(f, issue.format, report.local("format specifier", "書式指定子"));
+            }
         }
         auto previous = randomize;
         if (report.opts.profile == "tb" && call.isSystemCall() &&
@@ -381,23 +403,45 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void checkComparison(const BinaryExpression &cmp, const ConditionalStatement &stmt) {
         auto &a = cmp.left().unwrapImplicitConversions();
         auto &b = cmp.right().unwrapImplicitConversions();
-        if (!a.type->isIntegral() || !b.type->isIntegral() ||
-            (!canContainUnknown(a, stmt) && !canContainUnknown(b, stmt)))
+        if (!a.type->isIntegral() || !b.type->isIntegral())
+            return;
+        bool unknownLeft = canContainUnknown(a, stmt);
+        if (!unknownLeft && !canContainUnknown(b, stmt))
             return;
         auto site = cmp.opRange.start();
         Json evidence = {{"operator", "!="},
                          {"leftType", a.type->toString()},
                          {"rightType", b.type->toString()},
                          {"fourState", true}};
+        std::string example;
+        const auto width = a.type->getBitWidth();
+        if (width && width <= 32 && width == b.type->getBitWidth()) {
+            auto lhs = exampleValueName(a), rhs = exampleValueName(b);
+            if (!lhs.empty() && !rhs.empty() && lhs != rhs) {
+                auto zero = std::to_string(width) + "'b" + std::string(width, '0');
+                auto x = zero;
+                x.back() = 'x';
+                auto &lval = unknownLeft ? x : zero;
+                auto &rval = unknownLeft ? zero : x;
+                evidence["example"] = {{"lhs", lhs},
+                                       {"rhs", rhs},
+                                       {"leftValue", lval},
+                                       {"rightValue", rval},
+                                       {"result", "1'bx"}};
+                example = report.local("Example: ", "入力例　") + lhs + " = " + lval + ", " + rhs +
+                          " = " + rval + ". ";
+            }
+        }
         if (!first(site, "KL-TB-001", evidence))
             return;
         auto &f = report.add(
             "KL-TB-001",
-            report.local(
-                "When != evaluates to X the error branch is skipped. Check both operands with "
-                "$isunknown to reject all X/Z values, or use !== to accept matching X/Z bits.",
-                "!= が X になるとエラー処理に入りません。X/Z を禁止するなら両辺を $isunknown "
-                "で調べ、同じ X/Z を一致とするなら !== を検討します。"),
+            example +
+                report.local(
+                    "When != evaluates to X the error branch is skipped. Check both operands with "
+                    "$isunknown to reject all X/Z values, or use !== to accept matching X/Z bits.",
+                    "!= が X になるとエラー処理に入りません。X/Z を禁止するなら両辺を $isunknown "
+                    "で調べ、同じ X/Z を一致とするなら !== を検討します。"),
             ctx.location(site));
         details(f, site, std::move(evidence));
         for (auto operand : {&a, &b}) {

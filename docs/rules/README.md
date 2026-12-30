@@ -41,3 +41,12 @@ Running the four [RTL lint exercises](https://github.com/kurochan001/lsi-verific
 
 - **19**  Use slang's `unused-result` for a bare `randomize()` call and opt into `--tidy NoVoidCastOfRandomize` for an explicit discard. Passing the result to a function counts as use. `KL-RAND-002` also groups a `tautological-self-compare` at the same operator with the two shadow warnings.
 - **20**  Reuse `fork-loop-var` from flow analysis. The [regression suite](../../tests/test_tb.py) exercises child processes that refer to a loop variable with `join_none` and `join_any`, a copy into an automatic variable before launch and a regular `join`.
+
+## Comparison examples and display formats
+
+For two distinct simple names of equal width (1–32 bits), `KL-TB-001` shows operand values producing X in the message and `evidence.example`. It keeps known operands free of X. The pair illustrates the operator. Reachability in a particular test needs separate evidence.
+
+The `tb` profile uses slang's format parser for literal formats in `$display`, `$write`, `$fdisplay`, `$fwrite` and `$sformatf`. Both checks give advice for default widths and link to the specifier.
+
+- **KL-TB-002**  Passing an associative array's `exists()` directly to `%b` displays the full width of int. Consider `%0b` for one digit or specify an intended fixed width. Exclude user-defined methods with the same name and explicit one-bit casts.
+- **KL-TB-003**  Check padding when a conditional expression passed to `%s` gives unequal string literals a common packed width. Convert both branches to `string` to preserve lengths. Exclude equal lengths, constant selections and string-typed results.

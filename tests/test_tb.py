@@ -10,6 +10,54 @@ class TestbenchTest(CliTestCase):
         self.assertEqual(ids(r), list(expected), r)
         return r['findings']
 
+    def test_comparison_example(self):
+        src = 'module m(input bit [3:0] a, input logic [3:0] b); initial if(a != b)$error; endmodule'
+        f, = self.inspect(src, ['KL-TB-001'])
+        self.assertEqual(f['evidence']['example'], dict(lhs='a', rhs='b', leftValue="4'b0000",
+                                                       rightValue="4'b000x", result="1'bx"))
+        f, = self.inspect(src.replace('a != b', "4'hf != b"), ['KL-TB-001'])
+        self.assertNotIn('example', f['evidence'])
+        src = (CASES / 'compare.sv').read_text().replace('if (got', 'if (!$isunknown(got)) if (got')
+        f, = self.inspect(src, ['KL-TB-001'])
+        self.assertEqual(f['evidence']['example']['rightValue'], "8'b0000000x")
+
+    def test_binary_display(self):
+        src = ('module m; int a[int]; initial $display("%m %% %d %b",1,a.exists(1), '
+               '"%0b", a.exists(2)); endmodule')
+        f, = self.inspect(src, ['KL-TB-002'], status=0)
+        self.assertEqual(f['relatedLocations'][0]['column'], src.index('%b') + 1)
+        self.assertEqual(f['evidence']['defaultWidth'], 32)
+        self.assertEqual(f['severity'], 'advice')
+        self.assertIn('%0b', f['message'])
+        self.inspect(src.replace('%b', '%32b'))
+        self.inspect(src.replace('a.exists(1)', "bit'(a.exists(1))"))
+        self.inspect(src.replace('a.exists(1)', '1'))
+        self.inspect('''module m; class obj;
+          function int exists(int n); return n; endfunction
+          endclass obj c; initial $display("%b", c.exists(4)); endmodule''')
+        self.inspect('module m; int a[int]; initial $display("%b %b", a.exists(1)); endmodule',
+                     ['slang/format-no-arg'])
+
+    def test_string_display(self):
+        src = 'module m(input bit sel); initial $write("%s",sel ? "YES" : "NO"); endmodule'
+        f, = self.inspect(src, ['KL-TB-003'], '--lang', 'ja', status=0)
+        self.assertEqual(f['location']['column'], src.index('?') + 1)
+        self.assertEqual(f['evidence'], dict(format='%s', leftBytes=3, rightBytes=2, packedWidth=24))
+        self.assertIn('余白', f['message'])
+        self.inspect(src.replace('YES', 'OK'))
+        self.inspect(src.replace('sel ?', '1 ?'))
+        self.inspect(src.replace('%s', '%0s'))
+        self.inspect(src.replace('"YES"', """string'("YES")"""))
+        self.inspect(src.replace('%s', '%b'))
+
+    def test_mixed_format_args(self):
+        src = (r'module m(input bit sel); int a[int]; string s; '
+               r'initial s = $sformatf("\\n%m %% %s %b",sel ? "YES" : "NO", a.exists(1)); endmodule')
+        findings = self.inspect(src, ['KL-TB-003', 'KL-TB-002'], status=0)
+        for f, spec in zip(findings, ['%s', '%b']):
+            self.assertEqual(f['relatedLocations'][0]['column'], src.index(spec) + 1)
+        self.assertTrue(self.check(0, '--profile', 'rtl', 'input.sv')['clean'])
+
     def test_guarded_values(self):
         s = (CASES / 'compare.sv').read_text()
         for guard in ['if (!$isunknown({got, exp}))',
