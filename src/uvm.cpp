@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "optional.h"
 #include <slang/ast/expressions/CallExpression.h>
+#include <slang/ast/expressions/LiteralExpressions.h>
+#include <slang/ast/statements/ConditionalStatements.h>
+#include <slang/ast/statements/LoopStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/ClassSymbols.h>
 #include <slang/ast/symbols/SubroutineSymbols.h>
@@ -70,5 +73,107 @@ std::optional<Advice> inspectUvm(const ExpressionStatement &stmt, const Context 
                                   report.local("configuration destination", "設定の取得先"));
     item.end = invocationRange(*call).end();
     return item;
+}
+
+namespace {
+const Symbol *uvmPackage(const Type &type, std::string_view name) {
+    auto cls = type.getCanonicalType().as_if<ClassType>();
+    if (!cls || cls->name != name || !cls->getParentScope())
+        return nullptr;
+    auto &pkg = cls->getParentScope()->asSymbol();
+    return pkg.kind == SymbolKind::Package && pkg.name == "uvm_pkg" ? &pkg : nullptr;
+}
+
+// Only phase.<method>(this) with the library defaults. A different receiver,
+// object, count or an expression with side effects needs a wider path model.
+const CallExpression *objection(const Statement &stmt, std::string_view name,
+                                const FormalArgumentSymbol &phase, const VariableSymbol &self,
+                                const Symbol &pkg) {
+    auto expr = stmt.as_if<ExpressionStatement>();
+    auto call = expr ? expr->expr.as_if<CallExpression>() : nullptr;
+    if (!call || call->isSystemCall() || !call->thisClass() ||
+        call->thisClass()->unwrapImplicitConversions().getSymbolReference() != &phase)
+        return nullptr;
+    auto method = std::get<const SubroutineSymbol *>(call->subroutine);
+    if (!method || method->name != name || method->subroutineKind != SubroutineKind::Function ||
+        method->flags.has(MethodFlags::Static) || !method->getReturnType().isVoid() ||
+        !method->getParentScope() ||
+        &method->getParentScope()->asSymbol() != &phase.getType().getCanonicalType())
+        return nullptr;
+    auto args = call->arguments();
+    auto params = method->getArguments();
+    if (args.size() != 3 || params.size() != 3 ||
+        uvmPackage(params[0]->getType(), "uvm_object") != &pkg ||
+        args[0]->unwrapImplicitConversions().getSymbolReference() != &self ||
+        !params[1]->getType().isString() || args[1] != params[1]->getDefaultValue() ||
+        !params[2]->getType().isIntegral() || args[2] != params[2]->getDefaultValue())
+        return nullptr;
+    if (args[1]->unwrapImplicitConversions().kind != ExpressionKind::StringLiteral)
+        return nullptr;
+    auto count = args[2]->unwrapImplicitConversions().as_if<IntegerLiteral>();
+    if (!count || count->getValue().as<int>() != 1)
+        return nullptr;
+    return call;
+}
+} // namespace
+
+std::optional<Advice> inspectObjection(const SubroutineSymbol &task, const Context &ctx) {
+    if (task.name != "run_phase" || task.subroutineKind != SubroutineKind::Task || !task.thisVar ||
+        !task.getParentScope() || task.getArguments().size() != 1)
+        return {};
+    auto owner = task.getParentScope()->asSymbol().as_if<ClassType>();
+    auto &phase = *task.getArguments().front();
+    auto pkg = uvmPackage(phase.getType(), "uvm_phase");
+    if (!owner || !pkg || phase.direction != ArgumentDirection::In)
+        return {};
+    auto component = owner;
+    while (component && uvmPackage(*component, "uvm_component") != pkg) {
+        auto base = component->getBaseClass();
+        component = base ? base->getCanonicalType().as_if<ClassType>() : nullptr;
+    }
+    if (!component)
+        return {};
+
+    auto body = sequenceBody(task.getBody()).as_if<StatementList>();
+    if (!body || body->list.size() != 3)
+        return {};
+    auto branch = body->list[1]->as_if<ConditionalStatement>();
+    if (!branch || branch->ifFalse || branch->conditions.size() != 1 ||
+        branch->conditions.front().pattern)
+        return {};
+    auto early = sequenceBody(branch->ifTrue).as_if<ReturnStatement>();
+    if (!early || early->expr)
+        return {};
+    auto &guard = branch->conditions.front().expr->unwrapImplicitConversions();
+    auto flag = guard.getThisMemberReference();
+    if (!flag || !guard.type->isIntegral() || guard.type->getBitWidth() != 1 ||
+        flag->flags.has(VariableFlags::Const))
+        return {};
+    auto raise = objection(*body->list[0], "raise_objection", phase, *task.thisVar, *pkg);
+    auto drop = objection(*body->list[2], "drop_objection", phase, *task.thisVar, *pkg);
+    if (!raise || !drop)
+        return {};
+    for (auto site :
+         {raise->sourceRange.start(), branch->sourceRange.start(), guard.sourceRange.start(),
+          early->sourceRange.start(), drop->sourceRange.start()})
+        if (ctx.sm.isMacroLoc(site) || !ctx.applies(site, "KL-UVM-003"))
+            return {};
+    const auto &report = ctx.report;
+    return Advice{
+        "KL-UVM-003",
+        early->sourceRange.start(),
+        report.local("This return bypasses drop_objection after raise_objection. "
+                     "Check who drops the objection on this path.",
+                     "この return は raise_objection 後の drop_objection を飛ばします。"
+                     "この経路で誰が objection を解放するか確認してください。"),
+        {{"package", pkg->name},
+         {"class", owner->name},
+         {"task", task.name},
+         {"phase", phase.name},
+         {"object", "this"},
+         {"condition", flag->name}},
+        {{raise->sourceRange.start(), report.local("objection raised", "objection の開始")},
+         {guard.sourceRange.start(), report.local("return condition", "戻り条件")},
+         {drop->sourceRange.start(), report.local("skipped drop", "飛ばす解放処理")}}};
 }
 } // namespace kl

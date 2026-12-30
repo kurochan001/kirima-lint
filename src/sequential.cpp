@@ -18,17 +18,8 @@ namespace kl {
 using namespace slang;
 using namespace slang::ast;
 namespace {
-const Statement &unwrap(const Statement &statement) {
-    if (auto block = statement.as_if<BlockStatement>();
-        block && block->blockKind == StatementBlockKind::Sequential)
-        return unwrap(block->body);
-    if (auto list = statement.as_if<StatementList>(); list && list->list.size() == 1)
-        return unwrap(*list->list.front());
-    return statement;
-}
-
 const AssignmentExpression *directAssignment(const Statement &statement) {
-    auto stmt = unwrap(statement).as_if<ExpressionStatement>();
+    auto stmt = sequenceBody(statement).as_if<ExpressionStatement>();
     auto expr = stmt ? stmt->expr.as_if<AssignmentExpression>() : nullptr;
     if (!expr || expr->isCompound() || expr->timingControl || expr->isLValueArg() ||
         expr->left().kind != ExpressionKind::NamedValue)
@@ -81,7 +72,7 @@ void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const 
         if (proc.isFromAssertion || (proc.procedureKind != ProceduralBlockKind::Always &&
                                      proc.procedureKind != ProceduralBlockKind::AlwaysFF))
             continue;
-        auto timed = unwrap(proc.getBody()).as_if<TimedStatement>();
+        auto timed = sequenceBody(proc.getBody()).as_if<TimedStatement>();
         if (!timed)
             continue;
         auto event = edgeOf(timed->timing, body);
@@ -177,7 +168,7 @@ std::optional<std::vector<Write>> branchWrites(const Statement &statement, bool 
         writes.push_back({&var, assign->left().sourceRange});
         return true;
     };
-    auto &s = unwrap(statement);
+    auto &s = sequenceBody(statement);
     if (auto list = s.as_if<StatementList>()) {
         for (auto item : list->list)
             if (!append(*item))
@@ -191,11 +182,11 @@ void inspectReset(AdviceList &result, const InstanceBodySymbol &body, const Cont
                   const analysis::AnalysisManager &manager, const ProceduralBlockSymbol &proc) {
     if (proc.procedureKind != ProceduralBlockKind::AlwaysFF || proc.isFromAssertion)
         return;
-    auto timed = unwrap(proc.getBody()).as_if<TimedStatement>();
+    auto timed = sequenceBody(proc.getBody()).as_if<TimedStatement>();
     if (!timed)
         return;
     auto events = timed->timing.as_if<EventListControl>();
-    auto branch = unwrap(timed->stmt).as_if<ConditionalStatement>();
+    auto branch = sequenceBody(timed->stmt).as_if<ConditionalStatement>();
     if (!events || events->events.size() != 2 || !branch || !branch->ifFalse ||
         branch->conditions.size() != 1 || branch->conditions.front().pattern)
         return;

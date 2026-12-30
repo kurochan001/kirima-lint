@@ -11,6 +11,7 @@
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/PortSymbols.h>
+#include <slang/ast/symbols/SubroutineSymbols.h>
 
 namespace kl {
 using namespace slang;
@@ -142,6 +143,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const GenerateBlockSymbol &block) {
         if (!block.isUninstantiated)
             visitDefault(block);
+    }
+
+    void handle(const SubroutineSymbol &method) {
+        if (report.opts.enabled("KL-UVM-003")) {
+            if (auto item = inspectObjection(method, ctx))
+                emitAdvice(*item);
+        }
+        visitDefault(method);
     }
 
     void handle(const ProceduralBlockSymbol &block) {

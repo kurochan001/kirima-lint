@@ -13,6 +13,15 @@ namespace kl {
 using namespace slang;
 using namespace slang::ast;
 
+const Statement &sequenceBody(const Statement &s) {
+    if (auto block = s.as_if<BlockStatement>();
+        block && block->blockKind == StatementBlockKind::Sequential)
+        return sequenceBody(block->body);
+    if (auto list = s.as_if<StatementList>(); list && list->list.size() == 1)
+        return sequenceBody(*list->list.front());
+    return s;
+}
+
 AdviceList inspectDrivers(const VariableSymbol &var, const Expression *init, const Context &ctx,
                           const analysis::AnalysisManager &manager) {
     const auto &report = ctx.report;

@@ -136,3 +136,9 @@ build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alte
 `--profile rtl --check KL-RTL-013` は、`always_ff` の非同期リセット側で通常側のレジスタの一部だけに代入する場合、残りの各レジスタを通常側で示します。[最小例](../../tests/cases/reset.sv)ではリセット中に `valid` だけをクリアします。`valid` が立つまで下流が `q` を参照しない設計なら、データ部のリセットを省く意図を確認できます。自動で代入は追加しません。
 
 クロックとリセットは相異なる 1 ビットの信号で、先頭の `if` がリセットのエッジに対応する形（`rst`、`!rst_n`、`~rst_n`）に限定します。各分岐は単一プロセスが駆動する変数全体へのノンブロッキング代入で、リセット値は X/Z を含まない定数とします。入れ子の条件、初期値付きの代入先、部分選択、同期リセット、別プロセスの利用条件は未判定です。[対照例](../../tests/test_sequential.py)と [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) 9.2.2.4 節を参照してください。全レジスタへのリセットを言語要件とは扱いません。
+
+## objection を解放する前の return（実験・既定で無効）
+
+`--profile tb --check KL-UVM-003` は、`uvm_pkg::uvm_component` 派生クラスの `run_phase` で、`phase.raise_objection(this)`、`if (stop_now) return;`、`phase.drop_objection(this)` の 3 文が並ぶ場合に、解放を飛ばす `return` を示します。[最小例](../../tests/cases/objection.sv)では `stop_now` が真の経路で誰が解放するかを確認します。他の処理が引き受けない場合は、開始前に戻るか、戻る前に解放する案があります。
+
+同じ `uvm_phase` 仮引数への呼び出し、既定の説明と回数 1、同じインスタンスの可変 1 ビットメンバーを条件にした直接の分岐に限定します。別オブジェクト、別の phase、ラッパー、入れ子の分岐、並列処理、他メソッドでの解放は未判定です。実行時の分岐到達や停止を断定しません。[対照例](../../tests/test_objection.py)に加え、Accellera UVM 2020.3.2 の `uvm_phase.svh` と `uvm_component.svh` の宣言でも最小例の検出を確認しました。

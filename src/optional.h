@@ -5,6 +5,8 @@
 
 namespace slang::ast {
 class VariableSymbol;
+class Statement;
+class SubroutineSymbol;
 class Expression;
 class ExpressionStatement;
 class ConcurrentAssertionStatement;
@@ -26,6 +28,7 @@ struct Advice {
     slang::SourceLocation end = {};
 };
 slang::SourceRange invocationRange(const slang::ast::CallExpression &call);
+const slang::ast::Statement &sequenceBody(const slang::ast::Statement &statement);
 using AdviceList = std::vector<Advice>;
 AdviceList inspectDrivers(const slang::ast::VariableSymbol &var, const slang::ast::Expression *init,
                           const Context &ctx, const slang::analysis::AnalysisManager &manager);
@@ -45,6 +48,8 @@ AdviceList inspectLiteralWidth(const slang::ast::BinaryExpression &expr, const R
 AdviceList inspectWildcard(const slang::ast::BinaryExpression &expr, const Report &report);
 AdviceList inspectForce(const slang::ast::ProceduralAssignStatement &stmt,
                         const slang::ast::ProceduralBlockSymbol &proc, const Report &report);
+std::optional<Advice> inspectObjection(const slang::ast::SubroutineSymbol &task,
+                                       const Context &ctx);
 std::optional<Advice> inspectUvm(const slang::ast::ExpressionStatement &stmt, const Context &ctx);
 using CoverageFindings = std::map<const slang::ast::InstanceBodySymbol *, AdviceList>;
 CoverageFindings inspectCoverage(const slang::ast::RootSymbol &root, const Report &report,
