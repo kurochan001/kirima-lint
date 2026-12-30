@@ -94,3 +94,12 @@ build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alte
 ```
 
 `--time-order` enables `KL-TB-008`. Supply the same files in another order, relative to the list. Both runs use the original compilation options. Compare unitless numeric literal delays at the same site and instance in both analyses. Skip zero, explicit units, computed delays and ambiguous matches. See `timingComparison` for site and match counts. Related locations include immediately preceding directives when available. Failure of either analysis makes the report incomplete. Warnings specific to the alternate run are excluded from the primary report.
+
+## UVM results (opt-in)
+
+Use `--profile tb --check KL-UVM-001 --check KL-UVM-002`. These checks resolve the declaring package, class, method, arguments and one-bit return type. A bare call groups the original `unused-result` into one warning. An explicit `void'` cast triggers advice. Branches, assignments and results passed to another function are excluded.
+
+- **KL-UVM-001**  For a discarded `uvm_pkg::uvm_config_db#(T)::get` result, check whether the configuration is mandatory and how a missing setting is handled.
+- **KL-UVM-002**  For a discarded `uvm_pkg::uvm_object::compare` result, check how a mismatch reaches the test verdict, including custom reporting. The check cannot establish runtime comparison counts or actual misses.
+
+In addition to [tests with stand-in declarations](../../tests/test_uvm.py), both checks ran against Accellera UVM 2020.3.2 with bare calls, explicit discards and conditional checks. The [two pinned projects](../EVALUATION.md) produced no additional project findings and one advisory each for an explicit discard in the external `uvm_sequencer_base.svh`. Whether the setting is mandatory remains open.

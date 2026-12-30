@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 #include "analysis.h"
+#include <optional>
 
 namespace slang::ast {
 class VariableSymbol;
 class Expression;
+class ExpressionStatement;
 class BlockStatement;
 class BinaryExpression;
 class ProceduralAssignStatement;
@@ -38,4 +40,5 @@ AdviceList inspectLiteralWidth(const slang::ast::BinaryExpression &expr, const R
 AdviceList inspectWildcard(const slang::ast::BinaryExpression &expr, const Report &report);
 AdviceList inspectForce(const slang::ast::ProceduralAssignStatement &stmt,
                         const slang::ast::ProceduralBlockSymbol &proc, const Report &report);
+std::optional<Advice> inspectUvm(const slang::ast::ExpressionStatement &stmt, const Context &ctx);
 } // namespace kl

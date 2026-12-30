@@ -24,7 +24,7 @@ void usage() {
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
                            rtl: KL-RTL-004 through KL-RTL-011
-                           tb: KL-TB-004 through KL-TB-009
+                           tb: KL-TB-004 through KL-TB-009, KL-UVM-001, KL-UVM-002
   --time-order FILE        Compare delay scales with the same files reordered
                            (implies --check KL-TB-008, tb only)
   --tidy NAME              Enable a slang-tidy check (repeatable)
@@ -227,8 +227,9 @@ void parse(Options &o, const Strings &args) {
         static const std::set<std::string> rtl = {"KL-RTL-004", "KL-RTL-005", "KL-RTL-006",
                                                   "KL-RTL-007", "KL-RTL-008", "KL-RTL-009",
                                                   "KL-RTL-010", "KL-RTL-011"};
-        static const std::set<std::string> tb = {"KL-TB-004", "KL-TB-005", "KL-TB-006",
-                                                 "KL-TB-007", "KL-TB-008", "KL-TB-009"};
+        static const std::set<std::string> tb = {"KL-TB-004",  "KL-TB-005", "KL-TB-006",
+                                                 "KL-TB-007",  "KL-TB-008", "KL-TB-009",
+                                                 "KL-UVM-001", "KL-UVM-002"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

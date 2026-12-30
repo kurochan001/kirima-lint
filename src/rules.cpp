@@ -177,6 +177,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const ExpressionStatement &stmt) {
+        if (report.opts.enabled("KL-UVM-001") || report.opts.enabled("KL-UVM-002")) {
+            if (auto item = inspectUvm(stmt, ctx))
+                emitAdvice(*item, ctx.find("unused-result", item->site));
+        }
+        visitDefault(stmt);
+    }
+
     void handle(const BlockStatement &block) {
         if (report.opts.enabled("KL-TB-004"))
             addAdvice(inspectFork(block, report));
@@ -296,17 +304,22 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
   private:
+    void emitAdvice(Advice &item, const Diagnostic *existing = nullptr) {
+        if (!first(item.site, item.id, item.evidence))
+            return;
+        auto &f = report.add(item.id, std::move(item.message), ctx.location(item.site),
+                             existing ? "warning" : "advice");
+        f["confidence"] = "medium";
+        details(f, item.site, std::move(item.evidence));
+        for (const auto &[site, message] : item.related)
+            ctx.relate(f, site, message);
+        if (existing)
+            ctx.merge(f, *existing);
+    }
+
     void addAdvice(AdviceList items) {
-        for (auto &item : items) {
-            if (!first(item.site, item.id, item.evidence))
-                continue;
-            auto &f =
-                report.add(item.id, std::move(item.message), ctx.location(item.site), "advice");
-            f["confidence"] = "medium";
-            details(f, item.site, std::move(item.evidence));
-            for (const auto &[site, message] : item.related)
-                ctx.relate(f, site, message);
-        }
+        for (auto &item : items)
+            emitAdvice(item);
     }
 
     void synthesisCheck(const std::string &id, SourceLocation loc, std::string_view construct,
