@@ -21,7 +21,8 @@ FetchContent_Declare(nlohmann_json
 FetchContent_MakeAvailable(slang nlohmann_json)
 
 add_executable(kirima-lint src/main.cpp src/options.cpp src/report.cpp src/policy.cpp
-               src/analysis.cpp src/flow.cpp src/format.cpp src/optional.cpp src/structure.cpp src/rules.cpp)
+               src/analysis.cpp src/flow.cpp src/format.cpp src/optional.cpp src/structure.cpp src/tb_optional.cpp
+               src/timing.cpp src/rules.cpp)
 if(KL_WITH_TIDY)
     target_link_libraries(kirima-lint PRIVATE slang_tidy_obj_lib)
     target_include_directories(kirima-lint SYSTEM PRIVATE ${slang_SOURCE_DIR}/tools/tidy/include)

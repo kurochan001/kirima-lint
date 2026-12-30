@@ -25,6 +25,15 @@
       "required": ["compilation","analysis","rules"],
       "additionalProperties": {"enum": ["complete","failed","skipped","disabled"]}
     },
+    "timingComparison": {
+      "type": "object",
+      "required": ["primarySites","alternateSites","matchedSites"],
+      "properties": {
+        "primarySites": {"type":"integer","minimum":0},
+        "alternateSites": {"type":"integer","minimum":0},
+        "matchedSites": {"type":"integer","minimum":0}
+      }
+    },
     "policyNotes": {
       "type": "array",
       "items": {

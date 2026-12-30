@@ -158,6 +158,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const DelayControl &delay) {
+        if (process && report.opts.enabled("KL-TB-008"))
+            observeDelay(ctx, delay, *process, instance);
         synthesisCheck("KL-SYNTH-001", delay.sourceRange.start(), "delay",
                        report.local("Delay controls", "遅延制御"));
         visitDefault(delay);
@@ -175,7 +177,29 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const BlockStatement &block) {
+        if (report.opts.enabled("KL-TB-004"))
+            addAdvice(inspectFork(block, report));
+        visitDefault(block);
+    }
+
+    void handle(const ProceduralAssignStatement &stmt) {
+        if (process && report.opts.enabled("KL-TB-009"))
+            addAdvice(inspectForce(stmt, *process, report));
+        visitDefault(stmt);
+    }
+
+    void handle(const MemberAccessExpression &expr) {
+        if (report.opts.enabled("KL-TB-006"))
+            addAdvice(inspectHandle(expr.value(), expr.sourceRange.start(), ctx));
+        visitDefault(expr);
+    }
+
     void handle(const CallExpression &call) {
+        if (report.opts.enabled("KL-TB-005"))
+            addAdvice(inspectDispatch(call, report));
+        if (call.thisClass() && report.opts.enabled("KL-TB-006"))
+            addAdvice(inspectHandle(*call.thisClass(), call.sourceRange.start(), ctx));
         if (process && call.isSystemCall() && report.opts.synthesis == "portable") {
             static constexpr std::string_view fileCalls[] = {
                 "$fopen", "$fclose", "$fwrite", "$fdisplay", "$fscanf", "$fread", "$fgets",
@@ -246,6 +270,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const BinaryExpression &expr) {
+        if (report.opts.enabled("KL-TB-007"))
+            addAdvice(inspectWildcard(expr, report));
         if (report.opts.profile == "rtl" && expr.op == BinaryOperator::ArithmeticShiftRight)
             checkShift(expr);
         if (randomize && expr.op == BinaryOperator::Equality)

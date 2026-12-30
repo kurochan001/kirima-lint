@@ -19,7 +19,7 @@ struct Options {
     std::string standard = "1800-2023";
     std::string synthesis = "none";
     std::string top, baseline, waivers;
-    Strings sources, includes, defines, parameters, tidy;
+    Strings sources, includes, defines, parameters, tidy, timeOrder;
     std::set<std::string, std::less<>> optionalChecks;
     bool enabled(std::string_view id) const { return optionalChecks.contains(id); }
     bool singleUnit = false;
@@ -34,16 +34,25 @@ inline constexpr const char *ruleset = "1";
 using Anchors = std::map<Json, std::string>;
 void rememberSource(Anchors &anchors, const Json &loc, std::string_view line);
 
+struct TimeObservation {
+    std::string scale;
+    Json module, directive;
+    bool ambiguous = false;
+};
+
 struct Report {
     explicit Report(const Options &options) : opts(options) {}
     const Options &opts;
     Json findings = Json::array();
     Json checks = {{"compilation", "skipped"}, {"analysis", "skipped"}, {"rules", "skipped"}};
     int failure = 0;
+    Anchors anchors;
+    std::map<Json, TimeObservation> delays;
+    Json timing;
     Json policyNotes = Json::array();
     Json candidate = Json::array();
     Json configuration() const;
-    void applyPolicy(const Anchors &anchors);
+    void applyPolicy();
 
     std::string local(std::string_view en, std::string_view ja) const {
         return std::string(opts.language == "ja" ? ja : en);

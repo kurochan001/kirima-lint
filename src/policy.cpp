@@ -39,7 +39,7 @@ std::string relativePath(const std::string &path) {
 
 std::string configId(const Report &r) {
     Json config = r.configuration();
-    for (auto field : {"sources", "includeDirs"})
+    for (auto field : {"sources", "includeDirs", "timeOrder"})
         for (auto &p : config.at(field))
             p = relativePath(p.get<std::string>());
     return digest(Json::array({ruleset, KL_SLANG_REVISION, r.opts.profile, config}).dump());
@@ -169,7 +169,7 @@ void rememberSource(Anchors &anchors, const Json &loc, std::string_view line) {
         it->second.clear();
 }
 
-void Report::applyPolicy(const Anchors &anchors) {
+void Report::applyPolicy() {
     Entries entries;
     const auto today = floor<days>(system_clock::now());
     try {

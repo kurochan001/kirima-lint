@@ -5,6 +5,9 @@
 namespace slang::ast {
 class VariableSymbol;
 class Expression;
+class BlockStatement;
+class BinaryExpression;
+class ProceduralAssignStatement;
 class AssignmentExpression;
 class PortSymbol;
 class StreamingConcatenationExpression;
@@ -27,4 +30,11 @@ AdviceList inspectPortKind(const slang::ast::PortSymbol &port, const Report &rep
 AdviceList inspectAssignment(const slang::ast::AssignmentExpression &expr, const Report &report);
 AdviceList inspectStream(const slang::ast::StreamingConcatenationExpression &expr,
                          const Context &ctx);
+AdviceList inspectFork(const slang::ast::BlockStatement &block, const Report &report);
+AdviceList inspectDispatch(const slang::ast::CallExpression &call, const Report &report);
+AdviceList inspectHandle(const slang::ast::Expression &object, slang::SourceLocation use,
+                         const Context &ctx);
+AdviceList inspectWildcard(const slang::ast::BinaryExpression &expr, const Report &report);
+AdviceList inspectForce(const slang::ast::ProceduralAssignStatement &stmt,
+                        const slang::ast::ProceduralBlockSymbol &proc, const Report &report);
 } // namespace kl

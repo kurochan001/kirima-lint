@@ -40,7 +40,7 @@ Json Context::location(SourceLocation loc) const {
     Json position = {{"path", sm.getFileName(loc)}, {"line", line}, {"column", col}};
     if (report.opts.format != "text" || !report.opts.baseline.empty() ||
         !report.opts.waivers.empty())
-        rememberSource(anchors, position, sm.getSourceLine(loc));
+        rememberSource(report.anchors, position, sm.getSourceLine(loc));
     return position;
 }
 
@@ -204,7 +204,7 @@ static void runTidy(Context &ctx, const ast::RootSymbol &root,
 #endif
 }
 
-void analyze(Report &report) {
+static void analyzeOne(Report &report) {
     const auto &opts = report.opts;
     report.checks["tidy"] = opts.tidy.empty() ? "disabled" : "skipped";
     const auto lang = opts.standard == "1800-2023"   ? LanguageVersion::v1800_2023
@@ -286,8 +286,38 @@ void analyze(Report &report) {
     ctx.collect(flow, "analysis");
     if (!report.failure)
         runTidy(ctx, root, manager);
-    if (!report.failure &&
-        (opts.format != "text" || !opts.baseline.empty() || !opts.waivers.empty()))
-        report.applyPolicy(ctx.anchors);
+}
+
+void analyze(Report &report) {
+    const auto &opts = report.opts;
+    report.checks["timeOrder"] = opts.timeOrder.empty() ? "disabled" : "skipped";
+    analyzeOne(report);
+    if (report.failure)
+        return;
+    if (!opts.timeOrder.empty()) {
+        Options alternate(opts);
+        alternate.sources = opts.timeOrder;
+        alternate.timeOrder.clear();
+        Report other(alternate);
+        report.checks["timeOrder"] = "failed";
+        analyzeOne(other);
+        if (other.failure) {
+            report.fail(other.failure, "KL-TIME-ORDER",
+                        report.local("Cannot analyze the alternate file order.",
+                                     "比較先のファイル順で解析できませんでした。"));
+            for (auto &f : other.findings) {
+                if (f.at("severity") == "error") {
+                    f["evidence"]["configuration"] = "alternate";
+                    report.findings.push_back(std::move(f));
+                }
+            }
+            return;
+        }
+        report.anchors.merge(other.anchors);
+        compareDelays(report, other);
+        report.checks["timeOrder"] = "complete";
+    }
+    if (opts.format != "text" || !opts.baseline.empty() || !opts.waivers.empty())
+        report.applyPolicy();
 }
 } // namespace kl

@@ -22,6 +22,9 @@ void usage() {
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
                            rtl: KL-RTL-004 through KL-RTL-010
+                           tb: KL-TB-004 through KL-TB-009
+  --time-order FILE        Compare delay scales with the same files reordered
+                           (implies --check KL-TB-008, tb only)
   --tidy NAME              Enable a slang-tidy check (repeatable)
   --synthesis portable     Check the portable RTL synthesis policy (opt in)
   --lang en|ja             Diagnostic language (default en)
@@ -142,7 +145,17 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             o.version = true;
         else if (arg == "--top")
             o.top = value();
-        else if (arg == "--check")
+        else if (arg == "--time-order") {
+            if (!o.timeOrder.empty())
+                throw BadInput("duplicate --time-order");
+            Options order;
+            arguments(order, {"-f", value()}, {}, active);
+            if (order.sources.empty() || order.singleUnit || !order.includes.empty() ||
+                !order.parameters.empty() || !order.defines.empty())
+                throw BadInput("--time-order requires a nonempty paths-only file list");
+            o.timeOrder = std::move(order.sources);
+            o.optionalChecks.insert("KL-TB-008");
+        } else if (arg == "--check")
             o.optionalChecks.insert(value());
         else if (arg == "--baseline" || arg == "--waivers") {
             auto &dest = arg == "--baseline" ? o.baseline : o.waivers;
@@ -200,10 +213,22 @@ void parse(Options &o, const Strings &args) {
         static const std::set<std::string> rtl = {"KL-RTL-004", "KL-RTL-005", "KL-RTL-006",
                                                   "KL-RTL-007", "KL-RTL-008", "KL-RTL-009",
                                                   "KL-RTL-010"};
-        if (!rtl.contains(id))
+        static const std::set<std::string> tb = {"KL-TB-004", "KL-TB-005", "KL-TB-006",
+                                                 "KL-TB-007", "KL-TB-008", "KL-TB-009"};
+        if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
-        if (o.profile != "rtl")
-            throw BadInput(id + " requires --profile rtl");
+        std::string expected = rtl.contains(id) ? "rtl" : "tb";
+        if (o.profile != expected)
+            throw BadInput(id + " requires --profile " + expected);
+    }
+    if (o.enabled("KL-TB-008")) {
+        auto sorted = [](Strings paths) {
+            std::sort(paths.begin(), paths.end());
+            return paths;
+        };
+        if (o.timeOrder == o.sources || sorted(o.timeOrder) != sorted(o.sources))
+            throw BadInput(
+                "KL-TB-008 requires --time-order with the same sources in another order");
     }
     if (o.synthesis != "none" && o.profile != "rtl")
         throw BadInput("--synthesis portable requires --profile rtl");

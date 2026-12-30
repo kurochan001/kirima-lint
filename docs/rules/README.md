@@ -68,3 +68,27 @@ For example, use `--profile rtl --check KL-RTL-004 --check KL-RTL-005`. These ch
 | 16 | `--check KL-RTL-008` | Opposite index directions in direct assignments of equal-width packed vectors. Exclude selects, matching directions and unpacked arrays |
 | 17 | `--check KL-RTL-009` | Concatenation assigned to a packed struct with matching total width and count but mismatched field boundaries. Exclude assignment patterns |
 | 18 | `--check KL-RTL-010` | Direct unsized integer literals in streaming concatenations. Ordinary concatenations use the default `unsized-concat` diagnostic. Exclude sized literals and `'0` |
+
+## Optional TB checks (21–27)
+
+Use `--profile tb --check KL-TB-004` and the IDs below. These advisories flag static evidence. Actual failures require runtime evidence.
+
+| Item | ID | Scope and exclusions |
+|---|---|---|
+| 21 | `KL-TB-004` | Direct calls from separate branches of one `fork` to a static module task with arguments. Exclude argument-free tasks, automatic tasks, sequential calls and class methods |
+| 22 | `KL-TB-005` | Non-virtual call on an automatic base handle initialized from an immediate subclass. Show both the hidden method and the resolved target |
+| 23 | `KL-TB-006` | Member use through an uninitialized automatic local with `unassigned-variable` from flow analysis. Exclude module variables assignable from outside |
+| 24 | `KL-TB-007` | An X/Z literal on the left of `==?` or `!=?` and a named signal or argument on the right. Exclude right-hand wildcard patterns |
+| 25 | `KL-TB-008` | An effective time scale changes for the same delay in a second source order. Supply the file list described below |
+| 26–27 | `KL-TB-009` | Simple hierarchical `force` across module boundaries. Show the resolved target and whether the prefix matches the enclosing module name. Exclude local targets and avoid suggesting prefix removal |
+
+### Comparing time scales
+
+For example, the first two files each set a different timescale directive and the last module contains `#1`.
+
+```sh
+printf '%s\n' b.sv a.sv test.sv > alternate.f
+build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alternate.f --format json
+```
+
+`--time-order` enables `KL-TB-008`. Supply the same files in another order, relative to the list. Both runs use the original compilation options. Compare unitless numeric literal delays at the same site and instance in both analyses. Skip zero, explicit units, computed delays and ambiguous matches. See `timingComparison` for site and match counts. Related locations include immediately preceding directives when available. Failure of either analysis makes the report incomplete. Warnings specific to the alternate run are excluded from the primary report.

@@ -41,6 +41,7 @@ auto sortKey(const Json &finding) {
 
 Json Report::configuration() const {
     return {{"sources", opts.sources},
+            {"timeOrder", opts.timeOrder},
             {"top", opts.top},
             {"synthesis", opts.synthesis},
             {"standard", opts.standard},
@@ -78,6 +79,8 @@ int Report::output() {
             {"exitCode", exitCode},
             {"checks", checks},
             {"findings", std::move(findings)}};
+        if (!timing.is_null())
+            result["timingComparison"] = timing;
         std::cout << result.dump(2, ' ', false, Json::error_handler_t::replace) << '\n';
     } else {
         for (const auto &f : findings) {
@@ -97,6 +100,9 @@ int Report::output() {
             std::cout << note.at("message").get<std::string>() << " ["
                       << note.at("ruleId").get<std::string>() << "] "
                       << note.at("fingerprint").get<std::string>() << '\n';
+        if (!timing.is_null())
+            std::cout << local("Matched delay sites: ", "照合した遅延の数　")
+                      << timing.at("matchedSites") << " / " << timing.at("primarySites") << '\n';
         if (!complete)
             std::cout << local("Analysis incomplete.", "解析未完了です。") << '\n';
         else if (findings.empty())

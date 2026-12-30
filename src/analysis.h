@@ -14,6 +14,7 @@ namespace slang::ast {
 class RootSymbol;
 class InstanceBodySymbol;
 class CallExpression;
+class DelayControl;
 class ProceduralBlockSymbol;
 class Symbol;
 } // namespace slang::ast
@@ -37,7 +38,6 @@ struct Context {
     using PortWidths = std::pair<uint64_t, uint64_t>;
     std::map<slang::SourceLocation, std::map<PortWidths, std::set<std::string>>> portTargets;
     void addInstances(Json &finding, const slang::Diagnostic &diag) const;
-    mutable Anchors anchors;
     Json location(slang::SourceLocation loc) const;
     void relate(Json &f, slang::SourceLocation loc, const std::string &message) const;
     void macroOrigin(Json &f, slang::SourceLocation loc) const;
@@ -53,6 +53,9 @@ struct FormatIssue {
 };
 std::vector<FormatIssue> inspectFormats(const slang::ast::CallExpression &call,
                                         const Report &report);
+void observeDelay(Context &ctx, const slang::ast::DelayControl &delay,
+                  const slang::ast::ProceduralBlockSymbol &process, const std::string &instance);
+void compareDelays(Report &report, const Report &other);
 void trackImplicitLatches(Context &context, slang::analysis::AnalysisManager &manager);
 void runRules(Context &context, const slang::ast::RootSymbol &root,
               const slang::analysis::AnalysisManager &manager);
