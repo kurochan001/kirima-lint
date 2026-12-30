@@ -9,21 +9,28 @@ python3 tools/verify_report.py --root tests/editor \
   --selected tests/editor/tb/selected.json tests/editor/tb/report.ja.json
 python3 tools/verify_report.py --root tests/editor \
   --selected tests/editor/rtl/selected.json tests/editor/rtl/report.en.json
+python3 tools/verify_report.py --root tests/editor \
+  --selected tests/editor/random/selected.json tests/editor/random/report.ja.json
 ```
 
-照合に成功すると終了値 0 で、UTF-16 に変換した範囲を出力します。両例とも lint の判定は `fail` です。照合に失敗すると終了値 2 で、位置を出力しません。各ディレクトリに日英両方の報告があります。
+照合に成功すると終了値 0 で、UTF-16 に変換した範囲を出力します。3 例とも lint の判定は `fail` です。照合に失敗すると終了値 2 で、位置を出力しません。各ディレクトリに日英両方の報告があります。
 
-| 入力 | 1 件だけ出る規則 | 対象 | 0 始まりの行、開始列、終了列 |
+| 入力 | 規則 | 対象 | 0 始まりの行、開始列、終了列 |
 |---|---|---|---|
 | [tb/check.sv](../tests/editor/tb/check.sv) | KL-TB-001 | `got != exp` | 2, 8, 18 |
 | [rtl/shift.sv](../tests/editor/rtl/shift.sv) | KL-RTL-001 | `sample[7:0]` | 3, 13, 24 |
+| [random/stimulus.sv](../tests/editor/random/stimulus.sv) | KL-RAND-001 | `tr.randomize()` | 8, 24, 38 |
+| 同上 | KL-RAND-002 | `==` | 9, 23, 25 |
 
-`check_known` と `b` への代入は対照例です。CLI で再生成するには次の各コマンドを実行します。どちらも警告 1 件で終了値 1 です。テストでは生成結果と保存例を全項目で照合します。
+`check_known`、`b` への代入、`this.addr == local::addr` を使う 2 回目の乱数生成は対照例です。1 回目の呼び出しからは `assert`、制約の `==` からは両辺の `addr`、クラスのメンバー宣言、呼び出し側の宣言へ移動できます。日英の短文は `summary` にあります。
+
+CLI での再生成時は順に警告 1 件、1 件、2 件で、いずれも終了値 1 です。テストでは生成結果と保存例を全項目で照合します。
 
 ```sh
 cd tests/editor
 ../../build/kirima-lint --profile tb --lang ja --format json tb/check.sv
 ../../build/kirima-lint --profile rtl --lang en --format json rtl/shift.sv
+../../build/kirima-lint --profile tb --lang ja --format json random/stimulus.sv
 ```
 
 ## 照合の手順

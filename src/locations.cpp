@@ -99,8 +99,12 @@ bool Context::applies(SourceLocation loc, std::string_view rule) const {
 
 SourceRange invocationRange(const ast::CallExpression &call) {
     // Slang can expose only the callee name on the bound call.
-    if (call.syntax && call.syntax->kind == syntax::SyntaxKind::InvocationExpression) {
-        auto range = call.syntax->sourceRange();
+    const syntax::SyntaxNode *node = call.syntax;
+    // The constraint block can contain its own findings. Highlight just the call.
+    if (node && node->kind == syntax::SyntaxKind::ArrayOrRandomizeMethodExpression)
+        node = node->as<syntax::ArrayOrRandomizeMethodExpressionSyntax>().method;
+    if (node && node->kind == syntax::SyntaxKind::InvocationExpression) {
+        auto range = node->sourceRange();
         if (range.start() == call.sourceRange.start())
             return range;
     }

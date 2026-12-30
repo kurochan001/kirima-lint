@@ -9,21 +9,28 @@ python3 tools/verify_report.py --root tests/editor \
   --selected tests/editor/tb/selected.json tests/editor/tb/report.ja.json
 python3 tools/verify_report.py --root tests/editor \
   --selected tests/editor/rtl/selected.json tests/editor/rtl/report.en.json
+python3 tools/verify_report.py --root tests/editor \
+  --selected tests/editor/random/selected.json tests/editor/random/report.ja.json
 ```
 
-The verifier returns 0 with UTF-16 ranges on success and 2 without ranges on failure. Both fixtures have a lint gate of `fail`. Each directory has the report in both languages.
+The verifier returns 0 with UTF-16 ranges on success and 2 without ranges on failure. All three fixtures have a lint gate of `fail`. Each directory has the report in both languages.
 
-| Input | Single finding | Text | Zero-based line, start and end |
+| Input | Rule | Text | Zero-based line, start and end |
 |---|---|---|---|
 | [tb/check.sv](../tests/editor/tb/check.sv) | KL-TB-001 | `got != exp` | 2, 8, 18 |
 | [rtl/shift.sv](../tests/editor/rtl/shift.sv) | KL-RTL-001 | `sample[7:0]` | 3, 13, 24 |
+| [random/stimulus.sv](../tests/editor/random/stimulus.sv) | KL-RAND-001 | `tr.randomize()` | 8, 24, 38 |
+| Same file | KL-RAND-002 | `==` | 9, 23, 25 |
 
-The `check_known` task and assignment to `b` are controls. Regenerate each report with the CLI as follows. Each command emits one warning and returns 1. The tests compare all fields with the saved reports.
+Controls include `check_known`, the assignment to `b` and the second randomization with `this.addr == local::addr`. The first call links to `assert`. The constraint's `==` links to both operands, the class member and the caller's declaration. Use `summary` for the localized short message.
+
+Regenerating these reports produces one, one and two warnings respectively. Each command returns 1. The tests compare all fields with the saved reports.
 
 ```sh
 cd tests/editor
 ../../build/kirima-lint --profile tb --lang ja --format json tb/check.sv
 ../../build/kirima-lint --profile rtl --lang en --format json rtl/shift.sv
+../../build/kirima-lint --profile tb --lang ja --format json random/stimulus.sv
 ```
 
 ## Reader contract

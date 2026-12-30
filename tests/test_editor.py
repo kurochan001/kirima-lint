@@ -26,6 +26,19 @@ def span(raw, loc):
 
 
 class EditorTest(CliTestCase):
+    def test_std_randomize_with_constraint(self):
+        call = 'std::randomize(\r\n    v)'
+        code = ('\ufeffmodule m; bit v; initial /* 🎲 */ assert (' + call +
+                ' with { v == 0; }); endmodule')
+        (self.work / 'input.sv').write_bytes(code.encode())
+        f, = self.check(1, '--profile', 'tb', 'input.sv')['findings']
+        self.assertEqual(f['ruleId'], 'KL-RAND-001')
+        self.assertEqual(span(code.encode(), f['location']), call)
+        macro = '`define RND(v) std::randomize(v)\n' + code.lstrip('\ufeff').replace(call, '`RND(v)')
+        f, = self.check(1, '--profile', 'tb', self.write(macro))['findings']
+        self.assertEqual(f['location']['unmappedReason'], 'macro')
+        self.assertNotIn('endColumn', f['location'])
+
     def test_shared_cases(self):
         for profile, name, rule, expression in [
                 ('tb', 'tb/check.sv', 'KL-TB-001', 'got != exp'),

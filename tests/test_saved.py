@@ -18,6 +18,33 @@ def selection(report):
 
 
 class SavedTest(CliTestCase):
+    def test_randomization_links(self):
+        saved = SAMPLES / 'random'
+        name = self.write((saved / 'stimulus.sv').read_text(), 'random/stimulus.sv')
+        selected = read_json(saved / 'selected.json')
+        views = []
+        summaries = []
+        for lang in ('ja', 'en'):
+            report = self.check(1, '--lang', lang, '--profile', 'tb', name)
+            self.assertEqual(read_json(saved / f'report.{lang}.json'), report)
+            summaries.append([f['summary'] for f in report['findings']])
+            views.append(verify(report, selected, SAMPLES))
+        self.assertEqual(views[0], views[1])
+        self.assertTrue(all(a and b and a != b for a, b in zip(*summaries)))
+
+        def at(line, start, end):
+            return dict(path=name, start=dict(line=line, character=start),
+                        end=dict(line=line, character=end))
+
+        stim, shadow = views[0]['findings']
+        self.assertEqual(stim['ruleId'], 'KL-RAND-001')
+        self.assertEqual(stim['location'], at(8, 24, 38))
+        self.assertEqual(stim['relatedLocations'], [at(8, 16, 22)])
+        self.assertEqual(shadow['ruleId'], 'KL-RAND-002')
+        self.assertEqual(shadow['location'], at(9, 23, 25))
+        self.assertEqual(shadow['relatedLocations'], [
+            at(9, 18, 22), at(9, 26, 30), at(2, 19, 23), at(7, 24, 28)])
+
     def test_headers_from_both_source_orders(self):
         src = self.write('`ifdef ALT\n`include "alternate.svh"\n`else\n'
                          '`include "primary.svh"\n`endif\nmodule m; endmodule\n', 'rtl/top.sv')

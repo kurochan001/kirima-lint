@@ -558,6 +558,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                                     "アサーション式の評価を省くと乱数生成も消える可能性があります。"
                                     "生成を式の外に移し、失敗を検査してください。"),
                        ctx.location(invocationRange(call)));
+        f["summary"] = report.local("Randomization depends on assertion evaluation.",
+                                    "乱数生成が assert の評価に依存しています。");
         f["confidence"] = "medium";
         details(f, site, std::move(evidence));
         ctx.relate(f, assertion->sourceRange.start(),
@@ -591,6 +593,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                                           "両辺が同じ乱数生成対象のメンバーを参照しています。呼び出"
                                           "し側の変数を指定するには local:: を使います。"),
                              ctx.location(expr.opRange));
+        f["summary"] = report.local("Both sides refer to the same member.",
+                                    "両辺が同じメンバーを参照しています。");
         details(f, site, std::move(evidence));
         ctx.relate(f, a->location, report.local("left operand", "左辺"));
         ctx.relate(f, b->location, report.local("right operand", "右辺"));
