@@ -300,11 +300,11 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         if (tb && call.isSystemCall()) {
             for (auto &issue : inspectFormats(call, report)) {
-                if (!first(issue.site, issue.id, issue.evidence))
+                if (!first(issue.site.start(), issue.id, issue.evidence))
                     continue;
                 auto &f = report.add(issue.id, issue.message, ctx.location(issue.site), "advice");
                 f["confidence"] = "medium";
-                details(f, issue.site, std::move(issue.evidence));
+                details(f, issue.site.start(), std::move(issue.evidence));
                 ctx.relate(f, issue.format, report.local("format specifier", "書式指定子"));
             }
         }

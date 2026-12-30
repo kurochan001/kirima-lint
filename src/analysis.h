@@ -61,6 +61,7 @@ struct Context {
     void addInstances(Json &finding, const slang::Diagnostic &diag) const;
     Json location(slang::SourceLocation loc) const;
     void relate(Json &f, slang::SourceLocation loc, const std::string &message) const;
+    void relate(Json &f, slang::SourceRange range, const std::string &message) const;
     void macroOrigin(Json &f, slang::SourceLocation loc) const;
     const slang::Diagnostic *find(std::string_view name, slang::SourceLocation at) const;
     void merge(Json &f, const slang::Diagnostic &diag);
@@ -68,7 +69,7 @@ struct Context {
 };
 struct FormatIssue {
     std::string id;
-    slang::SourceLocation site, format;
+    slang::SourceRange site, format;
     std::string message;
     Json evidence;
 };

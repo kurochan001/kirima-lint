@@ -52,7 +52,7 @@ Running the four [RTL lint exercises](https://github.com/kurochan001/lsi-verific
 
 For two distinct simple names of equal width (1–32 bits), `KL-TB-001` shows operand values producing X in the message and `evidence.example`. It keeps known operands free of X. The pair illustrates the operator. Reachability in a particular test needs separate evidence.
 
-The `tb` profile uses slang's format parser for literal formats in `$display`, `$write`, `$fdisplay`, `$fwrite` and `$sformatf`. Both checks give advice for default widths and link to the specifier.
+The `tb` profile uses slang's format parser for literal formats in `$display`, `$write`, `$fdisplay`, `$fwrite` and `$sformatf`. Both checks give advice for default widths and link to the original specifier including escapes and line continuations. For example, `%b` spelled as `\045\142` spans eight bytes. [Range tests](../../tests/test_editor.py) check both the argument and the format.
 
 - **KL-TB-002**  Passing an associative array's `exists()` directly to `%b` displays the full width of int. Consider `%0b` for one digit or specify an intended fixed width. Exclude user-defined methods with the same name and explicit one-bit casts.
 - **KL-TB-003**  Check padding when a conditional expression passed to `%s` gives unequal string literals a common packed width. Convert both branches to `string` to preserve lengths. Exclude equal lengths, constant selections and string-typed results.

@@ -26,6 +26,29 @@ def span(raw, loc):
 
 
 class EditorTest(CliTestCase):
+    def test_display_argument_and_specifier_ranges(self):
+        source = ('module m(input bit sel); int a[int]; string s; '
+                  'initial s = $sformatf(FMT, sel ? "YES" : "NO", (a.exists(1))); endmodule')
+        for first, second in [('%s', '%b'), ('%S', '%B'), (r'\x25s', r'%\142'),
+                              (r'\045\x73', r'\x25\142'), ('%\\\r\ns', '%\\\r\nb')]:
+            with self.subTest(first=first, second=second):
+                fmt = f'("正常🎲 %m %% {first} {second}")'
+                raw = source.replace('FMT', fmt).encode()
+                (self.work / 'input.sv').write_bytes(raw)
+                r = self.check(0, '--profile', 'tb', 'input.sv')
+                self.assertEqual(ids(r), ['KL-TB-003', 'KL-TB-002'])
+                for f, expr, spec in zip(r['findings'], ['?', 'a.exists(1)'], [first, second]):
+                    self.assertEqual(span(raw, f['location']), expr)
+                    link, = f['relatedLocations']
+                    self.assertEqual(span(raw, link), spec)
+        macro = '`define FMT "%s %b"\n' + source.replace('FMT', '`FMT')
+        report = self.check(0, '--profile', 'tb', self.write(macro))
+        self.assertEqual(ids(report), ['KL-TB-003', 'KL-TB-002'])
+        for f in report['findings']:
+            link, = f['relatedLocations']
+            self.assertEqual(link['unmappedReason'], 'macro')
+            self.assertNotIn('endColumn', link)
+
     def test_std_randomize_with_constraint(self):
         call = 'std::randomize(\r\n    v)'
         code = ('\ufeffmodule m; bit v; initial /* 🎲 */ assert (' + call +

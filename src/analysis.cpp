@@ -9,6 +9,7 @@
 #include <slang/parsing/Parser.h>
 #include <slang/parsing/Preprocessor.h>
 #include <slang/syntax/SyntaxTree.h>
+#include <stdexcept>
 #if KL_WITH_TIDY
 #include <TidyFactory.h>
 #endif
@@ -32,7 +33,11 @@ Context::Context(Report &report, SourceManager &sm, DiagnosticEngine &engine,
 }
 
 void Context::relate(Json &f, SourceLocation loc, const std::string &message) const {
-    Json r = location(loc);
+    relate(f, SourceRange(loc, {}), message);
+}
+
+void Context::relate(Json &f, SourceRange range, const std::string &message) const {
+    Json r = location(range);
     if (r.is_null())
         return;
     r["message"] = message;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-#include "analysis.h"
+#include "optional.h"
 #include <slang/ast/SFormat.h>
 #include <slang/ast/expressions/CallExpression.h>
 #include <slang/ast/expressions/LiteralExpressions.h>
@@ -12,8 +12,24 @@ using namespace slang;
 using namespace slang::ast;
 
 namespace {
+SourceRange specifierRange(const StringLiteral &literal, size_t offset, size_t count) {
+    // SFormat counts decoded bytes. Each end can be spelled with an escape,
+    // and a line continuation can occur between the percent sign and letter.
+    const auto raw = literal.getRawValue();
+    auto base = literal.sourceRange.start();
+    size_t len = 0;
+    const auto first = parsing::Lexer::getLocForStringChar(raw, offset, len);
+    if (!count || !len || first < len)
+        return {base, {}};
+    const auto begin = first - len;
+    const auto end = parsing::Lexer::getLocForStringChar(raw, offset + count - 1, len);
+    if (end <= first || end > raw.size())
+        return {base + begin, {}};
+    return {base + begin, base + end};
+}
+
 void checkArgument(std::vector<FormatIssue> &issues, const Report &report, char spec,
-                   SourceLocation format, const Expression &arg) {
+                   SourceRange format, const Expression &arg) {
     if (spec == 'b' || spec == 'B') {
         auto call = arg.as_if<CallExpression>();
         if (!call || !call->isSystemCall() || call->getSubroutineName() != "exists" ||
@@ -24,7 +40,7 @@ void checkArgument(std::vector<FormatIssue> &issues, const Report &report, char 
             return;
         issues.push_back(
             {"KL-TB-002",
-             arg.sourceRange.start(),
+             invocationRange(*call),
              format,
              report.local("Associative array exists() returns int. %b uses the full width. "
                           "For one binary digit, consider %0b.",
@@ -42,7 +58,7 @@ void checkArgument(std::vector<FormatIssue> &issues, const Report &report, char 
             return;
         issues.push_back(
             {"KL-TB-003",
-             cond->opLoc,
+             SourceRange(cond->opLoc, {}),
              format,
              report.local("The two literals share a packed width. Check %s padding. "
                           "If lengths must be preserved, convert both branches to string.",
@@ -74,7 +90,8 @@ std::vector<FormatIssue> inspectFormats(const CallExpression &call, const Report
             continue;
         }
         bool valid = true;
-        auto onArg = [&](char spec, size_t offset, size_t, const SFormat::FormatOptions &opts) {
+        auto onArg = [&](char spec, size_t offset, size_t count,
+                         const SFormat::FormatOptions &opts) {
             if (spec == 'm' || spec == 'M' || spec == 'l' || spec == 'L')
                 return;
             if (next == args.size()) {
@@ -82,13 +99,10 @@ std::vector<FormatIssue> inspectFormats(const CallExpression &call, const Report
                 return;
             }
             auto &value = args[next++]->unwrapImplicitConversions();
-            if (opts.width || opts.zeroPad || opts.leftJustify)
+            if (opts.width || opts.zeroPad || opts.leftJustify ||
+                (spec != 'b' && spec != 'B' && spec != 's' && spec != 'S'))
                 return;
-            size_t length = 1;
-            auto index =
-                parsing::Lexer::getLocForStringChar(literal->getRawValue(), offset, length);
-            auto position = literal->sourceRange.start() + (index - length);
-            checkArgument(issues, report, spec, position, value);
+            checkArgument(issues, report, spec, specifierRange(*literal, offset, count), value);
         };
         auto onError = [&](DiagCode, size_t, size_t, std::optional<char>) { valid = false; };
         if (!SFormat::parse(literal->getValue(), [](std::string_view) {}, onArg, onError) || !valid)

@@ -74,6 +74,16 @@ class SarifTest(CliTestCase):
         self.assertEqual([link['id'] for link in f['relatedLocations']], [1, 2])
         self.assertIn('message', f['relatedLocations'][0])
 
+    def test_escaped_format_link(self):
+        prefix = 'module m; int a[int]; initial $display("結果🎲 %% '
+        spec = r'\045\142'
+        src = self.write(prefix + spec + '", a.exists(5)); endmodule')
+        item, = self.sarif(0, '--profile', 'tb', src)['results']
+        link, = item['relatedLocations']
+        start = len(prefix.encode('utf-16-le')) // 2 + 1
+        self.assertEqual(link['physicalLocation']['region'],
+                         dict(startLine=1, startColumn=start, endLine=1, endColumn=start+len(spec)))
+
     def test_profiles_and_notes(self):
         rtl = self.write((CASES / 'shift.sv').read_text(), 'rtl/m.sv')
         tb = self.write((CASES / 'cross.sv').read_text(), 'tb/m.sv')
