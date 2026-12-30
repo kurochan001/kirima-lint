@@ -88,8 +88,10 @@ class EditorTest(CliTestCase):
         header = self.write('// テスト\n', 'lib/defs.svh')
         args = ('-Ilib', '--top', 'top', '-DMSG="あ"', src)
         r = self.check(0, *args)
-        self.assertEqual(r['inputs'], [dict(path=p, sha256=digest((self.work/p).read_bytes()))
-                                       for p in [src, header]])
+        self.assertEqual(r['inputs'], [
+            dict(path=src, sha256=digest((self.work/src).read_bytes()),
+                 includes=[dict(name='defs.svh', path=header)]),
+            dict(path=header, sha256=digest((self.work/header).read_bytes()))])
         self.assertEqual(r['configSha256'], config_digest(r))
         self.write('// changed\n', header)
         changed = self.check(0, *args, '--lang', 'ja')
