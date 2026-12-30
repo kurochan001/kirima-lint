@@ -305,6 +305,8 @@ kirima-lint uses the same [license](../LICENSE) as [kirimasim](https://github.co
 
 The [rule notes](rules/README.md) record language versions, default checks, synthesis policy, exit codes and source position units. The prototype pins slang to `9ab65473` and runs explicitly requested slang-tidy checks against the same AST. New warnings and errors fail the gate. [Known debt and time-limited waivers](POLICY.md) use separate files. Incomplete analyses skip matching.
 
+The prototype includes [TOML settings](CONFIG.md), mixed directory classification, [editor reports](EDITOR.md) and [SARIF export](SARIF.md).
+
 ### Open questions
 
-Evaluate mixed-file scope selection, supported platforms, license requirements for redistributing dependencies, waiver approval procedures, schema compatibility across versions and acceptable false positive rates and runtime on real projects.
+Evaluate finer scope selection within a file, supported platforms, license requirements for redistributing dependencies, waiver approval procedures, schema compatibility across versions and acceptable false positive rates and runtime on real projects.

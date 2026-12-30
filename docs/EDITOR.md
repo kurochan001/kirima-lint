@@ -28,7 +28,7 @@ cd tests/editor
 
 ## Reader contract
 
-1. Retain `tool`, `profile`, `configuration` and `inputs` independently for the selected run, as in `selected.json`. Deriving expectations from an incoming report defeats the cross-run check. The hashes check consistency only. They do not establish authorship.
+1. Retain `tool`, `profile`, `configuration`, `inputs` and any `setupFiles` independently for the selected run, as in `selected.json`. Deriving expectations from an incoming report defeats the cross-run check. The hashes check consistency only. They do not establish authorship.
 2. Check the version and schema. Exit codes 2 and 3 mean `gate: "incomplete"`. Codes 0 and 1 mean pass and fail. Known debt and waivers can yield a passing gate with `clean` false. Render messages as plain text.
 3. Compute `configSha256` over a JSON object with exactly `tool`, `profile` and `configuration`. Sort object keys recursively, preserve array order and encode compact UTF-8 without a trailing newline. Keep non-ASCII characters literal and use required JSON escapes. See `config_hash` in the [reader](../tools/verify_report.py). Language and output format are excluded. File lists contribute expanded settings. Optional `policyFiles` records the path and digest for the baseline and waivers.
 4. Resolve paths relative to the CLI working directory. Compare the original bytes of every source and include in `inputs` and all policy files against the 64 lowercase hexadecimal SHA-256 digits. Rerun to detect changed search results, file lists, symlink targets or expired waivers. Disable highlighting for paths outside the root, unsaved edits and superseded runs.

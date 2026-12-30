@@ -4,7 +4,7 @@ We use AI to assist development. People decide specifications and acceptance. [A
 
 Do not run, compare, reverse engineer or inspect commercial simulators or other commercial programs for comparison or verification, or ask others to do so. Do not use or post their output or diagnostics, including third-party results, anonymized summaries, attachments or links.
 
-[Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan) · [Verify saved reports](docs/EDITOR.md) · [SARIF](docs/SARIF.md) · [日本語](README.ja.md) · [開発計画](docs/PLAN.ja.md)
+[Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan) · [Verify saved reports](docs/EDITOR.md) · [Reuse a lint configuration](docs/CONFIG.md) · [SARIF](docs/SARIF.md) · [日本語](README.ja.md) · [開発計画](docs/PLAN.ja.md)
 
 kirima-lint is a static analysis tool under development for synthesizable Verilog and SystemVerilog RTL and for SystemVerilog testbenches. It will flag code that compiles but can produce an unintended result or let a test miss a failure.
 

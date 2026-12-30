@@ -20,7 +20,12 @@ FetchContent_Declare(nlohmann_json
     SYSTEM EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(slang nlohmann_json)
 
-add_executable(kirima-lint src/main.cpp src/options.cpp src/report.cpp src/sarif.cpp src/policy.cpp
+# slang already fetches toml++. A system import can be scoped to its subdirectory.
+if(NOT TARGET tomlplusplus::tomlplusplus)
+    find_package(tomlplusplus 3.4 CONFIG REQUIRED)
+endif()
+
+add_executable(kirima-lint src/main.cpp src/config.cpp src/options.cpp src/report.cpp src/sarif.cpp src/policy.cpp
                src/analysis.cpp src/identity.cpp src/locations.cpp src/flow.cpp src/format.cpp src/optional.cpp src/structure.cpp src/tb_optional.cpp
                src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp src/rules.cpp)
 if(NOT APPLE)
@@ -32,7 +37,7 @@ if(KL_WITH_TIDY)
     target_include_directories(kirima-lint SYSTEM PRIVATE ${slang_SOURCE_DIR}/tools/tidy/include)
     target_compile_definitions(kirima-lint PRIVATE KL_WITH_TIDY=1)
 endif()
-target_link_libraries(kirima-lint PRIVATE slang::slang nlohmann_json::nlohmann_json)
+target_link_libraries(kirima-lint PRIVATE slang::slang nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 target_compile_features(kirima-lint PRIVATE cxx_std_20)
 target_compile_definitions(kirima-lint PRIVATE
     KL_VERSION="${PROJECT_VERSION}-dev" KL_SLANG_REVISION="${SLANG_REVISION}")
@@ -42,7 +47,7 @@ endif()
 
 if(BUILD_TESTING)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-    foreach(suite IN ITEMS cli rtl tb policy optional uvm sva editor saved remedies coverage mixed sarif)
+    foreach(suite IN ITEMS cli rtl tb policy optional uvm sva editor saved remedies coverage mixed sarif config)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

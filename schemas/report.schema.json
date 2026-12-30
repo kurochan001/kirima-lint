@@ -40,6 +40,7 @@
         }
       }
     },
+    "setupFiles": {"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/input"}},
     "inputs": {"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/input"}},
     "configSha256": {"$ref":"#/$defs/sha256"},
     "complete": {"type": "boolean"},

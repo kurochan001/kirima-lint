@@ -124,6 +124,8 @@ def verify(report, selected, workspace):
         raise ValueError('analysis incomplete')
     if any(report[k] != selected[k] for k in (*IDENTITY, 'inputs')):
         raise ValueError('selected configuration or input list does not match')
+    if selected.get('setupFiles', []) != report.get('setupFiles', []):
+        raise ValueError('selected configuration files do not match')
     if config_hash(selected) != report['configSha256']:
         raise ValueError('configuration digest mismatch')
     checks = report['checks']
@@ -145,6 +147,8 @@ def verify(report, selected, workspace):
         documents[name] = Document(check_bytes(root, item))
     if not config['sources'] or not set(config['sources']).issubset(documents):
         raise ValueError('unverified source')
+    for entry in report.get('setupFiles', []):
+        check_bytes(root, entry)
     for entry in config.get('policyFiles', {}).values():
         check_bytes(root, entry)
 

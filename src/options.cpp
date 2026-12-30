@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <set>
 #include <sstream>
@@ -20,6 +19,7 @@ bool Options::selects(std::string_view role) const {
 
 void usage() {
     std::cout << R"(Usage: kirima-lint [options] source.sv ... | -f files.f
+  --config FILE            Load version 1 project settings from TOML
   --profile rtl|tb|mixed   Select rule set (default rtl)
   --rtl-dir DIR            Apply RTL checks here in mixed mode (repeatable)
   --tb-dir DIR             Apply TB checks here in mixed mode (repeatable)
@@ -122,9 +122,7 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
                 throw BadInput("cannot open " + list);
             if (active.size() >= 64 || !active.insert(key).second)
                 throw BadInput("recursive or deeply nested file list: " + list);
-            std::ifstream stream(key);
-            if (!stream)
-                throw BadInput("cannot read " + list);
+            std::istringstream stream(readSetupFile(o, list));
             arguments(o, tokenize(stream, list), fs::path(list).parent_path(), active);
             active.erase(key);
         } else if (arg.starts_with("-I"))
@@ -184,7 +182,9 @@ void arguments(Options &o, const Strings &args, const fs::path &base, std::set<f
             if (!o.timeOrder.empty())
                 throw BadInput("duplicate --time-order");
             Options order;
-            arguments(order, {"-f", value()}, {}, active);
+            order.setupFiles = o.setupFiles;
+            arguments(order, {"-f", value()}, base, active);
+            o.setupFiles = std::move(order.setupFiles);
             if (order.sources.empty() || order.singleUnit || !order.includes.empty() ||
                 !order.parameters.empty() || !order.defines.empty())
                 throw BadInput("--time-order requires a nonempty paths-only file list");
@@ -242,7 +242,26 @@ void parse(Options &o, const Strings &args) {
             o.language = "ja";
     }
     std::set<fs::path> active;
-    arguments(o, args, {}, active);
+    // Load project defaults once. Explicit CLI flags take precedence even if
+    // placed before --config. Never interpret positional names as options.
+    Strings command;
+    bool positional = false;
+    bool project = false;
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (args[i] == "--")
+            positional = true;
+        if (positional || args[i] != "--config") {
+            command.push_back(args[i]);
+            continue;
+        }
+        if (project || ++i == args.size() || args[i].empty() || args[i].starts_with("--"))
+            throw BadInput("expected one --config FILE");
+        project = true;
+        fs::path config(args[i]);
+        auto defaults = projectArguments(o, config);
+        arguments(o, defaults, config.parent_path(), active);
+    }
+    arguments(o, command, {}, active);
     if (o.help || o.version)
         return;
     if (!o.roleDirs.empty() && o.profile != "mixed")

@@ -112,6 +112,8 @@ int Report::output() {
                 input["role"] = it->second;
             result["inputs"].push_back(std::move(input));
         }
+        for (const auto &[path, hash] : opts.setupFiles)
+            result["setupFiles"].push_back({{"path", path}, {"sha256", hash}});
         if (complete) {
             Json identity = {{"tool", result["tool"]},
                              {"configuration", result["configuration"]},
