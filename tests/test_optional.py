@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Advisory checks must be explicitly enabled and preserve the normal gate."""
 import unittest
-from harness import WITH_TIDY, CliTestCase, ids
+from harness import CASES, WITH_TIDY, CliTestCase, ids
 
 
 class OptionalTest(CliTestCase):
@@ -36,6 +36,52 @@ class OptionalTest(CliTestCase):
                                                      'output logic y); logic q=0; assign y=q;'))
         s = self.write('module d(input logic x,output logic q=0); assign q=x; endmodule')
         self.assertEqual(ids(self.check(1, '--check', 'KL-RTL-004', s)), ['slang/mixed-var-assigns'])
+
+    def test_conditional_write(self):
+        src = (CASES / 'conditional.sv').read_text()
+        path = self.write(src)
+        rule = 'KL-RTL-014'
+        self.assertTrue(self.check(0, '--check', 'KL-RTL-005', path)['clean'])
+        self.check(2, '--profile', 'tb', '--check', rule, path)
+        for lang in ('ja', 'en'):
+            report = self.check(0, '--lang', lang, '--check', 'KL-RTL-005', '--check', rule, path)
+            f, = report['findings']
+            self.assertEqual(f['ruleId'], rule)
+            self.assertEqual(f['severity'], 'advice')
+            self.assertEqual(f['location'], dict(path=path, line=4, column=9, endLine=4, endColumn=10))
+            self.assertEqual(f['evidence'], dict(variable='y', selector='en',
+                                                selectorValue="1'b0", process='always_comb'))
+            self.assertEqual([(p['line'], p['column']) for p in f['relatedLocations']],
+                             [(3, 9), (3, 13), (4, 5)])
+
+    def test_conditional_read_into_other_variable(self):
+        src = (CASES / 'conditional.sv').read_text()
+        src = src.replace('always_comb', 'logic x; always_comb').replace('y = d;', 'x = d;')
+        src = src.replace('y ^ mask;', 'x ^ mask; x = mask;')
+        self.assertEqual(self.inspect('KL-RTL-014', src)['evidence']['variable'], 'x')
+        self.inspect('KL-RTL-014', src.replace('y = x ^ mask;', 'x = mask; y = x ^ mask;'), False)
+        self.inspect('KL-RTL-014', src.replace('x ^ mask;', 'en ? x : mask;'), False)
+        # A missing assignment keeps the original latch warning.
+        r = self.check(1, '--check', 'KL-RTL-014', self.write(src.replace(' x = mask;', '')))
+        self.assertEqual(ids(r), ['slang/inferred-latch'])
+
+    def test_conditional_controls(self):
+        src = (CASES / 'conditional.sv').read_text()
+        wide = src.replace('en, d, mask, output logic y',
+                           'en, input logic [3:0] d, mask, output logic [3:0] y')
+        self.inspect('KL-RTL-014', wide)
+        for body in (src.replace('if (en)', "y = 1'b0; if (en)"),
+                     src.replace('y = d;', 'y = d; else y = mask;'),
+                     src.replace('if (en)', "if (1'b1)"),
+                     src.replace('y ^ mask;', 'mask;'),
+                     src.replace('always_comb', 'always @*'),
+                     src.replace('y = y ^ mask;', 'if (en) y = y ^ mask; else y = d;'),
+                     wide.replace('if (en) y = d;', 'if (en) y[0] = d[0];'),
+                     '`define USE y\n' + src.replace('y ^ mask;', '`USE ^ mask;'),
+                     src.replace('always_comb', 'function automatic logic get(input logic a); '
+                                 'return a; endfunction always_comb').replace('y ^ mask;', 'get(y);')):
+            with self.subTest(source=body):
+                self.inspect('KL-RTL-014', body, False)
 
     def test_read_before_write(self):
         s = 'module d(input logic x,output logic q); always_comb q=q^x; endmodule'

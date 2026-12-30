@@ -205,7 +205,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
 
     void handle(const ProceduralBlockSymbol &block) {
         if (!report.opts.optionalChecks.empty())
-            addAdvice(inspectCombinational(block, report));
+            addAdvice(inspectCombinational(block, ctx, manager));
         if (auto pos = ctx.partial.find(&block); pos != ctx.partial.end()) {
             for (const auto &[symbol, site] : pos->second) {
                 Json evidence = {{"variable", symbol->name}, {"process", "always @*"}};

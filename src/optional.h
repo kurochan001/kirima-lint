@@ -34,8 +34,8 @@ AdviceList inspectDrivers(const slang::ast::VariableSymbol &var, const slang::as
                           const Context &ctx, const slang::analysis::AnalysisManager &manager);
 AdviceList inspectSequential(const slang::ast::InstanceBodySymbol &body, const Context &ctx,
                              const slang::analysis::AnalysisManager &manager);
-AdviceList inspectCombinational(const slang::ast::ProceduralBlockSymbol &block,
-                                const Report &report);
+AdviceList inspectCombinational(const slang::ast::ProceduralBlockSymbol &block, const Context &ctx,
+                                const slang::analysis::AnalysisManager &manager);
 AdviceList inspectPortKind(const slang::ast::PortSymbol &port, const Report &report);
 AdviceList inspectAssignment(const slang::ast::AssignmentExpression &expr, const Report &report);
 AdviceList inspectStream(const slang::ast::StreamingConcatenationExpression &expr,

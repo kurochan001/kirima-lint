@@ -15,7 +15,8 @@ module kl_path_probe;
   endclass
 
   logic clk, other, d, rst_n;
-  logic a, b, valid;
+  logic a, b, valid, y;
   pipeline u_pipe(.clk, .other, .d, .q(a));
+  branch u_guard(.en(other), .d, .mask(rst_n), .y);
   registers u_regs(.clk, .rst_n, .d, .q(b), .valid);
 endmodule

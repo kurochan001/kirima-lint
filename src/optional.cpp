@@ -3,6 +3,7 @@
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
+#include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/BlockSymbols.h>
@@ -58,22 +59,102 @@ AdviceList inspectDrivers(const VariableSymbol &var, const Expression *init, con
 }
 
 namespace {
-const Statement &unwrapBlock(const Statement &s) {
-    if (auto block = s.as_if<BlockStatement>();
-        block && block->blockKind == StatementBlockKind::Sequential)
-        return unwrapBlock(block->body);
-    if (auto list = s.as_if<StatementList>(); list && list->list.size() == 1)
-        return unwrapBlock(*list->list.front());
-    return s;
-}
-
 const AssignmentExpression *assignment(const Statement &s) {
-    auto stmt = unwrapBlock(s).as_if<ExpressionStatement>();
+    auto stmt = sequenceBody(s).as_if<ExpressionStatement>();
     auto assign = stmt ? stmt->expr.as_if<AssignmentExpression>() : nullptr;
     if (!assign || assign->isNonBlocking() || assign->timingControl || assign->isCompound() ||
         assign->left().kind != ExpressionKind::NamedValue || !assign->left().getSymbolReference())
         return nullptr;
     return assign;
+}
+
+// Keep only direct reads and bitwise expressions. Calls, index expressions
+// and nested assignments could change the value or make a read conditional.
+bool directReads(const Expression &expr, const Symbol &target, SourceRange &firstRead) {
+    const auto &value = expr.unwrapImplicitConversions();
+    if (value.kind == ExpressionKind::NamedValue) {
+        if (!firstRead.start() && value.getSymbolReference() == &target)
+            firstRead = value.sourceRange;
+        return true;
+    }
+    if (auto binary = value.as_if<BinaryExpression>(); binary && OpInfo::isBitwise(binary->op))
+        return directReads(binary->left(), target, firstRead) &&
+               directReads(binary->right(), target, firstRead);
+    if (auto unary = value.as_if<UnaryExpression>();
+        unary && unary->op == UnaryOperator::BitwiseNot)
+        return directReads(unary->operand(), target, firstRead);
+    return value.kind == ExpressionKind::IntegerLiteral ||
+           value.kind == ExpressionKind::UnbasedUnsizedIntegerLiteral;
+}
+
+void inspectConditionalWrite(AdviceList &result, const Statement &s, const Context &ctx,
+                             const ProceduralBlockSymbol &block,
+                             const analysis::AnalysisManager &manager) {
+    auto list = s.as_if<StatementList>();
+    if (!list || list->list.size() < 2)
+        return;
+    auto branch = list->list.front()->as_if<ConditionalStatement>();
+    if (!branch || branch->ifFalse || branch->conditions.size() != 1 ||
+        branch->conditions.front().pattern)
+        return;
+    auto &condition = branch->conditions.front().expr->unwrapImplicitConversions();
+    auto selector = condition.getSymbolReference();
+    auto write = assignment(branch->ifTrue);
+    if (!write || condition.kind != ExpressionKind::NamedValue || !selector ||
+        !condition.type->isIntegral() || condition.type->getBitWidth() != 1 ||
+        (selector->kind != SymbolKind::Net && selector->kind != SymbolKind::Variable))
+        return;
+    auto target = write->left().getSymbolReference()->as_if<VariableSymbol>();
+    auto parent = block.getParentScope();
+    if (!target || target == selector || !parent ||
+        parent->asSymbol().kind != SymbolKind::InstanceBody || target->getParentScope() != parent ||
+        selector->getParentScope() != parent || target->getInitializer() ||
+        !target->getType().isSimpleBitVector())
+        return;
+    auto drivers = manager.getDrivers(*target);
+    if (drivers.empty() || std::any_of(drivers.begin(), drivers.end(), [&](const auto *driver) {
+            return driver->containingSymbol != &block ||
+                   driver->flags != analysis::DriverFlags::None;
+        }))
+        return;
+
+    // With the guard false there has been no write to this variable. Inspect
+    // each RHS before its blocking LHS, stopping at the first unconditional
+    // write. Require that write so incomplete-assignment diagnostics stay separate.
+    SourceRange read;
+    if (!directReads(write->right(), *target, read) || read.start())
+        return;
+    for (auto stmt : list->list.subspan(1)) {
+        auto next = assignment(*stmt);
+        if (!next || !directReads(next->right(), *target, read))
+            return;
+        if (next->left().getSymbolReference() != target)
+            continue;
+        if (!read.start())
+            return;
+        auto initial = write->left().sourceRange.start();
+        auto overwrite = next->left().sourceRange.start();
+        for (auto site : {condition.sourceRange.start(), initial, read.start(), overwrite})
+            if (ctx.sm.isMacroLoc(site) || !ctx.matchesRole(site, "rtl"))
+                return;
+        auto &report = ctx.report;
+        result.push_back(
+            {"KL-RTL-014",
+             read.start(),
+             report.local("With the guard at 0, this read precedes the first assignment to the "
+                          "variable in this execution of always_comb. Check the default value.",
+                          "条件が 0 のとき、今回の always_comb で最初に代入する前に"
+                          "この変数を読みます。既定値を確認してください。"),
+             {{"variable", target->name},
+              {"selector", selector->name},
+              {"selectorValue", "1'b0"},
+              {"process", "always_comb"}},
+             {{condition.sourceRange.start(), report.local("guard", "分岐条件")},
+              {initial, report.local("skipped assignment", "実行しない代入")},
+              {overwrite, report.local("first write on this path", "この経路で最初の代入")}},
+             read.end()});
+        return;
+    }
 }
 
 void readBeforeWrite(AdviceList &result, const Statement &s, const Report &report) {
@@ -162,11 +243,15 @@ void checkSelector(AdviceList &result, const ConditionalStatement &stmt, const R
 }
 } // namespace
 
-AdviceList inspectCombinational(const ProceduralBlockSymbol &block, const Report &report) {
+AdviceList inspectCombinational(const ProceduralBlockSymbol &block, const Context &ctx,
+                                const analysis::AnalysisManager &manager) {
+    const auto &report = ctx.report;
     if (block.procedureKind != ProceduralBlockKind::AlwaysComb || block.isFromAssertion)
         return {};
     AdviceList result;
-    const auto &body = unwrapBlock(block.getBody());
+    const auto &body = sequenceBody(block.getBody());
+    if (report.opts.enabled("KL-RTL-014"))
+        inspectConditionalWrite(result, body, ctx, block, manager);
     if (report.opts.enabled("KL-RTL-005"))
         readBeforeWrite(result, body, report);
     if (report.opts.enabled("KL-RTL-006"))

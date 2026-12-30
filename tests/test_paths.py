@@ -68,6 +68,33 @@ def objections():
 
 
 class PathsTest(CliTestCase):
+    def test_conditional_matrix(self):
+        lines = []
+        expected = []
+        for i, (width, op, default, both) in enumerate(
+                product((1, 8), ('^', '&', '|', '~^'), BOOL, BOOL)):
+            vector = f'logic [{width - 1}:0]'
+            lines.extend([f'module comb_{i}(input logic en, input {vector} a, b, output {vector} q);',
+                          '  always_comb begin'])
+            if default:
+                lines.append("    q = '0;")
+            lines.append('    if (en) q = a;' + (' else q = b;' if both else ''))
+            lines.append(f'    q = q {op} b;')
+            if not default and not both:
+                expected.append(len(lines))
+            lines.extend(['  end', 'endmodule'])
+        source = '\n'.join(lines) + '\n'
+        path = self.write(source, 'rtl/comb.sv')
+        args = ('--profile', 'mixed', '--rtl-dir', 'rtl', path)
+        self.assertTrue(self.check(0, *args)['clean'])
+        findings = self.check(0, *args, '--check', 'KL-RTL-014', '--check', 'KL-RTL-005')['findings']
+        self.assertEqual([f['location']['line'] for f in findings], expected)
+        for f in findings:
+            self.assertEqual(f['ruleId'], 'KL-RTL-014')
+            self.assertEqual(span(source.encode(), f['location']), 'q')
+            self.assertEqual(f['location']['column'], 9)
+            self.assertEqual(f['severity'], 'advice')
+
     def test_experimental_matrix(self):
         rtl, tb = 'rtl/clock.sv', 'tb/paths.sv'
         prefix = (CASES / 'objection.sv').read_text().split('  class driver extends')[0]

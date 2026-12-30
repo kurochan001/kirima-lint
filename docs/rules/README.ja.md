@@ -146,3 +146,9 @@ build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alte
 `--profile tb --check KL-UVM-003` は、`uvm_pkg::uvm_component` 派生クラスの `run_phase` で、`phase.raise_objection(this)`、`if (stop_now) return;`、`phase.drop_objection(this)` の 3 文が並ぶ場合に、解放を飛ばす `return` を示します。[最小例](../../tests/cases/objection.sv)では `stop_now` が真の経路で誰が解放するかを確認します。他の処理が引き受けない場合は、開始前に戻るか、戻る前に解放する案があります。
 
 同じ `uvm_phase` 仮引数への呼び出し、既定の説明と回数 1、同じインスタンスの可変 1 ビットメンバーを条件にした直接の分岐に限定します。別オブジェクト、別の phase、ラッパー、入れ子の分岐、並列処理、他メソッドでの解放は未判定です。実行時の分岐到達や停止を断定しません。[対照例](../../tests/test_objection.py)に加え、Accellera UVM 2020.3.2 の `uvm_phase.svh` と `uvm_component.svh` の宣言でも最小例の検出を確認しました。
+
+## 条件分岐の後で代入前の値を読む（実験・既定で無効）
+
+`--profile rtl --check KL-RTL-014` は、`always_comb` の先頭に `else` なしの条件付き代入があり、その後に同じ変数を無条件で代入する場合を調べます。[最小例](../../tests/cases/conditional.sv)では `en` が 0 のとき `y = d` を飛ばし、`y = y ^ mask` で左辺の更新前に右辺の `y` を読みます。最初の読み出しを示し、条件、飛ばした代入、この経路で最初に実行する代入を関連位置に記録します。例えば無効時の値を 0 にしたい場合は、どの演算の前に 0 を代入するかによって出力が変わる点に注意してください。
+
+対象は 1 ビットの単純な条件と、変数全体へのブロッキング代入です。右辺は名前・整数リテラル・ビット演算の範囲で追います。先行する既定代入、追加の分岐、関数、部分代入は未判定です。最後まで代入がない場合は元のラッチ診断を残します。条件が実際に 0 になることや回路の故障は断定しません。[個別の対照試験](../../tests/test_optional.py)と[組合せ試験](../../tests/test_paths.py)を参照してください。

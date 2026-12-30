@@ -23,7 +23,7 @@ from verify_report import IDENTITY, parse_report, sha256, verify
 REVISIONS = {'template': 'acbef59ddd4769abb7bdedf8687a0715ff66a409',
              'ddr': 'd4a2cf4e541dc48ffe226ba925ffadbd3d3b1810'}
 UVM_INPUTS = '719bd2ce0328fa43e340844cf7e0cb074f3ab9b47d45d65b8a7397f76d659dd1'
-EXPERIMENTS = ['KL-RTL-012', 'KL-RTL-013', 'KL-UVM-003']
+EXPERIMENTS = ['KL-RTL-012', 'KL-RTL-013', 'KL-RTL-014', 'KL-UVM-003']
 RULES = ['KL-RTL-011', 'KL-UVM-001', 'KL-UVM-002', 'KL-SVA-001', 'KL-SVA-002', 'KL-COV-001']
 
 
@@ -156,7 +156,7 @@ def check_policy_control(cli, root, report):
 
 
 def check_experiments(cli, root, report):
-    """Bind three probes under the real top, then change just one site per probe."""
+    """Bind experimental probes under the real top, then change just one site per probe."""
     top = report['configuration']['top']
     fixtures = Path(__file__).resolve().parents[1] / 'tests'
     cases = {
@@ -165,6 +165,8 @@ def check_experiments(cli, root, report):
         'rtl/kl_reset.sv': ('cases/reset.sv', "if (!rst_n) valid <= 1'b0;",
                             "if (!rst_n) begin valid <= 1'b0; q <= 1'b0; end",
                             'KL-RTL-013', 'q'),
+        'rtl/kl_conditional.sv': ('cases/conditional.sv', 'if (en) y = d;',
+                                  "if (en) y = d; else y = 1'b0;", 'KL-RTL-014', 'y'),
         'tb/kl_path.sv': ('projects/objection.sv', 'if (stop_now) return;',
                           'if (stop_now) begin phase.drop_objection(this); return; end',
                           'KL-UVM-003', 'return'),
@@ -254,7 +256,7 @@ def main():
     parser.add_argument('--policy-control', action='store_true',
                         help='check English and Japanese baseline matching in temporary copies')
     parser.add_argument('--experimental', action='store_true',
-                        help='include the three path checks and verify paired project probes')
+                        help='include the experimental path checks and verify paired project probes')
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error('--repeat must be positive')
