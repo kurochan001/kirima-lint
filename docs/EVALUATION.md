@@ -51,17 +51,17 @@ Previously, some external UVM `$cast` findings changed identity between identica
 
 ## Experimental checks
 
-Append `--experimental` to the command above to add `KL-RTL-012` (same-edge transfer), `KL-RTL-013` (partial asynchronous reset) and `KL-UVM-003` (return before dropping an objection). Each configuration ran 12 times on 2026-12-30 in the same environment at `316181f`. Values are median elapsed time and peak RSS.
+Append `--experimental` to the command above to add `KL-RTL-012` (same-edge transfer), `KL-RTL-013` (partial asynchronous reset), `KL-RTL-014` (read after a conditional write) and `KL-UVM-003` (return before dropping an objection). Each configuration ran 12 times on 2026-12-30 in the same environment at `66781ca`. Values are median elapsed time and peak RSS.
 
-| Project | Six selected checks | With three experiments | Added findings |
+| Project | Six selected checks | With four experiments | Added findings |
 |---|---|---|---:|
-| Template | 0.399 s, 223 MiB | 0.441 s, 224 MiB | 0 |
-| DDR | 0.353 s, 212 MiB | 0.333 s, 211 MiB | 0 |
+| Template | 0.469 s, 224 MiB | 0.453 s, 224 MiB | 0 |
+| DDR | 0.448 s, 213 MiB | 0.417 s, 213 MiB | 0 |
 
 All 48 runs completed with `gate: fail` due to existing warnings. No finding identities changed within a configuration. Load and cache effects are included. With no new findings in the original projects, precision is undefined. Misses in these projects remain unknown.
 
-- After timing, the evaluator adds [transfer](../tests/cases/transfer.sv), [reset](../tests/cases/reset.sv) and [real UVM](../tests/projects/objection.sv) probes in disposable copies and binds them under each project top. Each check identified its target token once per project. Switching to a nonblocking write, adding the reset assignment and dropping the objection on the early path left zero extra findings.
-- An [independent matrix](../tests/test_paths.py) identified 8 of 64 transfer variants, 16 of 32 reset variants and 8 of 16 objection variants. All 32 expected matches were found, with no extra findings on 80 controls. All 112 were quiet by default. These labels describe the [bounded patterns](rules/README.md). Runtime failure has not been assessed.
+- After timing, the evaluator adds [transfer](../tests/cases/transfer.sv), [reset](../tests/cases/reset.sv), [conditional write](../tests/cases/conditional.sv) and [real UVM](../tests/projects/objection.sv) probes in disposable copies and binds them under each project top. Each check identified its target token once per project. Switching to a nonblocking write, adding the reset assignment, assigning in both branches and dropping the objection on the early path left zero extra findings.
+- An [independent matrix](../tests/test_paths.py) identified 8 of 64 transfer variants, 16 of 32 reset variants, 8 of 32 conditional write variants and 8 of 16 objection variants. All 40 expected matches were found, with no extra findings on 104 controls. All 144 were quiet by default. These labels describe the [bounded patterns](rules/README.md). Runtime failure has not been assessed.
 
 ## Baseline matching
 
