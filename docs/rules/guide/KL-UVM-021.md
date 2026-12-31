@@ -75,4 +75,4 @@ IEEE 1800.2-2020 5.4.2.9、5.4.2.10 節 · [実 UVM での確認](../../EVALUATI
 
 ---
 
-[← KL-UVM-020](KL-UVM-020.md) · [索引](README.md) · [KL-SVA-001 →](KL-SVA-001.md)
+[← KL-UVM-020](KL-UVM-020.md) · [索引](README.md) · [KL-UVM-022 →](KL-UVM-022.md)

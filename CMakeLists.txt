@@ -51,6 +51,8 @@ add_executable(kirima-lint
     src/kirima_pattern.cpp src/kirima_reporting.cpp src/kirima_adapter.cpp src/kirima_state.cpp
     src/series_rtl.cpp src/series_sva.cpp src/series_cov.cpp
     src/series_contract.cpp src/series_tb.cpp src/series_ams.cpp
+    src/verify_arith.cpp src/verify_edges.cpp src/verify_setup.cpp
+    src/verify_files.cpp src/verify_stream.cpp src/verify_uvm.cpp
     src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
@@ -88,7 +90,8 @@ if(BUILD_TESTING)
                            kirima_pattern kirima_reporting kirima_adapter kirima_state kirima_guides
                            kirima_evaluation
                            series_rtl series_sva series_cov series_contract series_tb series_ams
-                           series_guides)
+                           series_guides verify_arith verify_edges verify_tb verify_uvm
+                           verification_guides)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

@@ -11,6 +11,7 @@
 #include "template_checks.h"
 #include "unr.h"
 #include "uvm_contracts.h"
+#include "verification.h"
 #include <concepts>
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
@@ -237,6 +238,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectSeriesRtl(body, report));
         if (report.opts.enabled("KL-AMS-001"))
             addAdvice(inspectBridgeNames(body, report));
+        if (report.opts.enabled("KL-RTL-053") || report.opts.enabled("KL-RTL-054"))
+            addAdvice(inspectVerificationArith(body, report, manager));
+        if (report.opts.enabled("KL-TB-021") || report.opts.enabled("KL-TB-023"))
+            addAdvice(inspectVerificationEdges(body, report, manager));
+        if (report.opts.enabled("KL-TB-024"))
+            addAdvice(inspectVerificationSetup(body, report, manager));
         if (svaConstraints)
             addAdvice(inspectSvaConstraints(body, report));
         if (report.opts.enabled("KL-RTL-018"))
@@ -267,6 +274,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const SubroutineSymbol &method) {
+        if (!inUvmPackage &&
+            (report.opts.enabled("KL-UVM-022") || report.opts.enabled("KL-UVM-023") ||
+             report.opts.enabled("KL-UVM-024")))
+            addAdvice(inspectVerificationUvm(method, report));
+        if (!inUvmPackage && report.opts.enabled("KL-TB-022"))
+            addAdvice(inspectVerificationTb(method, report));
         if (report.opts.enabled("KL-UVM-003")) {
             if (auto item = inspectObjection(method, ctx))
                 emitAdvice(*item);
@@ -305,6 +318,11 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ProceduralBlockSymbol &block) {
+        if (!inUvmPackage &&
+            (report.opts.enabled("KL-UVM-022") || report.opts.enabled("KL-UVM-024")))
+            addAdvice(inspectVerificationUvm(block, report));
+        if (!inUvmPackage && report.opts.enabled("KL-TB-022"))
+            addAdvice(inspectVerificationTb(block, report));
         if (report.opts.enabled("KL-RTL-041") || report.opts.enabled("KL-RTL-042") ||
             report.opts.enabled("KL-RTL-050"))
             addAdvice(inspectDdrReset(block, report));
@@ -606,6 +624,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 addAdvice(inspectKirimaState(list, report));
             if (report.opts.enabled("KL-COV-009") || report.opts.enabled("KL-COV-010"))
                 addAdvice(inspectSeriesCoverage(list, report));
+            if (!inUvmPackage && report.opts.enabled("KL-TB-025"))
+                addAdvice(inspectStreamSlots(list, process, report));
         }
         // A default path may be assigned before entering a nested block.
         // Record the first reference once across the enclosing statement list.
@@ -726,7 +746,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void emitAdvice(Advice &item, const Diagnostic *existing = nullptr) {
         if (!first(item.site, item.id, item.evidence))
             return;
-        if (item.id == "KL-RTL-032" || item.id == "KL-TB-012" || item.id == "KL-TB-013")
+        if (item.id == "KL-RTL-032" || item.id == "KL-RTL-053" || item.id == "KL-TB-012" ||
+            item.id == "KL-TB-013")
             existing = matchingDiagnostic(item);
         const bool warning = existing || item.id == "KL-SVA-004" || item.id == "KL-TB-010";
         auto &f = report.add(item.id, std::move(item.message),

@@ -4,22 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## Reproducing the 127 reference examples
+## Reproducing the 137 reference examples
 
-On 2026-12-31 we used [`311664d`](https://github.com/kurochan001/kirima-lint/tree/311664d5c7bab270b93756996c5854c45d525a8d) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+On 2027-01-01 we used the ten new checks on top of [`311d8a1`](https://github.com/kurochan001/kirima-lint/tree/311d8a1b950863a483702d636c1260843675876a) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
 
-| Build | 127 triggering examples | 127 controls | Existing CTest suite |
+| Build | 137 triggering examples | 137 controls | CTest suites |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 112 advisories | All clean | 71 / 71 passed |
-| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 112 advisories | All clean | 71 / 71 passed |
+| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 122 advisories | All clean | 76 / 76 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 122 advisories | All clean | 76 / 76 passed |
 
-All 508 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+All 548 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-### Evaluations of the 77 additional rules
+Both Linux runs used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 448 tests. The build without slang-tidy instrumented the CLI sources with ASan and UBSan and linked the same prebuilt slang library. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-The eight groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. The guide check did not repeat the external project trials.
+### Evaluations of the 87 additional rules
 
-After [building](../README.md#build-and-run), rerun the eight guide suites for the 77 additional rules. This command excludes the original 50 examples.
+The nine groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+
+After [building](../README.md#build-and-run), rerun the nine guide suites for the 87 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -35,6 +37,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [DMA, registers, accounting and DPI-C](#template) | 9 | [Detection criteria](rules/README.md#template) |
 | [UVM configuration, responses, registers and recording](#kirima-uvm) | 12 | [Detection criteria](rules/README.md#kirima-uvm) |
 | [Consecutive requests, sampling, test termination and AMS bridges](#series-verification) | 11 | [Detection criteria](rules/README.md#series-verification) |
+| [Adder, same-edge races, files, timing and UVM](#verification) | 10 | [Detection criteria](rules/README.md#verification) |
 
 <a name="earlier-trials"></a>
 
@@ -528,3 +531,43 @@ python3 tools/evaluate_series.py --binary build/kirima-lint
 Use `--repos` to specify another parent directory. Include both the W2 fix and its parent.
 
 **Compatibility.** Across the [same 2,040 files in 2,976 configurations](#suite-pitfalls), defaults and existing `*-pitfalls.toml` configurations matched the [previous revision](https://github.com/kurochan001/kirima-lint/tree/7d4b4c7406985994576f34e43f5a161a82e8b7ec) on exit status, rule ID, line, severity and `fingerprint`. Six configurations remained incomplete. With `rtl-series.toml` or `tb-series.toml` the new rules reported 15 sites in nine files (one `KL-SVA-013`, nine `014` and five `016`), with no exit status changes. These include deliberate boundary tests, so the counts do not measure defects. The separate AMS configuration was outside this sweep.
+
+<a name="verification"></a>
+
+## Adder, races, timing and UVM trials
+
+[Scope and sources of the ten checks](rules/README.md#verification) · [Pinned trials](../tools/evaluate_verification.py) · [UVM controls](../tools/evaluate_verification_uvm.py)
+
+On 2027-01-01 we analyzed 16 configurations from four pinned repositories, plus two configurations using the UVM package. The table counts only the indicated rule. All trials used static analysis without simulation.
+
+| Input | Rule | Findings |
+|---|---|---|
+| kirima-db adder | `KL-RTL-053` | One on line 6 where the eight-bit sum is widened to nine bits. None in `adder_fixed.sv` |
+| Width converter, DMA and descriptor DMA | `KL-TB-021` | At [aabb243](https://github.com/kurochan001/lsi-verification-handbook/tree/aabb243ffcc5ae33b3bd06cc387a39840b5c3056), one in the converter. With `STALL_PERIOD=0`, zero in DMA and one in descriptor DMA. With `2`, one and two respectively. Four distinct sites overall. All five configurations clean at [bfa9e79](https://github.com/kurochan001/lsi-verification-handbook/commit/bfa9e79f793166c1bccf81d2bd208592d728e8cc) |
+| kirimasim-bench W2 | `KL-TB-023` | One at `tb.sv` line 101. Waiting for the falling edge before release clears it. The CPU is represented by a port declaration only |
+| kirimasim-vscode timing.sv | `KL-TB-024` | Both 4 → 5 ns and 10 → 11 ns give 1 ns against a 3 ns limit. The two findings on lines 16 and 19 disappear with 3 ns waits |
+| kirima-db UVM recorder | `KL-TB-022` | One at `adder_tb.sv` line 16 for a single open shared by multiple methods |
+| Handbook [reg_seq_pkg.sv](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-reg-sequences/tb/reg_seq_pkg.sv#L235-L239) | `KL-UVM-022` | Broad SCRATCH and STATUS exclusions on lines 235 and 236. No findings for the narrower exclusions on lines 237–239 |
+
+A separate run loaded [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) with `UVM_NO_DPI`. Direct and forwarded resource settings, an undrained queue and FIFO arbitration triggered one finding each from `KL-UVM-022` through `024`. These checks reported none for the four controls or inside the library. Minimal examples cover [preserving Z](rules/guide/KL-RTL-054.md) and [null handles](rules/guide/KL-TB-025.md).
+
+**Compatibility.** Across [2,040 files in 2,976 configurations](#suite-pitfalls) we compared defaults and the existing `rtl-series.toml` and `tb-series.toml` configurations against [311d8a1](https://github.com/kurochan001/kirima-lint/tree/311d8a1b950863a483702d636c1260843675876a). Exit status, rule ID, line, severity and `fingerprint` matched throughout. The same six configurations remained incomplete. The new configurations added one `KL-TB-023` finding each in [test_array_nba_part_select_index.sv](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch7/test_array_nba_part_select_index.sv#L66) and [test_always_ff_corner.sv](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_always_ff_corner.sv#L238) for `rst_n = 1` immediately after a rising edge. Exit codes were unchanged. These sites still need review for any run-time impact.
+
+**Reproduction.** The first command runs the five new suites after building. The pinned trials need the four Git histories below. Skip cloning existing repositories and use `--repos` for a different parent directory.
+
+```sh
+ctest --test-dir build -R '^(verify_|verification_guides)' --output-on-failure
+for repo in kirima-db kirimasim-bench kirimasim-vscode lsi-verification-handbook
+do
+  git clone "https://github.com/kurochan001/$repo.git" "../$repo"
+done
+python3 tools/evaluate_verification.py --binary build/kirima-lint
+```
+
+For the UVM trials, extract the distribution archive (SHA-256 `4664ac015f23c72106dd785906aa874d70932ea63f74b85de1e32fa5339c15eb`) and point `--uvm-src` at the directory containing `uvm_pkg.sv`. The first command below checks all 18 configurations in the table. The second checks the eight UVM examples and controls.
+
+```sh
+src=../1800.2-2020.3.2/src
+python3 tools/evaluate_verification.py --binary build/kirima-lint --uvm-src "$src"
+python3 tools/evaluate_verification_uvm.py --binary build/kirima-lint --uvm-src "$src"
+```

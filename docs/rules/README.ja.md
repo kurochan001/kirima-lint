@@ -2,15 +2,15 @@
 
 [English](README.md) · [計画](../PLAN.ja.md) · [入力と期待値](../../tests/cases/) · [JSON 定義](../../schemas/report.schema.json)
 
-[全 127 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 137 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 127 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 137 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 116 件のうち、49 件は RTL、67 件は TB に適用します。[設定例 19 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 126 件のうち、51 件は RTL、75 件は TB に適用します。[設定例 21 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -35,6 +35,8 @@
 | [ビット依存と連続要求](#series-verification) | `KL-RTL-051`〜`052` | [RTL 用](../../examples/rtl-series.toml) |
 | [検証条件と実行制御](#series-verification) | `KL-COV-009`〜`010`、`KL-SVA-013`〜`016`、`KL-TB-019`〜`020` | [TB 用](../../examples/tb-series.toml) |
 | [AMS ブリッジ](#series-verification) | `KL-AMS-001` | [TB 用、AMS 連携時](../../examples/tb-ams.toml) |
+| [桁上がりと高インピーダンス](#verification) | `KL-RTL-053`〜`054` | [RTL 用](../../examples/rtl-verification.toml) |
+| [競合・入出力・タイミング・ストリーム・UVM](#verification) | `KL-TB-021`〜`025`、`KL-UVM-022`〜`024` | [TB 用](../../examples/tb-verification.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -557,6 +559,29 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 `KL-RTL-051` はモジュール直下でビット展開量を制限し、動的な添字や階層をまたぐ経路は追いません。`052` は W2 と同じ要求・許可・応答有効の命名と分岐を想定します。連続受理が可能で、受理ごとに応答が必要な場合に使います。
 
 `KL-SVA-015` は上位環境の制約を証明しません。`016` は構文木と参照先を比べます。論理的に等価な式を網羅しません。`KL-TB-019` は別プロセスやタスクを通じた初期化を、`KL-AMS-001` はネットリストや `+ams_scope` を調べません。
+
+<a name="verification"></a>
+
+## RTL の値、テストベンチの刺激、UVM の照合と仲裁
+
+[実例と再現手順](../EVALUATION.ja.md#verification) · [RTL 2 規則](../../examples/rtl-verification.toml) · [TB・UVM 8 規則](../../examples/tb-verification.toml)
+
+いずれも選択式の助言です。`KL-RTL-053` を既存の幅拡張警告と統合する場合は警告の重大度を維持します。表のリンクには正常例や計画も含みます。リセット解除の具体例は W2 です。SoC は検証計画を参照しています。
+
+| 図解 | 確認する記述 | 着想元 |
+|---|---|---|
+| [`KL-RTL-053`](guide/KL-RTL-053.md) | 符号なし加算を狭い中間信号に保存し、その後で幅を広げています。自己加算、部分選択、複数の書き込みは除きます。 | [adder.sv](https://github.com/kurochan001/kirima-db/blob/f63a42f8ada315ab176bd36047e51a96472a99b1/samples/material/adder.sv#L3-L6) |
+| [`KL-RTL-054`](guide/KL-RTL-054.md) | 動的な条件式で片側がすべて Z のリテラルなのに、代入先が 2 値です。明示的な 2 値キャストは除きます。 | [kirimaspice](https://github.com/kurochan001/kirimaspice/blob/7c84adfe675edef0506dd88106bfdd05e919edf7/docs/MIXED_SIGNAL.ja.md#L77-L90) |
+| [`KL-TB-021`](guide/KL-TB-021.md) | ブロッキング代入による更新が、遅延のない連続代入などを 1〜3 段経て、同じエッジで別の処理や直結した子に読まれます。 | [DMA](https://github.com/kurochan001/lsi-verification-handbook/commit/bfa9e79f793166c1bccf81d2bd208592d728e8cc) |
+| [`KL-TB-022`](guide/KL-TB-022.md) | `$fopen` の成否を調べずにファイルを使用します。コンストラクタで開いたフィールドの同一クラス内での使用も調べます。分岐や他の手続き呼び出しをまたぐ追跡は控えます。 | [recorder](https://github.com/kurochan001/kirima-db/blob/f63a42f8ada315ab176bd36047e51a96472a99b1/samples/material/adder_tb.sv#L12-L34) |
+| [`KL-TB-023`](guide/KL-TB-023.md) | `initial` がエッジを待ってリセットをブロッキング代入で解除します。同じエッジでリセットを判定する処理と名前・極性を照合します。 | [W2](https://github.com/kurochan001/kirimasim-bench/blob/b7fa802500d20eff0cac44a2159b1ba0537c25d2/workloads/w2/tb.sv#L99-L114) · [SoC](https://github.com/kurochan001/kirimasim-riscv-soc/blob/82ec50df3fbcc0159a53683efae229df5a63685b/docs/PLAN.ja.md#L13-L16) |
+| [`KL-TB-024`](guide/KL-TB-024.md) | 親の単一の `initial` で、データの変化から基準エッジまでの時間が子の `$setup` より短くなっています。直結した 1 ビット変数、同じ時間尺度、定数の整数遅延が対象です。同時刻は除きます。 | [timing.sv](https://github.com/kurochan001/kirimasim-vscode/blob/3702485c3667a5ddff7551bec6cba7c36c3f84fa/test/fixtures/timing.sv#L3-L20) |
+| [`KL-TB-025`](guide/KL-TB-025.md) | `null` と生成済みハンドルの混在するストリームを全要素分の幅に格納します。固定配列の定数範囲も扱い、有効分だけを詰める場合は除きます。 | [slang](https://github.com/kurochan001/slang/commit/03ba71723e28c2addb445f2fe2e202a8455275a1) |
+| [`KL-UVM-022`](guide/KL-UVM-022.md) | `REG::` の `NO_REG_TESTS` を登録します。値が 0 でもリソースの存在で組込み試験が除外され得ます。単純なラッパーにも対応します。 | [UVM RAL](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-reg-sequences/README.ja.md#L107-L117) |
+| [`KL-UVM-023`](guide/KL-UVM-023.md) | `run_phase` の最後の定数回ループで期待値を追加し、キューが 2 件以上のしきい値に達したときだけ 1 件を取り出し、直後に `drop_objection(this)` します。 | [uvm-builder](https://github.com/kurochan001/kirimasim-uvm-builder/blob/0c47506153e4876ed7e070e41a543b56800827d1/docs/testbench.ja.md#L149-L189) |
+| [`KL-UVM-024`](guide/KL-UVM-024.md) | `fork` 内で同じシーケンサに異なる定数優先度を渡しています。直前に FIFO を設定した場合、または生成直後で既定の FIFO を確認できる場合に限ります。 | [UVM layering](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-layering/README.ja.md#L152-L161) |
+
+競合やセットアップ時間の助言は、静的に追える記述に限ります。実行順や物理タイミングは検証しません。UVM では別プロセスによる照合、条件付きの登録が実際に行われたか、実行時の仲裁設定は別途確認してください。
 
 <a name="experiments"></a>
 

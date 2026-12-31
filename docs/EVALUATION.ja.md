@@ -4,22 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## 全 127 規則の掲載例を確認した結果
+## 全 137 規則の掲載例を確認した結果
 
-2026-12-31 に [`311664d`](https://github.com/kurochan001/kirima-lint/tree/311664d5c7bab270b93756996c5854c45d525a8d)（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+2027-01-01、[`311d8a1`](https://github.com/kurochan001/kirima-lint/tree/311d8a1b950863a483702d636c1260843675876a) に今回の 10 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
 
-| ビルド | 検出例 127 件 | 対照例 127 件 | 既存の CTest |
+| ビルド | 検出例 137 件 | 対照例 137 件 | CTest |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 112） | すべて指摘なし | 71 / 71 合格 |
-| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 112） | すべて指摘なし | 71 / 71 合格 |
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 122） | すべて指摘なし | 76 / 76 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 122） | すべて指摘なし | 76 / 76 合格 |
 
-両構成で延べ 508 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+両構成で延べ 548 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
 
-### 追加 77 規則の評価資料
+Linux 上で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 448 テストを実行しました。slang-tidy なしの構成では CLI のソースに ASan と UBSan を適用し、同じビルド済みの slang をリンクしました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-最初の 50 規則に加えた 8 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。今回の掲載例の確認に、外部プロジェクトの再測定は含みません。
+### 追加 87 規則の評価資料
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 77 規則の掲載例を対象にした 8 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+最初の 50 規則に加えた 9 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+
+[ビルド](../README.ja.md#ビルドと実行)後、追加 87 規則の掲載例を対象にした 9 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -35,6 +37,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [DMA・レジスタ・集計・DPI-C](#template) | 9 | [検出条件](rules/README.ja.md#template) |
 | [UVM の設定・応答・レジスタ・記録](#kirima-uvm) | 12 | [検出条件](rules/README.ja.md#kirima-uvm) |
 | [連続要求・観測・テスト終了・AMS 連携](#series-verification) | 11 | [検出条件](rules/README.ja.md#series-verification) |
+| [加算器・同一エッジの競合・ファイル・タイミング・UVM](#verification) | 10 | [検出条件](rules/README.ja.md#verification) |
 
 <a name="earlier-trials"></a>
 
@@ -528,3 +531,43 @@ python3 tools/evaluate_series.py --binary build/kirima-lint
 履歴を別の場所に置く場合は `--repos` で親ディレクトリを指定します。W2 の修正とその親の両方が必要です。
 
 **既存入力への影響**　[同じ 2,040 ファイル・2,976 構成](#suite-pitfalls)で[変更前](https://github.com/kurochan001/kirima-lint/tree/7d4b4c7406985994576f34e43f5a161a82e8b7ec)と比べ、既定と従来の `*-pitfalls.toml` の終了値、規則 ID、行、重大度、`fingerprint` がすべて一致しました。未完了は従来どおり 6 構成です。`rtl-series.toml` または `tb-series.toml` を適用すると、新規則は 9 ファイルで計 15 件（`KL-SVA-013` が 1 件、`014` が 9 件、`016` が 5 件）を報告し、終了値は変わりませんでした。意図的に境界を試す入力を含むため、15 件を不具合数には換算しません。AMS 設定はこの一括評価の対象外です。
+
+<a name="verification"></a>
+
+## 加算器、競合、タイミング、UVM の静的解析
+
+[10 規則の検出条件と参照元](rules/README.ja.md#verification) · [固定版での比較](../tools/evaluate_verification.py) · [実 UVM の対照試験](../tools/evaluate_verification_uvm.py)
+
+2027-01-01 に 4 リポジトリの固定版で 16 構成を解析し、UVM パッケージを指定してさらに 2 構成を確認しました。表は対象規則の件数です。シミュレーションは実施していません。
+
+| 入力 | 規則 | 確認結果 |
+|---|---|---|
+| kirima-db の加算器 | `KL-RTL-053` | 8 ビットの加算結果を 9 ビットに広げる 6 行目で 1 件。`adder_fixed.sv` は 0 件 |
+| 幅変換・DMA・ディスクリプター DMA | `KL-TB-021` | [aabb243](https://github.com/kurochan001/lsi-verification-handbook/tree/aabb243ffcc5ae33b3bd06cc387a39840b5c3056) では幅変換 1 件。`STALL_PERIOD=0` で通常 DMA は 0 件、ディスクリプター DMA は 1 件。`2` では順に 1 件と 2 件。重複を除くと 4 か所。[bfa9e79](https://github.com/kurochan001/lsi-verification-handbook/commit/bfa9e79f793166c1bccf81d2bd208592d728e8cc) は 5 構成すべて 0 件 |
+| kirimasim-bench の W2 | `KL-TB-023` | `tb.sv` の 101 行目に 1 件。解除前の待ちを立ち下がりに変更すると 0 件。CPU 部分はポート宣言のみ |
+| kirimasim-vscode の timing.sv | `KL-TB-024` | 4 → 5 ns と 10 → 11 ns は要求 3 ns に対して各 1 ns。16・19 行目の 2 件が、待ち時間を 3 ns に変えると 0 件 |
+| kirima-db の UVM レコーダー | `KL-TB-022` | `adder_tb.sv` の 16 行目に 1 件。複数のメソッドから使われる同じファイルのオープンを一度だけ報告 |
+| handbook の [reg_seq_pkg.sv](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-reg-sequences/tb/reg_seq_pkg.sv#L235-L239) | `KL-UVM-022` | SCRATCH と STATUS の一括除外を 235・236 行目で検出。237〜239 行目の個別除外は対象外 |
+
+別に [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) を `UVM_NO_DPI` で読み込み、リソースの直接登録とラッパー経由の登録、期待値の取り残し、FIFO 仲裁の 4 例を調べました。`KL-UVM-022`〜`024` は検出例で各 1 件、対照例 4 件とライブラリ内では 0 件でした。`KL-RTL-054` と `KL-TB-025` はそれぞれ [Z の保持](rules/guide/KL-RTL-054.md)と [null の扱い](rules/guide/KL-TB-025.md)の最小例で確認しました。
+
+**既存規則への影響**　[2,040 ファイルの 2,976 構成](#suite-pitfalls)で、既定設定および既存の `rtl-series.toml`・`tb-series.toml` を [311d8a1](https://github.com/kurochan001/kirima-lint/tree/311d8a1b950863a483702d636c1260843675876a) と比較しました。終了値、規則 ID、行、重大度、`fingerprint` は全件一致し、従来からの解析未完了は 6 構成でした。新しい設定例で増えたのは [test_array_nba_part_select_index.sv](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch7/test_array_nba_part_select_index.sv#L66) と [test_always_ff_corner.sv](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_always_ff_corner.sv#L238) の `KL-TB-023` 各 1 件です。いずれも立ち上がり待ち直後の `rst_n = 1` です。終了値に変化はなく、実行時の不具合の有無は未判定です。
+
+**再現手順**　ビルド後に最初のコマンドだけで今回追加した 5 組のテストを実行できます。固定版の比較には次の 4 リポジトリの履歴を使います。既に取得済みの場合はクローンを省略し、親ディレクトリを変えるときは `--repos` を指定します。
+
+```sh
+ctest --test-dir build -R '^(verify_|verification_guides)' --output-on-failure
+for repo in kirima-db kirimasim-bench kirimasim-vscode lsi-verification-handbook
+do
+  git clone "https://github.com/kurochan001/$repo.git" "../$repo"
+done
+python3 tools/evaluate_verification.py --binary build/kirima-lint
+```
+
+実 UVM を使う場合は、配布アーカイブ（SHA-256 `4664ac015f23c72106dd785906aa874d70932ea63f74b85de1e32fa5339c15eb`）を展開し、`uvm_pkg.sv` のあるディレクトリを指定します。次の 1 本目が表の全 18 構成、2 本目が検出例と対照例の計 8 例です。
+
+```sh
+src=../1800.2-2020.3.2/src
+python3 tools/evaluate_verification.py --binary build/kirima-lint --uvm-src "$src"
+python3 tools/evaluate_verification_uvm.py --binary build/kirima-lint --uvm-src "$src"
+```

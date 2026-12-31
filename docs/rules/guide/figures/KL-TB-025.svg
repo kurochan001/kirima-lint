@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc" width="960" height="280" viewBox="0 0 960 280">
+  <title id="title">KL-TB-025　空の要素にも固定の位置が必要か</title>
+  <desc id="desc">空きを飛ばす → p[0] は 8 bit → p[1] は 0 bit → 合計 16 bit。全要素を生成 → p[0] は 8 bit → p[1] は 8 bit → 合計 24 bit。どちらの行でも p[2] は 8 ビットを出します。</desc>
+  <style>text { font-family: Arial,"Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif }</style>
+  <rect x="1" y="1" width="958" height="278" rx="13" fill="#fafcfe" stroke="#c8d5df"/>
+  <text x="27" y="39" font-size="23" text-anchor="start" fill="#193852" font-weight="600">空の要素にも固定の位置が必要か</text>
+  <text x="930" y="39" font-size="17" text-anchor="end" fill="#425b73" font-weight="600">KL-TB-025</text>
+  <text x="25" y="100" font-size="18" text-anchor="start" fill="#193852" font-weight="600">空きを飛ばす</text>
+  <rect x="186" y="67" width="222" height="54" rx="9" fill="#ebf2fa" stroke="#b4cae0"/>
+  <text x="297" y="101" font-size="20" text-anchor="middle" fill="#173b5d" font-weight="600">p[0] は 8 bit</text>
+  <path d="M414 94 h21 m-6 -6 l6 6 -6 6" fill="none" stroke="#60778d" stroke-width="2"/>
+  <rect x="442" y="67" width="222" height="54" rx="9" fill="#ebf2fa" stroke="#b4cae0"/>
+  <text x="553" y="101" font-size="20" text-anchor="middle" fill="#173b5d" font-weight="600">p[1] は 0 bit</text>
+  <path d="M670 94 h21 m-6 -6 l6 6 -6 6" fill="none" stroke="#60778d" stroke-width="2"/>
+  <rect x="698" y="67" width="222" height="54" rx="9" fill="#fff1db" stroke="#dbb46a"/>
+  <text x="809" y="101" font-size="20" text-anchor="middle" fill="#813f10" font-weight="600">合計 16 bit</text>
+  <text x="25" y="179" font-size="18" text-anchor="start" fill="#193852" font-weight="600">全要素を生成</text>
+  <rect x="186" y="146" width="222" height="54" rx="9" fill="#ebf2fa" stroke="#b4cae0"/>
+  <text x="297" y="180" font-size="20" text-anchor="middle" fill="#173b5d" font-weight="600">p[0] は 8 bit</text>
+  <path d="M414 173 h21 m-6 -6 l6 6 -6 6" fill="none" stroke="#60778d" stroke-width="2"/>
+  <rect x="442" y="146" width="222" height="54" rx="9" fill="#ebf2fa" stroke="#b4cae0"/>
+  <text x="553" y="180" font-size="20" text-anchor="middle" fill="#173b5d" font-weight="600">p[1] は 8 bit</text>
+  <path d="M670 173 h21 m-6 -6 l6 6 -6 6" fill="none" stroke="#60778d" stroke-width="2"/>
+  <rect x="698" y="146" width="222" height="54" rx="9" fill="#e0f5ef" stroke="#84cdb8"/>
+  <text x="809" y="180" font-size="20" text-anchor="middle" fill="#0d5a4b" font-weight="600">合計 24 bit</text>
+  <text x="29" y="249" font-size="18" text-anchor="start" fill="#354e62" font-weight="400">どちらの行でも p[2] は 8 ビットを出します。</text>
+</svg>

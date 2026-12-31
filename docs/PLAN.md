@@ -2,7 +2,7 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Development build `0.1.0-dev` · 2026-12-31 · Guide examples verified at [`311664d`](https://github.com/kurochan001/kirima-lint/tree/311664d5c7bab270b93756996c5854c45d525a8d)**
+**Development build `0.1.0-dev` · 2027-01-01 · [Guide validation](EVALUATION.md#guide-checks)**
 
 kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and SystemVerilog verification code. It flags code that compiles but may behave differently from what the author intended. See the [build instructions](../README.md) and [rule specifications](rules/README.md).
 
@@ -10,7 +10,7 @@ kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and Syst
 
 ## Current implementation and next checks
 
-The [127 rules](rules/README.md#rule-index) include eight defaults, 116 individually selectable checks and three synthesis checks. See the [19 configurations](CONFIG.md#check-sets) and [example validation results](EVALUATION.md#guide-checks).
+The [137 rules](rules/README.md#rule-index) include eight defaults, 126 individually selectable checks and three synthesis checks. See the [21 configurations](CONFIG.md#check-sets) and [example validation results](EVALUATION.md#guide-checks).
 
 **RTL follow-up**　[Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) tracks the two misses from [the completed review in #1](https://github.com/kurochan001/kirima-lint/issues/1). The proposed extensions cover [bus transfers in multi-assignment blocks](rules/guide/KL-RTL-017.md) and [reconvergence after masking](rules/guide/KL-RTL-020.md). Both patterns remain outside current detection.
 
@@ -134,7 +134,7 @@ We reran the four examples individually with the CLI using slang `9ab65473`. The
 
 ## 4. Scope and candidate extensions
 
-The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 127 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 137 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
 
 Eleven [checks from kirimasim-tests](rules/README.md#suite-pitfalls) are available individually or in two configurations. The [RTL set](../examples/rtl-pitfalls.toml) covers unpacked array order and carry loss in a concatenation. The [testbench set](../examples/tb-pitfalls.toml) covers process handles, associative array traversal, reduction widths, distribution weights, constraint arithmetic, one-hot checks, deferred assertion actions, transition bins and toggle measurement. Review intentional uses on real projects before enabling these checks by default.
 
@@ -151,6 +151,8 @@ Added [nine checks from the UVM template](rules/README.md#template) and extended
 Added [twelve checks from Kirima UVM](rules/README.md#kirima-uvm) covering configuration names, responses, register accesses and recording. The [evaluation](EVALUATION.md#kirima-uvm) separates the upstream simulation results from static analysis with two libraries.
 
 Added [eleven checks from six projects](rules/README.md#series-verification). The [evaluation](EVALUATION.md#series-verification) includes W2 before and after its fix and controls that vary one condition at a time.
+
+Added [two RTL, five TB and three UVM checks](rules/README.md#verification). The [evaluation](EVALUATION.md#verification) compares revisions of an adder, a width converter and DMA examples and checks UVM examples and controls with the Accellera package.
 
 For future candidates, compare [closed kirimasim bugs](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) with their regression tests. Separate simulator defects from source patterns a designer can review. Check existing slang and kirima-lint diagnostics and provide a minimal example and a closely matched control for each new candidate.
 

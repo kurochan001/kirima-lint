@@ -2,15 +2,15 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 127 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 137 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 127 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 137 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 116 checks can be selected individually, 49 for RTL and 67 for TB. See the [19 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 126 checks can be selected individually, 51 for RTL and 75 for TB. See the [21 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -35,6 +35,8 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [Bit dependencies and consecutive requests](#series-verification) | `KL-RTL-051`–`052` | [RTL](../../examples/rtl-series.toml) |
 | [Verification and run control](#series-verification) | `KL-COV-009`–`010`, `KL-SVA-013`–`016`, `KL-TB-019`–`020` | [TB](../../examples/tb-series.toml) |
 | [AMS bridge](#series-verification) | `KL-AMS-001` | [TB for AMS](../../examples/tb-ams.toml) |
+| [Carry loss and high impedance](#verification) | `KL-RTL-053`–`054` | [RTL](../../examples/rtl-verification.toml) |
+| [Races, file I/O, timing, streams and UVM](#verification) | `KL-TB-021`–`025`, `KL-UVM-022`–`024` | [TB](../../examples/tb-verification.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -557,6 +559,29 @@ All checks are opt-in advice. For example, use `--profile tb --check KL-SVA-014`
 `KL-RTL-051` bounds bit expansion at module scope and skips dynamic indexing and cross-hierarchy paths. `052` expects W2-style request, grant and response-valid names and branches. Use it where consecutive requests can be accepted and each acceptance requires a response.
 
 `KL-SVA-015` cannot establish the environment's constraints. `016` compares bound expression trees and can miss logically equivalent forms. `KL-TB-019` does not follow initialization through other processes or tasks. `KL-AMS-001` does not read the netlist or `+ams_scope`.
+
+<a name="verification"></a>
+
+## RTL values, testbench stimulus and UVM checking and arbitration
+
+[Trials and reproduction](../EVALUATION.md#verification) · [Two RTL checks](../../examples/rtl-verification.toml) · [Eight TB and UVM checks](../../examples/tb-verification.toml)
+
+All ten checks are optional advisories. A `KL-RTL-053` finding merged with a width expansion warning retains warning severity. The sources include working examples and plans. W2 provides the reset example. The SoC link gives planning context only.
+
+| Guide (Japanese) | What to review | Source |
+|---|---|---|
+| [`KL-RTL-053`](guide/KL-RTL-053.md) | Two unsigned operands are added into a narrow intermediate that is widened later. Excludes self-addition, part selects and multiple writers. | [adder.sv](https://github.com/kurochan001/kirima-db/blob/f63a42f8ada315ab176bd36047e51a96472a99b1/samples/material/adder.sv#L3-L6) |
+| [`KL-RTL-054`](guide/KL-RTL-054.md) | A dynamic conditional with an all-Z literal branch drives a two-state destination. Explicit casts to two-state values are excluded. | [kirimaspice](https://github.com/kurochan001/kirimaspice/blob/7c84adfe675edef0506dd88106bfdd05e919edf7/docs/MIXED_SIGNAL.ja.md#L77-L90) |
+| [`KL-TB-021`](guide/KL-TB-021.md) | A blocking update propagates through one to three undelayed assignments to another process or a directly connected child sampling on the same edge. | [DMA](https://github.com/kurochan001/lsi-verification-handbook/commit/bfa9e79f793166c1bccf81d2bd208592d728e8cc) |
+| [`KL-TB-022`](guide/KL-TB-022.md) | A file operation uses an unchecked `$fopen` result. Includes a constructor opening a field used by a method of the same class. Branches and intervening user calls stop tracking. | [recorder](https://github.com/kurochan001/kirima-db/blob/f63a42f8ada315ab176bd36047e51a96472a99b1/samples/material/adder_tb.sv#L12-L34) |
+| [`KL-TB-023`](guide/KL-TB-023.md) | An `initial` block waits for an edge and releases reset with a blocking assignment. The check matches reset name and polarity to a test on that same edge. | [W2](https://github.com/kurochan001/kirimasim-bench/blob/b7fa802500d20eff0cac44a2159b1ba0537c25d2/workloads/w2/tb.sv#L99-L114) · [SoC](https://github.com/kurochan001/kirimasim-riscv-soc/blob/82ec50df3fbcc0159a53683efae229df5a63685b/docs/PLAN.ja.md#L13-L16) |
+| [`KL-TB-024`](guide/KL-TB-024.md) | The interval from a data change to the reference edge falls short of a child’s `$setup` limit. Requires direct one-bit connections, matching timescales and integer delays in one parent `initial` block. Simultaneous events are excluded. | [timing.sv](https://github.com/kurochan001/kirimasim-vscode/blob/3702485c3667a5ddff7551bec6cba7c36c3f84fa/test/fixtures/timing.sv#L3-L20) |
+| [`KL-TB-025`](guide/KL-TB-025.md) | A stream mixes live and null class handles while the destination reserves space for every slot. Includes constant ranges of fixed arrays. Packing only live bits is excluded. | [slang](https://github.com/kurochan001/slang/commit/03ba71723e28c2addb445f2fe2e202a8455275a1) |
+| [`KL-UVM-022`](guide/KL-UVM-022.md) | A `NO_REG_TESTS` resource under `REG::` can exclude built-in tests by its presence even if its value is zero. Includes simple forwarding helpers. | [UVM RAL](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-reg-sequences/README.ja.md#L107-L117) |
+| [`KL-UVM-023`](guide/KL-UVM-023.md) | The final fixed-count loop in `run_phase` pushes an expected item and pops one only at a queue threshold of two or more. A call to `drop_objection(this)` follows immediately. | [uvm-builder](https://github.com/kurochan001/kirimasim-uvm-builder/blob/0c47506153e4876ed7e070e41a543b56800827d1/docs/testbench.ja.md#L149-L189) |
+| [`KL-UVM-024`](guide/KL-UVM-024.md) | Concurrent sequences specify different constant priorities on one sequencer. The check requires an explicit FIFO selection immediately before the fork or a fresh sequencer with a known FIFO default. | [UVM layering](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-layering/README.ja.md#L152-L161) |
+
+Race and setup findings cover statically traceable code. They do not establish a simulation order or verify physical timing. For UVM, separately verify concurrent queue drains, conditional resource registration and any run-time arbitration changes.
 
 <a name="experiments"></a>
 
