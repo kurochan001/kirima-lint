@@ -398,3 +398,57 @@ python3 tools/evaluate_template.py --binary build/kirima-lint --jobs 4 \
 [ビルド構成](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/tb/sim.toml)から `cmd_dma`（2 キュー）、1・3・4 キュー、DUT の既定値を使う構成を選び、`mixed`、`tb_top`、`1ns/1ps` で解析しました。各構成とも RTL 15、TB 60、外部 UVM 170 ファイルです。パッチは一時ディレクトリで 1 件ずつ適用し、解析後に元に戻します。今回シミュレーションやフォーマル検証は再実行していません。
 
 `--previous /path/to/kirima-lint` を付けると 5 構成で既定の診断を比較できます。[8d6db5f](https://github.com/kurochan001/kirima-lint/commit/8d6db5f8da6b01d531a7d3fecfdee2312e2562e1) と各構成で終了値 1、プロジェクト 1,438 件、外部 1,147 件の診断が一致しました。[DDR の比較](#ddr)と同じく、外部 `slang/dynamic-cast-const` の付加情報 `originalDiagnostics` だけを比較から除いています。
+
+<a name="kirima-uvm"></a>
+
+## Kirima UVM の検証結果から得た 12 規則
+
+[規則と根拠](rules/README.ja.md#kirima-uvm) · [設定例](../examples/tb-kirima-uvm.toml) · [評価スクリプト](../tools/evaluate_uvm.py)
+
+**元のシミュレーション結果**　[kirima-uvm の記録](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/docs/fix-build.ja.md)では、2026-12-25 に kirimasim 0.7.0、macOS arm64、`UVM_NO_DPI` で 2,829 本を実行し、期待値と一致したのは Accellera 版が 2,314 本、修正版が 2,620 本でした。各修正の検証記録を読み、呼び出し側で値や順序を確認できるものを選びました。例えば、[簡易パターン](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob-plus.ja.md)の `a+b` と `aXb` が一致するかどうかはライブラリによって変わります。
+
+**今回の静的解析**　両ライブラリで、[kirima-uvm の検証例](https://github.com/kurochan001/kirima-uvm/tree/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks)から 11 ファイル 31 か所、[kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/a9b38f1cc50f154e2e81556649047c0cbcd8f90a/tests)から 22 ファイル 31 か所に助言が出ました。規則と位置は両版で同じです。12 規則すべてについて少なくとも 1 か所を実際のコードで確認しました。元のシミュレーションは再実行していません。
+
+| 入力 | Accellera 2020.3.2 で解析完了 | [Kirima v2020.3.2-1](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a9b38f1cc50f154e2e81556649047c0cbcd8f90a/third_party/kirima-uvm-fix.lock) 修正モードで解析完了 |
+|---|---:|---:|
+| `checks/*.sv`、検証例ごとの切り替えなし | 84 / 95 | 95 / 95 |
+| 上の未完了分で公式版向けの分岐を指定 | 9 / 9、追加の指摘 0 | 対象外 |
+| 2,829 本から関連する名前を含む候補を抽出 | 311 / 311 | 311 / 311 |
+
+公式版では計 93 本が解析できました。残る [core_service_controls.sv](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/core_service_controls.sv) と [printed_names_controls.sv](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/printed_names_controls.sv) は公式版で拒否されることを明記した例です。未完了は無指摘として扱いません。
+
+| 規則 | 検証例の箇所数 | 311 本の箇所数 | 指摘の例 |
+|---|---:|---:|---|
+| [`KL-UVM-010`](rules/guide/KL-UVM-010.md) | 12 | 1 | [`config_field_controls.sv:34`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/config_field_controls.sv#L34) |
+| [`KL-UVM-011`](rules/guide/KL-UVM-011.md) | 2 | 2 | [`glob_literal_controls.sv:47`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob_literal_controls.sv#L47) |
+| [`KL-UVM-012`](rules/guide/KL-UVM-012.md) | 0 | 8 | [`test_is_match_plus_requires_at_least_one_character.sv:32`](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a9b38f1cc50f154e2e81556649047c0cbcd8f90a/tests/uF/test_is_match_plus_requires_at_least_one_character.sv#L32) |
+| [`KL-UVM-013`](rules/guide/KL-UVM-013.md) | 1 | 13 | [`base_policy_controls.sv:150`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/base_policy_controls.sv#L150) |
+| [`KL-UVM-014`](rules/guide/KL-UVM-014.md) | 1 | 3 | [`response_queue_controls.sv:76`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response_queue_controls.sv#L76) |
+| [`KL-UVM-015`](rules/guide/KL-UVM-015.md) | 1 | 1 | [`response_queue_controls.sv:93`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response_queue_controls.sv#L93) |
+| [`KL-UVM-016`](rules/guide/KL-UVM-016.md) | 2 | 0 | [`frontdoor_clear_controls.sv:70`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/frontdoor_clear_controls.sv#L70) |
+| [`KL-UVM-017`](rules/guide/KL-UVM-017.md) | 2 | 0 | [`endian_controls.sv:72`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/endian_controls.sv#L72) |
+| [`KL-UVM-018`](rules/guide/KL-UVM-018.md) | 2 | 0 | [`ral_bus_controls.sv:35`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/ral_bus_controls.sv#L35) |
+| [`KL-UVM-019`](rules/guide/KL-UVM-019.md) | 1 | 1 | [`ral_item_controls.sv:55`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/ral_item_controls.sv#L55) |
+| [`KL-UVM-020`](rules/guide/KL-UVM-020.md) | 6 | 2 | [`queue_empty_controls.sv:37`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/queue_empty_controls.sv#L37) |
+| [`KL-UVM-021`](rules/guide/KL-UVM-021.md) | 1 | 0 | [`tr_state_controls.sv:118`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr_state_controls.sv#L118) |
+
+`012` の[検証例](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/base_event_controls.sv#L113-L118)はループの変数を渡すため、定数限定の検査では指摘しません。表の試験集の例は同じ条件を直接書いています。試験集のうち 8 ファイル 12 か所は[過去の失敗一覧](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/docs/failures.csv)の 6 グループ（L036、L040、L041、L098、L136、L157）とファイル名が一致しました。境界を意図的に試すコードを含むため、指摘数はバグ数や失敗原因の特定数を表しません。
+
+### 再現方法
+
+ビルド後、隣に 2 つの新規作業ディレクトリを作れる場所で実行します。`--kirima-uvm` を省くと[従来の 7 規則の評価](#uvm-contracts)に戻ります。
+
+```sh
+git clone https://github.com/kurochan001/kirima-uvm.git ../kirima-uvm
+git -C ../kirima-uvm checkout --detach 9c4ed797e6c548fa7c8fb445095e44477062c0c8
+git clone https://github.com/kurochan001/kirimasim-uvm-tests.git ../kirimasim-uvm-tests
+git -C ../kirimasim-uvm-tests checkout --detach a9b38f1cc50f154e2e81556649047c0cbcd8f90a
+(cd ../kirimasim-uvm-tests && python3 tools/fetch_uvm.py &&
+  python3 tools/fetch_uvm.py --lock third_party/kirima-uvm-fix.lock)
+python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --kirima-uvm ../kirima-uvm \
+  --binary build/kirima-lint --jobs 5 > kirima-uvm-evaluation.json
+```
+
+両版に `UVM_NO_DPI`、修正版だけに `KIRIMA_UVM_FIX_ALL` を指定します。試験集での文字列検索は候補選びに限ります。コメントを含み、マクロ展開後に現れる名前などを見落とし得ます。24 本ずつ解析し、未完了の組を分割します。`controls` と `suite` には規則・スコープ・パス・行・列で重複を除いた箇所を記録し、`officialVariants` に再試行のマクロと結果を分けて保存します。
+
+[既存の 2,040 ファイル・2,976 構成](#suite-pitfalls)でも、[変更前](https://github.com/kurochan001/kirima-lint/tree/47733f3f7b5aab0840350ccb3a5a478e37955272)と既定および従来の `*-pitfalls.toml` 設定を比較しました。終了値、規則 ID、行、重大度、`fingerprint` はすべて一致し、既定での未完了 6 構成も変わりませんでした。

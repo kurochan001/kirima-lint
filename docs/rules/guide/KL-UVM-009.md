@@ -67,4 +67,4 @@ IEEE 1800.2-2020 E.8.1 節 · [実 UVM での確認](../../EVALUATION.ja.md#uvm-
 
 ---
 
-[← KL-UVM-008](KL-UVM-008.md) · [索引](README.md) · [KL-SVA-001 →](KL-SVA-001.md)
+[← KL-UVM-008](KL-UVM-008.md) · [索引](README.md) · [KL-UVM-010 →](KL-UVM-010.md)

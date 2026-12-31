@@ -43,12 +43,15 @@ void usage() {
                                 KL-RTL-033 through KL-RTL-038 review code coverage
                                 KL-RTL-039 through KL-RTL-044 check slices, priority and AXI signals
                                 KL-RTL-045 through KL-RTL-050 check masks, addresses and registers
-                           tb: KL-TB-004 through KL-TB-018, KL-UVM-001 through KL-UVM-009,
+                           tb: KL-TB-004 through KL-TB-018, KL-UVM-001 through KL-UVM-021,
                                KL-RAND-003, KL-RAND-004, KL-SVA-001 through KL-SVA-012,
                                KL-COV-001 through KL-COV-008
                                KL-COV-007 and KL-COV-008 review coverage accounting
                                KL-TB-018 targets DPI-C array slices on kirimasim 0.7.4
                                KL-TB-014 through KL-TB-017 check time calculations and decisions
+                               KL-UVM-010 through KL-UVM-012 review patterns and config fields
+                               KL-UVM-013 through KL-UVM-015 review reporting and response settings
+                               KL-UVM-016 through KL-UVM-021 review RAL and object state
                                KL-SVA-012 targets the formal fork with svlang 6c25f24
   --time-order FILE        Compare delay scales with the same files reordered
                            (implies --check KL-TB-008, tb only)
@@ -305,7 +308,9 @@ void parse(Options &o, const Strings &args) {
             "KL-UVM-006", "KL-UVM-007", "KL-UVM-008", "KL-UVM-009",  "KL-SVA-005",  "KL-SVA-006",
             "KL-SVA-007", "KL-SVA-008", "KL-SVA-009", "KL-SVA-010",  "KL-SVA-011",  "KL-SVA-012",
             "KL-COV-004", "KL-COV-005", "KL-COV-006", "KL-TB-014",   "KL-TB-015",   "KL-TB-016",
-            "KL-TB-017",  "KL-TB-018",  "KL-COV-007", "KL-COV-008"};
+            "KL-TB-017",  "KL-TB-018",  "KL-COV-007", "KL-COV-008",  "KL-UVM-010",  "KL-UVM-011",
+            "KL-UVM-012", "KL-UVM-013", "KL-UVM-014", "KL-UVM-015",  "KL-UVM-016",  "KL-UVM-017",
+            "KL-UVM-018", "KL-UVM-019", "KL-UVM-020", "KL-UVM-021"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

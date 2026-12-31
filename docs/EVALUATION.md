@@ -398,3 +398,57 @@ python3 tools/evaluate_template.py --binary build/kirima-lint --jobs 4 \
 We used `cmd_dma` (two queues), one, three, four and the DUT default from the [build manifest](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/tb/sim.toml) under `mixed`, `tb_top` and `1ns/1ps`. Each build read 15 RTL, 60 TB and 170 external UVM files. Each worker applies a single patch in a temporary directory and restores the original file after analysis. We did not rerun simulation or formal verification.
 
 Add `--previous /path/to/kirima-lint` to compare the five default builds. Each matched [8d6db5f](https://github.com/kurochan001/kirima-lint/commit/8d6db5f8da6b01d531a7d3fecfdee2312e2562e1) with exit code 1, 1,438 project findings and 1,147 external findings. As in the [DDR comparison](#ddr), only `originalDiagnostics` on external `slang/dynamic-cast-const` findings are omitted from this comparison.
+
+<a name="kirima-uvm"></a>
+
+## Twelve checks from Kirima UVM verification
+
+[Rules and evidence](rules/README.md#kirima-uvm) · [Configuration](../examples/tb-kirima-uvm.toml) · [Evaluation script](../tools/evaluate_uvm.py)
+
+**Upstream simulation.** [Kirima UVM reports](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/docs/fix-build.md) 2,314 matches with Accellera and 2,620 in fix mode across 2,829 tests on 2026-12-25 with kirimasim 0.7.0, macOS arm64 and `UVM_NO_DPI`. We selected cases where the caller's values or ordering expose a portability risk. For example, [the pattern `a+b`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob-plus.md) can match `aXb` in one configuration and miss it in another.
+
+**Static analysis here.** With each library, the checks identified 31 sites in 11 files under [kirima-uvm checks](https://github.com/kurochan001/kirima-uvm/tree/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks) and 31 sites in 22 files in [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/a9b38f1cc50f154e2e81556649047c0cbcd8f90a/tests). The rule IDs and locations agreed across libraries. All twelve checks triggered in real code. We did not rerun the simulations.
+
+| Input | Complete with Accellera 2020.3.2 | Complete with [Kirima v2020.3.2-1](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a9b38f1cc50f154e2e81556649047c0cbcd8f90a/third_party/kirima-uvm-fix.lock) in fix mode |
+|---|---:|---:|
+| `checks/*.sv` without control-specific macros | 84 / 95 | 95 / 95 |
+| Incomplete controls with an upstream alternative for Accellera | 9 / 9, no additional sites | N/A |
+| Candidate files selected by name from 2,829 tests | 311 / 311 | 311 / 311 |
+
+In total 93 controls compiled with Accellera. The two remaining controls, [core_service_controls.sv](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/core_service_controls.sv) and [printed_names_controls.sv](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/printed_names_controls.sv), explicitly expect rejection by the official release. Incomplete runs do not count as clean.
+
+| Rule | Control sites | Sites in 311 candidates | Example |
+|---|---:|---:|---|
+| [`KL-UVM-010`](rules/guide/KL-UVM-010.md) | 12 | 1 | [`config_field_controls.sv:34`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/config_field_controls.sv#L34) |
+| [`KL-UVM-011`](rules/guide/KL-UVM-011.md) | 2 | 2 | [`glob_literal_controls.sv:47`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob_literal_controls.sv#L47) |
+| [`KL-UVM-012`](rules/guide/KL-UVM-012.md) | 0 | 8 | [`test_is_match_plus_requires_at_least_one_character.sv:32`](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a9b38f1cc50f154e2e81556649047c0cbcd8f90a/tests/uF/test_is_match_plus_requires_at_least_one_character.sv#L32) |
+| [`KL-UVM-013`](rules/guide/KL-UVM-013.md) | 1 | 13 | [`base_policy_controls.sv:150`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/base_policy_controls.sv#L150) |
+| [`KL-UVM-014`](rules/guide/KL-UVM-014.md) | 1 | 3 | [`response_queue_controls.sv:76`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response_queue_controls.sv#L76) |
+| [`KL-UVM-015`](rules/guide/KL-UVM-015.md) | 1 | 1 | [`response_queue_controls.sv:93`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response_queue_controls.sv#L93) |
+| [`KL-UVM-016`](rules/guide/KL-UVM-016.md) | 2 | 0 | [`frontdoor_clear_controls.sv:70`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/frontdoor_clear_controls.sv#L70) |
+| [`KL-UVM-017`](rules/guide/KL-UVM-017.md) | 2 | 0 | [`endian_controls.sv:72`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/endian_controls.sv#L72) |
+| [`KL-UVM-018`](rules/guide/KL-UVM-018.md) | 2 | 0 | [`ral_bus_controls.sv:35`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/ral_bus_controls.sv#L35) |
+| [`KL-UVM-019`](rules/guide/KL-UVM-019.md) | 1 | 1 | [`ral_item_controls.sv:55`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/ral_item_controls.sv#L55) |
+| [`KL-UVM-020`](rules/guide/KL-UVM-020.md) | 6 | 2 | [`queue_empty_controls.sv:37`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/queue_empty_controls.sv#L37) |
+| [`KL-UVM-021`](rules/guide/KL-UVM-021.md) | 1 | 0 | [`tr_state_controls.sv:118`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr_state_controls.sv#L118) |
+
+The [control for `012`](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/base_event_controls.sv#L113-L118) passes an array element indexed by a loop variable. The rule requires a constant, as in the linked suite example. Twelve sites in eight suite files matched filenames in six groups of the [upstream failure ledger](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/docs/failures.csv) (L036, L040, L041, L098, L136 and L157). Tests intentionally exercise boundaries. Counts measure sites to review, without establishing a defect or the cause of any failure.
+
+### Reproduction
+
+Run after building, with room for two fresh sibling checkouts. Omitting `--kirima-uvm` selects the [earlier seven-check evaluation](#uvm-contracts).
+
+```sh
+git clone https://github.com/kurochan001/kirima-uvm.git ../kirima-uvm
+git -C ../kirima-uvm checkout --detach 9c4ed797e6c548fa7c8fb445095e44477062c0c8
+git clone https://github.com/kurochan001/kirimasim-uvm-tests.git ../kirimasim-uvm-tests
+git -C ../kirimasim-uvm-tests checkout --detach a9b38f1cc50f154e2e81556649047c0cbcd8f90a
+(cd ../kirimasim-uvm-tests && python3 tools/fetch_uvm.py &&
+  python3 tools/fetch_uvm.py --lock third_party/kirima-uvm-fix.lock)
+python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --kirima-uvm ../kirima-uvm \
+  --binary build/kirima-lint --jobs 5 > kirima-uvm-evaluation.json
+```
+
+Both libraries use `UVM_NO_DPI`. Only the fix build adds `KIRIMA_UVM_FIX_ALL`. Text search only selects suite candidates. It includes comments and can miss names introduced by macros. The driver analyzes batches of 24 and splits incomplete batches. The `controls` and `suite` groups record sites deduplicated by rule, scope, path, line and column. `officialVariants` records the retry macros and results separately.
+
+We also compared the [existing 2,040 files in 2,976 configurations](#suite-pitfalls) against the [previous revision](https://github.com/kurochan001/kirima-lint/tree/47733f3f7b5aab0840350ccb3a5a478e37955272) with both defaults and the existing `*-pitfalls.toml` settings. Exit codes, IDs, lines, severity and fingerprints were identical, including the six previously incomplete default runs.

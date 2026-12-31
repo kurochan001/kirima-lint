@@ -20,7 +20,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 104 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 116 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -176,11 +176,21 @@ build/kirima-lint --config examples/tb-template.toml coverage.sv
 
 9 番目の [DPI-C の互換性検査](examples/tb-template-074.toml)は kirimasim 0.7.4 向けです。すべて既定では無効の助言です。[5 構成と 40 件の変異での評価](docs/EVALUATION.ja.md#template)では、既存のクリア優先度とカウンタの検査も併用しています。
 
+### kirima-uvm の検証から得た 12 規則
+
+[設定・応答・レジスタ・記録の検査](docs/rules/README.ja.md#kirima-uvm)は、ライブラリを切り替えたときに動作が変わり得る箇所を示します。たとえば `set_show_max(0)` は Accellera UVM 2020.3.2 では不一致をすべて表示し、Kirima UVM の修正モードでは個別の表示を抑えます。どちらも比較結果は別に確認する必要があります。
+
+```sh
+build/kirima-lint --config examples/tb-kirima-uvm.toml --lang ja -f tb.f
+```
+
+`tb.f` に UVM のパッケージ、インクルード検索先と検査対象を含めます。全件が選択式の助言です。1 件ずつ調べるには `--profile tb --check KL-UVM-013` のように指定します。[設定例](examples/tb-kirima-uvm.toml) · [両ライブラリでの評価](docs/EVALUATION.ja.md#kirima-uvm)
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 104 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 116 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

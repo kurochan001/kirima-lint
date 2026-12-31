@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 104 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 116 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 104 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 116 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -29,6 +29,7 @@ Version `0.1.0-dev` defines 104 rule IDs. The CLI also reports slang diagnostics
 | [UNR and coverage](#unr-coverage) | `KL-RTL-033`–`038`, `KL-COV-004`–`006` | [RTL](../../examples/rtl-unr.toml) or [TB](../../examples/tb-unr.toml) configuration, or individual `--check` |
 | [DDR mutation tests](#ddr) | `KL-RTL-039`–`044`, `KL-TB-014`–`017` | [RTL](../../examples/rtl-ddr.toml) · [TB](../../examples/tb-ddr.toml) |
 | [UVM template](#template) | `KL-RTL-045`–`050`, `KL-COV-007`–`008`, `KL-TB-018` | [RTL](../../examples/rtl-template.toml) · [Accounting](../../examples/tb-template.toml) · [0.7.4 only](../../examples/tb-template-074.toml) |
+| [Kirima UVM](#kirima-uvm) | `KL-UVM-010`–`021` | TB `--check` or [twelve-check configuration](../../examples/tb-kirima-uvm.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -488,6 +489,31 @@ All nine are opt-in advice. Select individual checks with `--profile rtl --check
 [KL-RTL-041](guide/KL-RTL-041.md) reviews priority between clear and set. [KL-RTL-042](guide/KL-RTL-042.md) now accepts counter increments guarded by an `if` without an `else`. Both remain individually selectable.
 
 The accounting checks identify declarations for review. They cannot verify the report writer or runtime bin counts. Select the version-specific DPI-C advice with `--profile tb --check KL-TB-018`. The CLI does not detect the simulator version.
+
+<a name="kirima-uvm"></a>
+
+## Portability checks from Kirima UVM
+
+[Evaluation and reproduction](../EVALUATION.md#kirima-uvm) · [Configuration](../../examples/tb-kirima-uvm.toml)
+
+All twelve checks are opt-in advice for `tb`. They inspect calls and types bound to declarations in `uvm_pkg`. They do not identify the library version or predict runtime state. A test deliberately exercising a boundary can trigger a finding.
+
+| Guide (Japanese) | What to review | Upstream evidence |
+|---|---|---|
+| [`KL-UVM-010`](guide/KL-UVM-010.md) | A pattern in `uvm_config_db::set`'s `field_name`. Accellera 2020.3.2 looks up the field by its exact name. | [config-field](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/config-field.md) |
+| [`KL-UVM-011`](guide/KL-UVM-011.md) | A caret, dollar sign, vertical bar, brace or backslash in a simplified pattern can be interpreted as a regex operator. | [glob-literal](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob-literal.md) |
+| [`KL-UVM-012`](guide/KL-UVM-012.md) | A `+` in a simplified pattern is literal without regex DPI in Accellera 2020.3.2. Consider `?*` for one or more characters. | [glob-plus](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob-plus.md) |
+| [`KL-UVM-013`](guide/KL-UVM-013.md) | `uvm_comparer.set_show_max(0)` can either remove the limit or hide every field miscompare. | [show-max](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/show-max.md) |
+| [`KL-UVM-014`](guide/KL-UVM-014.md) | `set_response_queue_error_report_enabled(0)` can hide dropped responses when the queue fills. | [response-report-default](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response-report-default.md) |
+| [`KL-UVM-015`](guide/KL-UVM-015.md) | `set_response_queue_depth(0)` leaves no room for a new response. The unbounded setting is `-1`. | [response-depth-check](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response-depth-check.md) |
+| [`KL-UVM-016`](guide/KL-UVM-016.md) | A literal null in `uvm_reg.set_frontdoor` can cause a null dereference. The rule excludes `uvm_mem`. | [frontdoor-clear](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/frontdoor-clear.md) |
+| [`KL-UVM-017`](guide/KL-UVM-017.md) | Integer `/ 8`, `>> 3` or `>>> 3` on `uvm_reg_bus_op.n_bits` drops a partial last byte. | [bus-partial-bits](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/bus-partial-bits.md) |
+| [`KL-UVM-018`](guide/KL-UVM-018.md) | A burst comparison or plain `case` label on `uvm_reg_bus_op.kind`. A shared label with the corresponding per-beat kind is accepted. | [mem-bus-kind](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/mem-bus-kind.md) |
+| [`KL-UVM-019`](guide/KL-UVM-019.md) | A `get_value` or `set_value` index reaches or exceeds the size just set on the same register item. | [reg-item-index](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/reg-item-index.md) |
+| [`KL-UVM-020`](guide/KL-UVM-020.md) | An automatic `uvm_queue` initialized with `new` is still empty at a `pop_front` or `pop_back` call. | [queue-empty](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/queue-empty.md) |
+| [`KL-UVM-021`](guide/KL-UVM-021.md) | Enabling or disabling recording immediately after `accept_tr` or `begin_tr` on the same transaction. | [tr-state](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr-state.md) |
+
+`011` and `012` inspect the pattern in `uvm_is_match` and `inst_name` in `uvm_config_db::set`, excluding `/.../`. Checks `010`–`015` require constants. Checks `019` and `021` require adjacent operations on the same variable. Check `020` stops tracking an empty queue at other uses or changes of control flow.
 
 <a name="experiments"></a>
 

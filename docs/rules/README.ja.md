@@ -2,13 +2,13 @@
 
 [English](README.md) · [計画](../PLAN.ja.md) · [入力と期待値](../../tests/cases/) · [JSON 定義](../../schemas/report.schema.json)
 
-[全 104 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 116 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 104 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 116 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -29,6 +29,7 @@
 | [UNR とカバレッジ](#unr-coverage) | `KL-RTL-033`〜`038`、`KL-COV-004`〜`006` | [RTL 用](../../examples/rtl-unr.toml)・[TB 用](../../examples/tb-unr.toml) または個別の `--check` |
 | [DDR の変異試験](#ddr) | `KL-RTL-039`〜`044`、`KL-TB-014`〜`017` | [RTL 用](../../examples/rtl-ddr.toml) · [TB 用](../../examples/tb-ddr.toml) |
 | [UVM テンプレート](#template) | `KL-RTL-045`〜`050`、`KL-COV-007`〜`008`、`KL-TB-018` | [RTL](../../examples/rtl-template.toml) · [集計](../../examples/tb-template.toml) · [0.7.4 専用](../../examples/tb-template-074.toml) |
+| [Kirima UVM](#kirima-uvm) | `KL-UVM-010`〜`021` | TB の `--check` または [12 規則の設定](../../examples/tb-kirima-uvm.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -496,6 +497,31 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 既存の [KL-RTL-041](guide/KL-RTL-041.md) はクリアとセットの優先順位を確認します。[KL-RTL-042](guide/KL-RTL-042.md) は通常時の自己加算を `else` のない `if` で許可するカウンタにも対応しました。2 規則は従来どおり個別に有効化できます。
 
 集計用の検査は宣言を示すもので、実行時のビン数やスクリプトの正しさは判定しません。DPI-C の助言は `--profile tb --check KL-TB-018` で明示的に選びます。ツールのバージョンを自動検出する機能はありません。
+
+<a name="kirima-uvm"></a>
+
+## Kirima UVM の検証例から得た移植時の注意点
+
+[2 版での評価と再現手順](../EVALUATION.ja.md#kirima-uvm) · [設定ファイル](../../examples/tb-kirima-uvm.toml)
+
+すべて `tb` 用の選択式の助言です。`uvm_pkg` の宣言に解決できた呼び出しや型を調べます。ライブラリの版や実行時の状態を自動判定する機能はありません。意図的に境界条件を試すテストでも指摘します。
+
+| 図解と例 | 検出内容 | 検証記録 |
+|---|---|---|
+| [`KL-UVM-010`](guide/KL-UVM-010.md) | `uvm_config_db::set` の `field_name` にワイルドカードか正規表現を指定。Accellera 2020.3.2 では名前の完全一致が必要です。 | [config-field](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/config-field.ja.md) |
+| [`KL-UVM-011`](guide/KL-UVM-011.md) | 簡易パターン内の `^`、`$`、縦線、波括弧、バックスラッシュ。DPI の有無や実装で解釈が変わります。 | [glob-literal](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob-literal.ja.md) |
+| [`KL-UVM-012`](guide/KL-UVM-012.md) | 簡易パターンの `+`。正規表現の DPI を使わない Accellera 版でも 1 文字以上に一致させるには `?*` を検討します。 | [glob-plus](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/glob-plus.ja.md) |
+| [`KL-UVM-013`](guide/KL-UVM-013.md) | `uvm_comparer.set_show_max(0)`。フィールド不一致の表示が無制限になる版と抑止される版があります。 | [show-max](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/show-max.ja.md) |
+| [`KL-UVM-014`](guide/KL-UVM-014.md) | `set_response_queue_error_report_enabled(0)`。満杯時に応答を破棄してもエラーが出ません。 | [response-report-default](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response-report-default.ja.md) |
+| [`KL-UVM-015`](guide/KL-UVM-015.md) | `set_response_queue_depth(0)`。新しい応答を格納できません。無制限は `-1` です。 | [response-depth-check](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response-depth-check.ja.md) |
+| [`KL-UVM-016`](guide/KL-UVM-016.md) | `uvm_reg.set_frontdoor(null)` の直接指定。Accellera 版では null を参照します。`uvm_mem` は対象外です。 | [frontdoor-clear](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/frontdoor-clear.ja.md) |
+| [`KL-UVM-017`](guide/KL-UVM-017.md) | `uvm_reg_bus_op.n_bits` の `/ 8`、`>> 3`、`>>> 3` で最終バイトの端数が落ちます。 | [bus-partial-bits](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/bus-partial-bits.ja.md) |
+| [`KL-UVM-018`](guide/KL-UVM-018.md) | `uvm_reg_bus_op.kind` とバースト種別の比較や通常の `case`。各ビートの通常種別を同じ分岐に併記した `case` は除きます。 | [mem-bus-kind](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/mem-bus-kind.ja.md) |
+| [`KL-UVM-019`](guide/KL-UVM-019.md) | `uvm_reg_item.set_value_size` の直後の `get_value`、`set_value` で添字が要素数以上です。 | [reg-item-index](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/reg-item-index.ja.md) |
+| [`KL-UVM-020`](guide/KL-UVM-020.md) | 宣言で生成した自動変数の `uvm_queue` が空のまま `pop_front` または `pop_back` を呼んでいます。 | [queue-empty](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/queue-empty.ja.md) |
+| [`KL-UVM-021`](guide/KL-UVM-021.md) | 同じトランザクションの `accept_tr` または `begin_tr` の直後に記録を有効化・無効化しています。 | [tr-state](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr-state.ja.md) |
+
+`011` と `012` は `uvm_is_match` のパターンと `uvm_config_db::set` の `inst_name` を調べ、`/.../` は除外します。`010`〜`015` は定数だけを対象にします。`019` と `021` は同じ変数に対する連続した操作に限定します。`020` は他の用途で参照された時点や制御の分岐で空の追跡を打ち切ります。
 
 <a name="experiments"></a>
 

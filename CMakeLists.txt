@@ -48,6 +48,7 @@ add_executable(kirima-lint
     src/ddr_slices.cpp src/ddr_reset.cpp src/ddr_bus.cpp src/ddr_time.cpp src/ddr_decision.cpp
     src/template_mask.cpp src/template_address.cpp src/template_readback.cpp
     src/template_coverage.cpp src/template_dpi.cpp
+    src/kirima_pattern.cpp src/kirima_reporting.cpp src/kirima_adapter.cpp src/kirima_state.cpp
     src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
@@ -81,7 +82,9 @@ if(BUILD_TESTING)
                            unr_case unr_toggle unr_cover unr_states unr_labels unr_guides
                            ddr_slices ddr_reset ddr_bus ddr_time ddr_decision ddr_guides
                            template_mask template_address template_readback template_clear
-                           template_coverage template_dpi template_guides)
+                           template_coverage template_dpi template_guides
+                           kirima_pattern kirima_reporting kirima_adapter kirima_state kirima_guides
+                           kirima_evaluation)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

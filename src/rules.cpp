@@ -4,6 +4,7 @@
 #include "cov_pitfalls.h"
 #include "ddr.h"
 #include "expression_pitfalls.h"
+#include "kirima_checks.h"
 #include "optional.h"
 #include "sva_formal.h"
 #include "template_checks.h"
@@ -153,6 +154,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
 
     const bool rtl, tb, svaConstraints, svaFormal;
     bool uvmContracts;
+    const bool kirimaPatterns, kirimaReporting, kirimaBus, kirimaState;
+    const Statement *parallelList = nullptr;
     bool inUvmPackage = false;
     CoverageFindings coverage, toggles, states;
 
@@ -167,7 +170,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                     report.opts.enabled("KL-SVA-012")),
           uvmContracts(report.opts.enabled("KL-UVM-004") || report.opts.enabled("KL-UVM-005") ||
                        report.opts.enabled("KL-UVM-006") || report.opts.enabled("KL-UVM-007") ||
-                       report.opts.enabled("KL-UVM-008") || report.opts.enabled("KL-UVM-009")) {}
+                       report.opts.enabled("KL-UVM-008") || report.opts.enabled("KL-UVM-009")),
+          kirimaPatterns(report.opts.enabled("KL-UVM-010") || report.opts.enabled("KL-UVM-011") ||
+                         report.opts.enabled("KL-UVM-012")),
+          kirimaReporting(report.opts.enabled("KL-UVM-013") || report.opts.enabled("KL-UVM-014") ||
+                          report.opts.enabled("KL-UVM-015")),
+          kirimaBus(report.opts.enabled("KL-UVM-017") || report.opts.enabled("KL-UVM-018")),
+          kirimaState(report.opts.enabled("KL-UVM-019") || report.opts.enabled("KL-UVM-020") ||
+                      report.opts.enabled("KL-UVM-021")) {}
 
     void run(const RootSymbol &root) {
         if (report.opts.enabled("KL-COV-001"))
@@ -255,6 +265,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const CaseStatement &stmt) {
+        if (!inUvmPackage && report.opts.enabled("KL-UVM-018"))
+            addAdvice(inspectKirimaBusCase(stmt, report));
         if (report.opts.enabled("KL-RTL-045"))
             addAdvice(inspectLaneTable(stmt, report));
         if (report.opts.enabled("KL-RTL-033") || report.opts.enabled("KL-RTL-034"))
@@ -378,7 +390,11 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const BlockStatement &block) {
         if (report.opts.enabled("KL-TB-004"))
             addAdvice(inspectFork(block, report));
+        auto saved = parallelList;
+        if (block.blockKind != StatementBlockKind::Sequential)
+            parallelList = &block.body;
         visitDefault(block);
+        parallelList = saved;
     }
 
     void handle(const ProceduralAssignStatement &stmt) {
@@ -394,6 +410,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const CallExpression &call) {
+        if (!inUvmPackage && !call.isSystemCall()) {
+            if (kirimaPatterns)
+                addAdvice(inspectKirimaPatterns(call, report));
+            if (kirimaReporting)
+                addAdvice(inspectKirimaReporting(call, report));
+            if (report.opts.enabled("KL-UVM-016"))
+                addAdvice(inspectKirimaFrontdoor(call, report));
+        }
         if (report.opts.enabled("KL-TB-018"))
             addAdvice(inspectDpiSlice(call, report));
         if (uvmContracts) {
@@ -526,6 +550,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const BinaryExpression &expr) {
+        if (!inUvmPackage && kirimaBus)
+            addAdvice(inspectKirimaBus(expr, report));
         if (report.opts.enabled("KL-RTL-046"))
             addAdvice(inspectAddressOr(expr, report));
         if (report.opts.enabled("KL-RTL-039"))
@@ -557,6 +583,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             visitDefault(list);
             return;
         }
+        if (!inUvmPackage && kirimaState && parallelList != &list)
+            addAdvice(inspectKirimaState(list, report));
         auto saved = adjacent;
         adjacent = {};
         for (auto item : list.list) {

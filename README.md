@@ -82,7 +82,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 104 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 116 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -175,6 +175,16 @@ build/kirima-lint --config examples/tb-template.toml coverage.sv
 ```
 
 The ninth check, [DPI-C compatibility](examples/tb-template-074.toml), targets kirimasim 0.7.4. All nine are opt-in advice. The [five builds and 40 mutations](docs/EVALUATION.md#template) also exercise the existing clear-priority and counter checks.
+
+### Twelve checks from kirima-uvm
+
+[Configuration, response, register and recording checks](docs/rules/README.md#kirima-uvm) identify calls whose effects can change across libraries. For example, `set_show_max(0)` shows all field miscompares in Accellera UVM 2020.3.2 and hides them in Kirima UVM fix mode. Check the comparison result in both cases.
+
+```sh
+build/kirima-lint --config examples/tb-kirima-uvm.toml -f tb.f
+```
+
+Include the UVM package, include paths and project sources in `tb.f`. All twelve checks are opt-in advice. Use `--profile tb --check KL-UVM-013` to select just one. [Configuration](examples/tb-kirima-uvm.toml) · [Evaluation with both libraries](docs/EVALUATION.md#kirima-uvm)
 
 ### Using the results
 
