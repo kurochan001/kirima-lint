@@ -67,4 +67,4 @@ build/kirima-lint --profile rtl --check KL-RTL-038 --lang ja demo.sv
 
 ---
 
-[← KL-RTL-037](KL-RTL-037.md) · [索引](README.md) · [KL-SYNTH-001 →](KL-SYNTH-001.md)
+[← KL-RTL-037](KL-RTL-037.md) · [索引](README.md) · [KL-RTL-039 →](KL-RTL-039.md)

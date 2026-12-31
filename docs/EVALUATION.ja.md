@@ -290,3 +290,57 @@ python3 tools/evaluate_unr.py ../kirimasim-unr --binary build/kirima-lint
 ```
 
 `--previous /path/to/kirima-lint` を追加すると、同じ既定設定で新旧の終了値と JSON の `findings` を比較します。[変更前の `2570e47`](https://github.com/kurochan001/kirima-lint/commit/2570e47be8a577f4d105b96cb49b11099a6a962a) と全 78 条件で一致しました。規則の有効化前後も終了値と既存診断を比較しました。この比較だけは、設定に依存する `fingerprint` を除いています。
+
+<a name="ddr"></a>
+
+## DDR の変異試験から得た 10 規則
+
+[規則の検出条件](rules/README.ja.md#ddr) · [評価スクリプト](../tools/evaluate_ddr.py) · [対象版 7ebb1c9](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/7ebb1c962f49276fe19670221043f298e0581467)
+
+**元の設計に対する追加指摘は 0 件です。** 検査漏れを調べるための変異を 1 件ずつ加えると、SystemVerilog の 239 件中 21 件で新規規則が反応しました。22 か所すべてがパッチ適用後の変更行にあります。最終ビートのマスクを変えるパッチでは 1 行の 2 式が該当します。C のドライバーを変える 3 件は対象外です。
+
+ここで数えたのは新規 10 規則の指摘です。元の設計の不具合数や、シミュレーションで検出できる変異の割合は表していません。例えば `bank_trcd_early` のようなコマンド間隔の誤りは、実際の発行タイミングを検証する必要があります。[kirimasim 0.7.5 で 107 本が合格した記録](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/kirimasim-0.7.5.ja.md)を参照しました。今回実行したのは静的検査です。
+
+| 規則 | 変異数 | 指摘箇所 | 該当パッチ |
+|---|---:|---:|---|
+| [`KL-RTL-039`](rules/guide/KL-RTL-039.md) | 1 | 1 | [`sched_row_top_bit`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/sched_row_top_bit.patch) |
+| [`KL-RTL-040`](rules/guide/KL-RTL-040.md) | 1 | 1 | [`map_bits_swapped`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/map_bits_swapped.patch) |
+| [`KL-RTL-041`](rules/guide/KL-RTL-041.md) | 2 | 2 | [`regs_clear_wins`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/regs_clear_wins.patch), [`regs_idle_clear_wins`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/regs_idle_clear_wins.patch) |
+| [`KL-RTL-042`](rules/guide/KL-RTL-042.md) | 3 | 3 | [`stats_clear_partial`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/stats_clear_partial.patch), [`stats_count_beats_clear`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/stats_count_beats_clear.patch), [`stats_reset_one`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/stats_reset_one.patch) |
+| [`KL-RTL-043`](rules/guide/KL-RTL-043.md) | 1 | 1 | [`axi_wready_early`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/axi_wready_early.patch) |
+| [`KL-RTL-044`](rules/guide/KL-RTL-044.md) | 1 | 2 | [`axi_last_mask_lost`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/axi_last_mask_lost.patch) |
+| [`KL-TB-014`](rules/guide/KL-TB-014.md) | 3 | 3 | [`dfi_mon_real_time`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/dfi_mon_real_time.patch), [`phy_time_from_ns`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/phy_time_from_ns.patch), [`pin_mon_real_time`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/pin_mon_real_time.patch) |
+| [`KL-TB-015`](rules/guide/KL-TB-015.md) | 1 | 1 | [`dram_time_from_ns`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/dram_time_from_ns.patch) |
+| [`KL-TB-016`](rules/guide/KL-TB-016.md) | 1 | 1 | [`phy_real_time`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/phy_real_time.patch) |
+| [`KL-TB-017`](rules/guide/KL-TB-017.md) | 7 | 7 | [`ddr_rules_paying_refresh`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/ddr_rules_paying_refresh.patch), [`ddr_rules_reset_pulse`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/ddr_rules_reset_pulse.patch), [`ddr_rules_retired_never`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/ddr_rules_retired_never.patch), [`dfi_mon_no_width`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/dfi_mon_no_width.patch), [`pin_mon_reset_edge`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/pin_mon_reset_edge.patch), [`scb_pass_open`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/scb_pass_open.patch), [`sw_interval_rounded`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/sw_interval_rounded.patch) |
+
+### 設計仕様と照合する例
+
+- [D6 の計画バグ](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d6.ja.md)のうち、行番号の最上位の比較漏れとアドレス 2 ビットの交換は MAP-01、最終ビートのマスク消失は AXI-03 に対応します。[設計仕様 2.3#7、#11](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/vplan/spec.txt#L121-L125)では全バイト無効も許され、対応するアドレスの受理前は WREADY を 0 にします。この待機条件はこの DUT 固有です。
+- [D5 の記録](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d5-bench.ja.md)では `regs_clear_wins` を `t_irq` と `t_events` が見逃しました。`t_refused` と `t_random` では、タイミングの重なりによって見つかった例が報告されています。[4.1#7](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/vplan/spec.txt#L187) では同時発生時にイベントを残します。一方、[5.10#9](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/vplan/spec.txt#L453) ではカウンタのクリアが同時加算に優先します。同じ優先順位にそろえると片方の仕様を満たせません。
+- [D4 のモデル](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d4-model.ja.md)と[モニターの検証](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d4-rules.ja.md)には、時刻を実数の ns で扱うと長時間実行で差が出る例があります。下の倍精度計算では、整数に戻す前に 0.5 ps のずれが生じ、別の例では 1 ps 差の時刻を区別できなくなります。
+
+```python
+t = 4500000000000021
+assert t / 1000.0 * 1000.0 - t == 0.5
+assert 9000000000000001 / 1000.0 == 9000000000000002 / 1000.0
+```
+
+### DDR の再現手順
+
+Python 3.12 と Git を使い、ビルド後のリポジトリ直下で実行します。チェックアウトは既存の作業と重ならない場所に用意してください。
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-uvm-ddr.git ../kirimasim-uvm-ddr
+git -C ../kirimasim-uvm-ddr checkout --detach 7ebb1c962f49276fe19670221043f298e0581467
+git clone https://github.com/kurochan001/kirimasim-uvm-tests.git ../kirimasim-uvm-tests
+git -C ../kirimasim-uvm-tests checkout --detach a9b38f1cc50f154e2e81556649047c0cbcd8f90a
+(cd ../kirimasim-uvm-tests && python3 tools/fetch_uvm.py)
+python3 tools/evaluate_ddr.py --binary build/kirima-lint --jobs 4 \
+  --ddr ../kirimasim-uvm-ddr \
+  --uvm ../kirimasim-uvm-tests/third_party/uvm/2020.3.2/src
+```
+
+一時ディレクトリに [RTL 構成](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/strategy/blocks.toml)と [TB 構成](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/tb/sim.toml)を展開し、`mixed`、`tb_ddr_mc`、`1ns/1ps` で解析します。インクルード先を含め RTL 14、TB 77、外部 UVM 170 ファイルです。`--only sched_row_top_bit` のように拡張子を除いた名前を繰り返し指定できます。`sites` にはパッチ適用後のファイル名、行、列、実際の変更行との一致を記録します。
+
+`--previous /path/to/kirima-lint` は元の設計で既定の診断を比較します。[96a67ba](https://github.com/kurochan001/kirima-lint/commit/96a67ba8b0b7f1d49d6a0786474dd2d1cb6503aa) と終了値 1、プロジェクト 1,105 件、外部 1,147 件の診断が一致しました。旧版単独の反復でも型の特殊化に差が出た外部 UVM の `slang/dynamic-cast-const` に限り、`originalDiagnostics` を比較から外しました。位置、重大度、`fingerprint` は比較しています。

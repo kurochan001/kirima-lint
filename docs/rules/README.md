@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 85 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 95 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 85 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 95 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -27,6 +27,7 @@ Version `0.1.0-dev` defines 85 rule IDs. The CLI also reports slang diagnostics 
 | [UVM calls and conditions](#uvm-contracts) | `KL-UVM-004`–`009`, `KL-TB-013` | TB with `--check` or the [seven-check configuration](../../examples/uvm-contracts.toml) |
 | [SVA assumptions and timing](#sva-formal) | `KL-SVA-005`–`012` | TB [seven-check configuration](../../examples/sva-formal.toml), separate opt-in for `012` |
 | [UNR and coverage](#unr-coverage) | `KL-RTL-033`–`038`, `KL-COV-004`–`006` | [RTL](../../examples/rtl-unr.toml) or [TB](../../examples/tb-unr.toml) configuration, or individual `--check` |
+| [DDR mutation tests](#ddr) | `KL-RTL-039`–`044`, `KL-TB-014`–`017` | [RTL](../../examples/rtl-ddr.toml) · [TB](../../examples/tb-ddr.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -437,6 +438,31 @@ All nine checks are off by default. Select one with `--profile rtl --check KL-RT
 `004`–`006` inspect a single sample in an explicitly clocked `cover property`. `004` accepts unsigned values up to 64 bits and `005` up to 12. `006` skips disables, calls and labels in other scopes. It compares expression trees without algebraic rewriting. Multiple labels may be intentional.
 
 These checks give static advice. They do not prove reachability, replace measured counts or merge or exclude coverage points.
+
+<a name="ddr"></a>
+
+## DDR mutation tests
+
+[Evaluation and reproduction](../EVALUATION.md#ddr) · [RTL examples](guide/README.md#ddr-rtl) · [TB examples](guide/README.md#ddr-tb)
+
+All ten are opt-in advice. Select individual checks with `--profile rtl --check KL-RTL-039` or `--profile tb --check KL-TB-014`. In `mixed` each check runs only on files with its role.
+
+| ID | Trigger and review question |
+|---|---|
+| [`KL-RTL-039`](guide/KL-RTL-039.md) | Both `+:` operands of an equality or inequality omit the last bit of a common stride. Is that bit metadata or part of the row number? |
+| [`KL-RTL-040`](guide/KL-RTL-040.md) | A four-part concatenation reverses two adjacent bits between descending slices of the same bus. Check the address map. |
+| [`KL-RTL-041`](guide/KL-RTL-041.md) | A gated data bit clears a flag before an `else if` can set it in `always_ff`. Check write-one-to-clear priority against a simultaneous event. |
+| [`KL-RTL-042`](guide/KL-RTL-042.md) | One counter reads a signal while at least two peers clear to zero under an OR of two controls in `always_ff`. Check reset and software clear separately. |
+| [`KL-RTL-043`](guide/KL-RTL-043.md) | A continuous assignment drives READY with negated VALID, alone or in a logical OR. Check any address or capacity requirements while idle. |
+| [`KL-RTL-044`](guide/KL-RTL-044.md) | A bitwise OR combines input WSTRB with replicated WLAST across its full width. Exercise partial and zero-byte last beats. |
+| [`KL-TB-014`](guide/KL-TB-014.md) | An explicit integral cast follows division and multiplication of `$realtime` by the same real constant. Review units and rounding. |
+| [`KL-TB-015`](guide/KL-TB-015.md) | `==` or `!=` compares scaled `$realtime` to a variable or arithmetic on it. Can adjacent ticks still be distinguished? |
+| [`KL-TB-016`](guide/KL-TB-016.md) | A real-valued delay subtracts the current time from a target. Check rounding to ticks late in the run. |
+| [`KL-TB-017`](guide/KL-TB-017.md) | A false literal guards an `if`, or a literal fixes an entire logical AND or OR in `if` or `return`. Use a negative test to exercise the checker. |
+
+The bus checks match channel and prefix without regard to case, for example `s_axi_awvalid` and `s_axi_aw_ready`. Check 043 requires a one-bit input and output on AW, W, B, AR or R. Check 044 uses W only and accepts an internal WLAST. Review the driver or expression against the specification and its consumers before concluding that a protocol violation or data loss occurs.
+
+Time scales must be positive real literals or real parameters. Checks 014 and 015 exclude a factor of one. Check 017 skips parameter switches, literals containing X/Z and simple constant returns.
 
 <a name="experiments"></a>
 

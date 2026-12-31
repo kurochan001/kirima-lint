@@ -82,7 +82,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 85 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 95 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -153,6 +153,17 @@ build/kirima-lint --config examples/tb-unr.toml checks.sv
 ```
 
 All nine checks are opt-in advice. For `cover property` inside the DUT, run both configurations separately on that file. The [evaluation on UNR fixtures](docs/EVALUATION.md#unr-coverage) explains four-state-only branches and what to review before excluding a goal.
+
+### Ten checks from kirimasim-uvm-ddr mutation tests
+
+[Six RTL and four testbench checks](docs/rules/README.md#ddr) review partial row comparisons, address bit order, clear priority, READY and write strobes, time precision and disabled decisions. For example, `wstrb | {8{wlast}}` enables even masked bytes on the last beat.
+
+```sh
+build/kirima-lint --config examples/rtl-ddr.toml dut.sv
+build/kirima-lint --config examples/tb-ddr.toml tb.sv
+```
+
+All ten are opt-in advice. The [mutation results and reproduction steps](docs/EVALUATION.md#ddr) explain which findings need a design specification to interpret.
 
 ### Using the results
 

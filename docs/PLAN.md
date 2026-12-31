@@ -130,7 +130,7 @@ We reran the four examples individually with the CLI using slang `9ab65473`. The
 
 ## 4. Scope and candidate extensions
 
-The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 85 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 95 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
 
 Eleven [checks from kirimasim-tests](rules/README.md#suite-pitfalls) are available individually or in two configurations. The [RTL set](../examples/rtl-pitfalls.toml) covers unpacked array order and carry loss in a concatenation. The [testbench set](../examples/tb-pitfalls.toml) covers process handles, associative array traversal, reduction widths, distribution weights, constraint arithmetic, one-hot checks, deferred assertion actions, transition bins and toggle measurement. Review intentional uses on real projects before enabling these checks by default.
 
@@ -139,6 +139,8 @@ The [seven checks from kirimasim-uvm-tests](rules/README.md#uvm-contracts) use b
 [Eight SVA checks from kirimasim-formal-tests](rules/README.md#sva-formal) cover incompatible constraints and sample timing. The [211-input comparison](EVALUATION.md#sva-formal) separates seven general checks from advice about `disable iff` on one fork revision. Use a formal engine for reachability across state transitions.
 
 [Nine checks from kirimasim-unr](rules/README.md#unr-coverage) help review the mapping between code coverage and named covers. The [33-file evaluation](EVALUATION.md#unr-coverage) distinguishes four-state behavior, updates within a time slot and multiple goals sharing one predicate. Reachability proofs and exclusion decisions remain separate.
+
+[Ten checks from DDR mutation tests](rules/README.md#ddr) review address handling, update priority, bus control, time and decisions. The [one-mutation-at-a-time trial](EVALUATION.md#ddr) separates structural findings from timing and event combinations that still need simulation.
 
 Four [CDC synchronizer checks](rules/README.md#cdc-stages) and six [RTL update and condition checks](rules/README.md#rtl-behavior) are available as opt-ins. Defaults are unchanged. Regression tests cover diagnostic locations, controls and merging with existing warnings.
 

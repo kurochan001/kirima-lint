@@ -2,6 +2,7 @@
 #include "array_pitfalls.h"
 #include "assertion_pitfalls.h"
 #include "cov_pitfalls.h"
+#include "ddr.h"
 #include "expression_pitfalls.h"
 #include "optional.h"
 #include "sva_formal.h"
@@ -221,6 +222,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectPortSwaps(symbol, report));
         if (rtl && !report.opts.optionalChecks.empty())
             addAdvice(inspectSequential(body, ctx, manager));
+        if (report.opts.enabled("KL-RTL-043"))
+            addAdvice(inspectHandshake(body, report));
         if (report.opts.enabled("KL-COV-006"))
             addAdvice(inspectRepeatedCovers(body, report));
         for (auto results : {&coverage, &toggles, &states}) {
@@ -259,6 +262,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ProceduralBlockSymbol &block) {
+        if (report.opts.enabled("KL-RTL-041") || report.opts.enabled("KL-RTL-042"))
+            addAdvice(inspectDdrReset(block, report));
         if (report.opts.enabled("KL-COV-003"))
             addAdvice(inspectMeasurement(block, report, instance));
         if (report.opts.enabled("KL-RTL-027"))
@@ -292,6 +297,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const DelayControl &delay) {
+        if (report.opts.enabled("KL-TB-016"))
+            addAdvice(inspectTimeDelay(delay, report));
         if (process && report.opts.enabled("KL-TB-008"))
             observeDelay(ctx, delay, *process, instance);
         synthesisCheck("KL-SYNTH-001", delay.sourceRange.start(), "delay",
@@ -474,7 +481,31 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const ConcatenationExpression &expr) {
+        if (report.opts.enabled("KL-RTL-040"))
+            addAdvice(inspectDdrConcat(expr, report));
+        visitDefault(expr);
+    }
+
+    void handle(const ConversionExpression &expr) {
+        if (report.opts.enabled("KL-TB-014"))
+            addAdvice(inspectTimeCast(expr, report));
+        visitDefault(expr);
+    }
+
+    void handle(const ReturnStatement &stmt) {
+        if (stmt.expr && report.opts.enabled("KL-TB-017"))
+            addAdvice(inspectConstantDecision(*stmt.expr, true, report));
+        visitDefault(stmt);
+    }
+
     void handle(const BinaryExpression &expr) {
+        if (report.opts.enabled("KL-RTL-039"))
+            addAdvice(inspectDdrComparison(expr, report));
+        if (report.opts.enabled("KL-RTL-044"))
+            addAdvice(inspectStrobe(expr, report));
+        if (report.opts.enabled("KL-TB-015"))
+            addAdvice(inspectTimeEquality(expr, report));
         if (inConstraint && report.opts.enabled("KL-RAND-004"))
             addAdvice(inspectConstraintSum(expr, report));
         if (inConstraint && report.opts.enabled("KL-TB-012") && OpInfo::isComparison(expr.op)) {
@@ -524,6 +555,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ConditionalStatement &stmt) {
+        if (stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&
+            report.opts.enabled("KL-TB-017"))
+            addAdvice(inspectConstantDecision(*stmt.conditions[0].expr, false, report));
         if (stmt.conditions.size() == 1 && !stmt.conditions[0].pattern)
             checkCondition(*stmt.conditions[0].expr);
         if (process && !assertion && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&

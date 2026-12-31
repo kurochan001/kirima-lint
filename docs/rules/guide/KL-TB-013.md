@@ -65,4 +65,4 @@ IEEE 1800-2023 11.4.7、11.4.8、11.6.1 節 · [実 UVM での確認](../../EVAL
 
 ---
 
-[← KL-TB-012](KL-TB-012.md) · [索引](README.md) · [KL-RAND-001 →](KL-RAND-001.md)
+[← KL-TB-012](KL-TB-012.md) · [索引](README.md) · [KL-TB-014 →](KL-TB-014.md)

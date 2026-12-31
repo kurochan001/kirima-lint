@@ -290,3 +290,57 @@ python3 tools/evaluate_unr.py ../kirimasim-unr --binary build/kirima-lint
 ```
 
 Add `--previous /path/to/kirima-lint` to compare exit codes and JSON `findings` under the same default settings. All 78 comparisons matched [`2570e47`](https://github.com/kurochan001/kirima-lint/commit/2570e47be8a577f4d105b96cb49b11099a6a962a). The script also compares exit codes and existing findings before and after enabling the new checks. Only this second comparison omits the configuration-dependent `fingerprint`.
+
+<a name="ddr"></a>
+
+## Ten checks from DDR mutation tests
+
+[Rule conditions](rules/README.md#ddr) · [Evaluation script](../tools/evaluate_ddr.py) · [DDR revision 7ebb1c9](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/7ebb1c962f49276fe19670221043f298e0581467)
+
+**The unmodified design produced no findings from the ten new checks.** Applying each SystemVerilog mutation separately triggered the new checks on 21 of 239 patches. All 22 locations fall on changed lines after patching. The last-beat mask mutation changes two expressions on one line. Three C driver patches were outside the scope of the trial.
+
+The counts describe only the ten new checks. They measure neither defects in the original design nor simulation mutation coverage. Cases such as `bank_trcd_early` still need checks on actual command spacing. The DDR project [recorded 107 passing simulations with kirimasim 0.7.5](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/kirimasim-0.7.5.md). We ran static analysis here.
+
+| Rule | Mutations | Sites | Patches |
+|---|---:|---:|---|
+| [`KL-RTL-039`](rules/guide/KL-RTL-039.md) | 1 | 1 | [`sched_row_top_bit`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/sched_row_top_bit.patch) |
+| [`KL-RTL-040`](rules/guide/KL-RTL-040.md) | 1 | 1 | [`map_bits_swapped`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/map_bits_swapped.patch) |
+| [`KL-RTL-041`](rules/guide/KL-RTL-041.md) | 2 | 2 | [`regs_clear_wins`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/regs_clear_wins.patch), [`regs_idle_clear_wins`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/regs_idle_clear_wins.patch) |
+| [`KL-RTL-042`](rules/guide/KL-RTL-042.md) | 3 | 3 | [`stats_clear_partial`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/stats_clear_partial.patch), [`stats_count_beats_clear`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/stats_count_beats_clear.patch), [`stats_reset_one`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/stats_reset_one.patch) |
+| [`KL-RTL-043`](rules/guide/KL-RTL-043.md) | 1 | 1 | [`axi_wready_early`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/axi_wready_early.patch) |
+| [`KL-RTL-044`](rules/guide/KL-RTL-044.md) | 1 | 2 | [`axi_last_mask_lost`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/axi_last_mask_lost.patch) |
+| [`KL-TB-014`](rules/guide/KL-TB-014.md) | 3 | 3 | [`dfi_mon_real_time`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/dfi_mon_real_time.patch), [`phy_time_from_ns`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/phy_time_from_ns.patch), [`pin_mon_real_time`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/pin_mon_real_time.patch) |
+| [`KL-TB-015`](rules/guide/KL-TB-015.md) | 1 | 1 | [`dram_time_from_ns`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/dram_time_from_ns.patch) |
+| [`KL-TB-016`](rules/guide/KL-TB-016.md) | 1 | 1 | [`phy_real_time`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/phy_real_time.patch) |
+| [`KL-TB-017`](rules/guide/KL-TB-017.md) | 7 | 7 | [`ddr_rules_paying_refresh`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/ddr_rules_paying_refresh.patch), [`ddr_rules_reset_pulse`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/ddr_rules_reset_pulse.patch), [`ddr_rules_retired_never`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/ddr_rules_retired_never.patch), [`dfi_mon_no_width`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/dfi_mon_no_width.patch), [`pin_mon_reset_edge`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/pin_mon_reset_edge.patch), [`scb_pass_open`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/scb_pass_open.patch), [`sw_interval_rounded`](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/mutants/sw_interval_rounded.patch) |
+
+### Reading the findings against the specification
+
+- In the [D6 plan](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d6.md), MAP-01 covers the omitted row bit and swapped address bits. AXI-03 covers the lost last-beat mask. [Sections 2.3#7 and #11](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/vplan/spec.txt#L121-L125) allow a write with no active lanes and require WREADY low until the corresponding address has been accepted. The idle requirement is specific to this DUT.
+- The [D5 results](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d5-bench.md) show that `t_irq` and `t_events` missed `regs_clear_wins` and report timing-dependent detections with `t_refused` and `t_random`. [Section 4.1#7](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/vplan/spec.txt#L187) preserves a simultaneous event on a write-one-to-clear flag. [Section 5.10#9](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/vplan/spec.txt#L453) clears a counter even when an increment coincides. A single priority convention would break one of these requirements.
+- The [D4 model](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d4-model.md) and [monitor tests](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/notes/d4-rules.md) document late-run timing errors when using real nanoseconds. These binary64 examples show a half-ps error before conversion to an integer and a pair of timestamps one ps apart that become indistinguishable.
+
+```python
+t = 4500000000000021
+assert t / 1000.0 * 1000.0 - t == 0.5
+assert 9000000000000001 / 1000.0 == 9000000000000002 / 1000.0
+```
+
+### Reproduce the DDR trial
+
+Use Python 3.12 and Git from the repository root after building. Use fresh paths for the two input checkouts.
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-uvm-ddr.git ../kirimasim-uvm-ddr
+git -C ../kirimasim-uvm-ddr checkout --detach 7ebb1c962f49276fe19670221043f298e0581467
+git clone https://github.com/kurochan001/kirimasim-uvm-tests.git ../kirimasim-uvm-tests
+git -C ../kirimasim-uvm-tests checkout --detach a9b38f1cc50f154e2e81556649047c0cbcd8f90a
+(cd ../kirimasim-uvm-tests && python3 tools/fetch_uvm.py)
+python3 tools/evaluate_ddr.py --binary build/kirima-lint --jobs 4 \
+  --ddr ../kirimasim-uvm-ddr \
+  --uvm ../kirimasim-uvm-tests/third_party/uvm/2020.3.2/src
+```
+
+The script stages the [RTL](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/strategy/blocks.toml) and [testbench](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/tb/sim.toml) configuration in a temporary directory and analyzes `tb_ddr_mc` under `mixed` with `1ns/1ps`. Including headers, the run read 14 RTL, 77 TB and 170 external UVM files. Repeat `--only sched_row_top_bit` with different patch stems to select cases. The `sites` object records paths, lines and columns after patching and whether each location falls on a changed line.
+
+Add `--previous /path/to/kirima-lint` to compare default results on the original design. The new build matched [96a67ba](https://github.com/kurochan001/kirima-lint/commit/96a67ba8b0b7f1d49d6a0786474dd2d1cb6503aa) on exit code 1, 1,105 project findings and 1,147 external findings. For external `slang/dynamic-cast-const` alone, the comparison omits `originalDiagnostics` because even repeated runs of the old binary attached different UVM type specializations. The location, severity and `fingerprint` remain in the comparison.
