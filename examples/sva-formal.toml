@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+version = 1
+profile = "tb"
+optionalChecks = [
+  "KL-SVA-005",
+  "KL-SVA-006",
+  "KL-SVA-007",
+  "KL-SVA-008",
+  "KL-SVA-009",
+  "KL-SVA-010",
+  "KL-SVA-011",
+  # Add --check KL-SVA-012 only for the formal fork using svlang 6c25f24.
+]

@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 68 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 76 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 68 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 76 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -25,6 +25,7 @@ Version `0.1.0-dev` defines 68 rule IDs. The CLI also reports slang diagnostics 
 | [RTL cases from kirimasim-tests](#suite-pitfalls) | `KL-RTL-031`–`032` | `--check` for RTL or the [two-check configuration](../../examples/rtl-pitfalls.toml) |
 | [Testbench cases from kirimasim-tests](#suite-pitfalls) | `KL-TB-010`–`012`, `KL-RAND-003`–`004`, `KL-SVA-003`–`004`, `KL-COV-002`–`003` | `--check` for TB or the [nine-check configuration](../../examples/tb-pitfalls.toml) |
 | [UVM calls and conditions](#uvm-contracts) | `KL-UVM-004`–`009`, `KL-TB-013` | TB with `--check` or the [seven-check configuration](../../examples/uvm-contracts.toml) |
+| [SVA assumptions and timing](#sva-formal) | `KL-SVA-005`–`012` | TB [seven-check configuration](../../examples/sva-formal.toml), separate opt-in for `012` |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -386,6 +387,29 @@ The six UVM rules issue advice after resolving declarations and types in `uvm_pk
 `KL-TB-013` works without UVM. It issues advice unless a matching `slang/bitwise-op-mismatch` exists at the same operator in the same instance body. A merged finding retains the warning severity and the source diagnostic in `originalDiagnostics`.
 
 [Flags and widths](../../tests/test_uvm_values.py) · [Sequences](../../tests/test_uvm_sequences.py) · [TLM-2 and construction](../../tests/test_uvm_contracts.py) · [Conditions](../../tests/test_boolean_guard.py) · [Illustrated examples](../../tests/test_uvm_guides.py)
+
+<a name="sva-formal"></a>
+
+## SVA assumptions and timing
+
+[Evaluation and reproduction](../EVALUATION.md#sva-formal) · [Configuration](../../examples/sva-formal.toml) · [Illustrated examples in Japanese](guide/README.md#sva)
+
+All eight checks emit advice for `tb`. Select one with `--profile tb --check KL-SVA-005`, or seven with `--config examples/sva-formal.toml`. They require an explicit rising or falling edge on a single one-bit clock. The patterns can be intentional, so the checks offer no automatic rewrite.
+
+| ID | Trigger and review question |
+|---|---|
+| [`KL-SVA-005`](guide/KL-SVA-005.md) | An `assume property` excludes a required term of an implication antecedent. Cover the trigger separately to check for vacuous success. |
+| [`KL-SVA-006`](guide/KL-SVA-006.md) | An assumption rules out a value or combination required by a `cover property`. A banned conjunction must be required in full. |
+| [`KL-SVA-007`](guide/KL-SVA-007.md) | Two assumptions conflict. For `!at_start \|\| !rst_n` versus `rst_n`, `initialOnly` marks a conditional conflict if the initializer of `at_start` still holds at the first sample. |
+| [`KL-SVA-008`](guide/KL-SVA-008.md) | Add one tick to a leading `##` delay after `\|=>` to get offsets from the antecedent end. An unbounded delay has a null `offsetMax`. |
+| [`KL-SVA-009`](guide/KL-SVA-009.md) | Two terms with a delay range or one nonempty consecutive repetition range allow multiple antecedent ends. Selecting `first_match` changes the obligations. |
+| [`KL-SVA-010`](guide/KL-SVA-010.md) | After a fixed-length antecedent, `\|=> $past(b)` or `\|=> $past(b,1)` reads the antecedent end while checking one sample later. Comparisons containing `$past` are excluded. |
+| [`KL-SVA-011`](guide/KL-SVA-011.md) | A sequence `and` in the antecedent joins fixed-length branches with different endpoints. Inspect both ends and the consequent start relative to the common start. `intersect` also requires equal endpoints. |
+| [`KL-SVA-012`](guide/KL-SVA-012.md) | On the affected fork, a later `disable iff` can hide an earlier failure or cover hit. Compare `earlyOffset` and `lastOffset` against the trace. |
+
+`005`–`007` compare pairs of direct module-level properties on the same bound clock and edge. They extract one-bit names and their negations required by conjunctions. General disjunctions, procedural checks, explicit or default disables and state-transition reasoning are outside scope. When `007` reports an unconditional conflict, it suppresses cascading `005` and `006` findings on that edge.
+
+`008`–`011` inspect direct implications in `assert property`. Independent risks can produce multiple IDs. Add `--check KL-SVA-012` for the `kirimasim-formal` fork at `38d1670` with `svlang 6c25f24`. It looks for an explicit single-signal disable or its negation with selected fixed chains that can fail early, bounded ranges, `first_match` and `if … else nexttime`. Covers are limited to bounded shapes with a possible early hit. It does not detect the installed version or infer the waveform.
 
 <a name="experiments"></a>
 

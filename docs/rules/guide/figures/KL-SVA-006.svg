@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="960" height="283" viewBox="0 0 960 283">
+  <title id="title">KL-SVA-006　狙った同時入力を環境が許しているか</title>
+  <desc id="desc">同時入力の禁止 → rst_n が 1 → a と b は両立不可 → 目標に届かない。片方だけ入力 → rst_n が 1 → a が 1、b が 0 → 前提と両立。目標を変えると測定対象も変わります。元の要求を満たすか確認してください。</desc>
+  <style>text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }</style>
+  <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#6b8298"/></marker></defs>
+  <rect x="1" y="1" width="958" height="281" rx="15" fill="#fbfdff" stroke="#d2dfed" stroke-width="1.5"/>
+  <text x="30" y="39" fill="#183451" font-size="23" text-anchor="start" font-weight="700">狙った同時入力を環境が許しているか</text>
+  <text x="931" y="37" fill="#425b73" font-size="17" text-anchor="end" font-weight="700">KL-SVA-006</text>
+  <text x="30" y="115" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">同時入力の禁止</text>
+  <rect x="180" y="79" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="278" y="115" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">rst_n が 1</text>
+  <rect x="420" y="79" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="518" y="115" fill="#183451" font-size="19" text-anchor="middle" font-weight="700">a と b は両立不可</text>
+  <path d="M377 108 H412" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="660" y="79" width="196" height="58" rx="9" fill="#fff1d6" stroke="#d28a30" stroke-width="1.5"/>
+  <text x="758" y="115" fill="#874009" font-size="21" text-anchor="middle" font-weight="700">目標に届かない</text>
+  <path d="M617 108 H652" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="198" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">片方だけ入力</text>
+  <rect x="180" y="162" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="278" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">rst_n が 1</text>
+  <rect x="420" y="162" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="518" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">a が 1、b が 0</text>
+  <path d="M377 191 H412" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="660" y="162" width="196" height="58" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="758" y="198" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">前提と両立</text>
+  <path d="M617 191 H652" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="261" fill="#425b73" font-size="19" text-anchor="start" font-weight="400">目標を変えると測定対象も変わります。元の要求を満たすか確認してください。</text>
+</svg>

@@ -70,7 +70,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 68 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 76 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -120,6 +120,16 @@ build/kirima-lint --config examples/uvm-contracts.toml -f tb.f
 ```
 
 For one rule, use an option such as `--profile tb --check KL-UVM-006`. The [standalone example](docs/rules/guide/KL-UVM-006.md) needs no library download. See the [evaluation with two UVM libraries](docs/EVALUATION.md#uvm-contracts).
+
+### Eight SVA checks from kirimasim-formal-tests
+
+Use the [seven general checks](docs/rules/README.md#sva-formal) to review assumptions that exclude a trigger or cover, incompatible constraints and the samples a property actually checks. For example, `a |=> ##1 b` checks `b` two ticks after `a` matches.
+
+```sh
+build/kirima-lint --config examples/sva-formal.toml checks.sv
+```
+
+The eighth check, `KL-SVA-012`, concerns a [version-specific difference in decision timing](docs/EVALUATION.md#sva-formal). Add `--check KL-SVA-012` only to review the `kirimasim-formal` fork at `38d1670` with `svlang 6c25f24`. All eight checks are off by default.
 
 ### Using the results
 

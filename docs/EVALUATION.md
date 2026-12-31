@@ -214,3 +214,45 @@ python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --jobs 4 > uvm-evaluation.j
 ```
 
 The [offline script](../tools/evaluate_uvm.py) loads `:files:` dependencies first, uses the [sample configuration](../examples/uvm-contracts.toml) with `UVM_NO_DPI` and adds `KIRIMA_UVM_FIX_ALL` for the fix build. It groups up to 24 files and splits incomplete batches. To lint each test separately, add `--batch-size 1`.
+
+<a name="sva-formal"></a>
+
+## Eight SVA checks from kirimasim-formal-tests
+
+On 2026-12-31 we evaluated the [eight checks](rules/README.md#sva-formal) on Linux using 211 inputs from the [pinned suite](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/README.md). This run used lint and the suite's Python reference models. The formal results come from the [December 30 CI run](https://github.com/kurochan001/kirimasim-formal-tests/actions/runs/52661721217) and the published experiments below.
+
+### Constraints that prevent a check from firing
+
+In the [FIFO and bus reachability experiment](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/docs/vacuity.md), 47 of 48 antecedents and all 40 covers were reachable across five normal configurations. With reset held, only the five reset antecedents could trigger.
+
+| Inputs | Lint results | Interpretation |
+|---|---|---|
+| Five normal configurations | No findings from these eight checks | `ap_shift` in the one-entry FIFO needs a second item. Establishing that it never fires requires reasoning about state. |
+| Five configurations with `HOLD_RESET` | `005` identified 43/43 unreachable antecedents and `006` identified 33/40 unreachable covers | The remaining targets depend on state. They were `cp_flush` twice, `cp_reset_half` and `cp_reset_both` twice each, and `cp_reset_two` once. |
+| [Five IRQ configurations](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/rtl/irq.sv) | Normal and priority-bug cases had no findings. `irq_masked` flagged `cp_both`, `irq_locked` flagged three antecedents and `cp_both`, and `irq_conflict` flagged `ap_reset` and `as_initial_reset` | The initial conflict in `007` depends on `at_start` retaining its initial value. The priority bug itself is outside scope. |
+
+### Sample timing and cancellation
+
+The [49 property forms](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/docs/properties.md) combine two disable modes with two waveforms, yielding 196 designs. Each has four lanes of assertions and covers. The published run on two backends checked 392 verdicts, 2,152 witnesses and 196 replay pairs.
+
+| Check | Design/label pairs flagged | Focus |
+|---|---:|---|
+| `KL-SVA-008` | 16 | Extra delay after nonoverlapped implication |
+| `KL-SVA-009` | 48 | Antecedents with delay ranges, unbounded delays or repetitions |
+| `KL-SVA-010` | 16 | Reading the antecedent endpoint at the next sample |
+| `KL-SVA-011` | 16 | Sequence `and` with different endpoints |
+| `KL-SVA-012` | 96 | Review later cancellation on [fork `38d1670` with svlang `6c25f24`](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/versions.json) |
+
+The [model comparison](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/disable_check.py) found 133 differences in first observations per label across 42 designs. It classified 93 as late, 30 as beyond the bound and 10 as lost to cancellation after a decision. The 96 candidates for `012` included all ten lost observations (seven assertion failures and three cover hits). Candidate counts do not measure actual failures. Across all 98 waveform pairs the IDs and labels stayed identical. Both `009` and `012` can flag one expression for independent reasons.
+
+### Reproduce the lint measurements
+
+Run from the kirima-lint root after building. The [evaluation script](../tools/evaluate_sva.py) imports Python modules from the supplied checkout, so use a trusted copy. Normal lint and regression tests have no dependency on the external suite.
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-formal-tests.git ../kirimasim-formal-tests
+git -C ../kirimasim-formal-tests checkout --detach 14987a167941d1b66811197118e42b8b0d68e666
+python3 tools/evaluate_sva.py ../kirimasim-formal-tests --binary build/kirima-lint
+```
+
+Add `--previous /path/to/kirima-lint` to compare the exit code and JSON `findings` with an earlier binary under `--profile tb`. All 211 inputs matched [`18436ae`](https://github.com/kurochan001/kirima-lint/commit/18436aea2f84b2bbafdcae30ef3d066c6c26e156).

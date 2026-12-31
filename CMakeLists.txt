@@ -43,6 +43,7 @@ add_executable(kirima-lint
     src/optional.cpp src/sequential.cpp src/cdc.cpp src/structure.cpp src/rtl_behavior.cpp src/tb_optional.cpp
     src/array_pitfalls.cpp src/expression_pitfalls.cpp src/assertion_pitfalls.cpp src/cov_pitfalls.cpp
     src/uvm_contracts.cpp src/uvm_values.cpp src/uvm_sequences.cpp src/boolean_guard.cpp
+    src/sva_constraints.cpp src/sva_timing.cpp src/sva_endpoints.cpp src/sva_formal.cpp
     src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
@@ -71,7 +72,8 @@ if(BUILD_TESTING)
     foreach(suite IN ITEMS cli rtl tb policy optional uvm objection sva editor saved project remedies
                            coverage mixed sarif config gate review sequential paths quality cdc rtl_behavior
                            rtl_review array_pitfalls expression_pitfalls assertion_pitfalls cov_pitfalls
-                           pitfall_guides uvm_contracts uvm_values uvm_sequences boolean_guard uvm_guides)
+                           pitfall_guides uvm_contracts uvm_values uvm_sequences boolean_guard uvm_guides
+                           sva_constraints sva_timing sva_endpoints sva_formal sva_guides)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

@@ -8,7 +8,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 68 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 76 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -121,11 +121,21 @@ build/kirima-lint --config examples/uvm-contracts.toml --lang ja -f tb.f
 
 1 規則だけなら `--profile tb --check KL-UVM-006` のように指定します。[図解](docs/rules/guide/KL-UVM-006.md)の最小例は UVM のダウンロード不要です。[2 種類の UVM による評価](docs/EVALUATION.ja.md#uvm-contracts)も参照できます。
 
+### kirimasim-formal-tests から得た SVA の 8 規則
+
+[選択式の 7 規則](docs/rules/README.ja.md#sva-formal)で、前件やカバーを妨げる前提、制約同士の矛盾、判定時点の取り違えを調べます。例えば `a |=> ##1 b` で `b` を調べるのは、`a` が成立した 2 拍後です。
+
+```sh
+build/kirima-lint --config examples/sva-formal.toml --lang ja checks.sv
+```
+
+8 番目の `KL-SVA-012` は [特定版での判定時点の差](docs/EVALUATION.ja.md#sva-formal)を調べる助言です。`kirimasim-formal` フォーク `38d1670`（`svlang 6c25f24`）を検証するときに限り `--check KL-SVA-012` を追加します。8 規則とも既定では無効です。
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 68 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 76 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

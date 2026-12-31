@@ -19,8 +19,10 @@
 | カバレッジの値が想定と違う | [遷移ビン](KL-COV-002.md) · [測定範囲](KL-COV-003.md) |
 | UVM の刺激が始まらない | [アイテム](KL-UVM-006.md) · [既定のシーケンス](KL-UVM-007.md) · [直接生成](KL-UVM-009.md) |
 | UVM で値が欠ける、接続できない | [操作フラグ](KL-UVM-004.md) · [パック幅](KL-UVM-005.md) · [接続方向](KL-UVM-008.md) · [ビット AND](KL-TB-013.md) |
+| アサーションが発火しない、カバーに届かない | [前件](KL-SVA-005.md) · [カバー](KL-SVA-006.md) · [制約の矛盾](KL-SVA-007.md) |
+| SVA の判定時点が想定と違う | [追加遅延](KL-SVA-008.md) · [複数の終端](KL-SVA-009.md) · [過去値](KL-SVA-010.md) · [and](KL-SVA-011.md) · [特定版の無効化処理](KL-SVA-012.md) |
 
-## 全 68 規則
+## 全 76 規則
 
 [RTL の既定検査](#rtl) · [組み合わせ回路・型・ビット配置](#types) · [クロック・リセット・接続](#clocks) · [CDC と同期化経路](#cdc) · [更新順・条件・添字](#updates) · [合成方針](#synth) · [テストベンチ](#tb) · [乱数生成と制約](#rand) · [UVM](#uvm) · [アサーション（SVA）](#sva) · [機能カバレッジ](#cov)
 
@@ -173,6 +175,14 @@
 | [KL-SVA-002](KL-SVA-002.md) | **常に真の前件で後件を要求**<br>毎周期の条件か要求時だけの応答か | `--check` | 助言 |
 | [KL-SVA-003](KL-SVA-003.md) | **onehot 検査を通過する X/Z**<br>1 の個数と未知値を両方確認するか | `--check` | 助言 |
 | [KL-SVA-004](KL-SVA-004.md) | **assert final の動作から状態を更新**<br>Postponed 領域で値を書き換えないか | `--check` | 警告 |
+| [KL-SVA-005](KL-SVA-005.md) | **前件を禁止する前提**<br>制約の下で検査のきっかけが一度でも起きるか | `--check` | 助言 |
+| [KL-SVA-006](KL-SVA-006.md) | **前提が除外するカバー目標**<br>狙った同時入力を環境が許しているか | `--check` | 助言 |
+| [KL-SVA-007](KL-SVA-007.md) | **同じエッジで矛盾する前提**<br>すべての前提を満たすサンプルが存在するか | `--check` | 助言 |
+| [KL-SVA-008](KL-SVA-008.md) | **非重複含意と追加の遅延**<br>前件の終端から何サンプル後に後件を調べるか | `--check` | 助言 |
+| [KL-SVA-009](KL-SVA-009.md) | **前件に複数の一致終端**<br>最初の一致だけを見るか、一致するたびに調べるか | `--check` | 助言 |
+| [KL-SVA-010](KL-SVA-010.md) | **非重複含意の直後の過去値**<br>次のサンプルでどの時点の値を読むか | `--check` | 助言 |
+| [KL-SVA-011](KL-SVA-011.md) | **長さの違うシーケンスの and**<br>両方が一致したとき後件はいつ始まるか | `--check` | 助言 |
+| [KL-SVA-012](KL-SVA-012.md) | **特定フォークの disable iff と判定時点**<br>後から無効化したとき、すでに決まった結果を確認できるか | `--check` | 助言 |
 
 <a name="cov"></a>
 
@@ -202,6 +212,7 @@
 ## 参照範囲と確認方法
 
 - [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) の節番号は SystemVerilog の言語上の背景です。設計上の推奨や検出範囲は kirima-lint 独自の判断です。UVM のメソッド名は [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) を参照しています。
+- [SVA の実測例](../../EVALUATION.ja.md#sva-formal)には、到達不能のうち静的に分かる範囲と KL-SVA-012 の対象版を記載しました。
 - [UVM の実測例](../../EVALUATION.ja.md#uvm-contracts)と [IEEE 1800.2-2020](https://www.accellera.org/downloads/standards/uvm) を KL-UVM-004〜009 の検出条件に使いました。
 - [実装 dd91bda](https://github.com/kurochan001/kirima-lint/tree/dd91bdac689e094d7e79822ead759abaf49c80fe) と [固定版 slang](https://github.com/kurochan001/slang/tree/9ab65473c609d8795d266ed3d085b7756dca42c5) を基準に、各検出例と対照例を独立に静的解析しました。信号の変化や実行順は説明のために構成した例です。回路の物理特性、実行時の到達性、合成結果は検証していません。
 - 同じファイルに複数の例をまとめるとモジュール名やパッケージ名が衝突します。各例を独立に試し、任意検査は必要な ID ごとに `--check` を指定します。`mixed` の分類は[設定ガイド](../../CONFIG.ja.md)を参照してください。

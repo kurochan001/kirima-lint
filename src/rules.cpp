@@ -4,6 +4,7 @@
 #include "cov_pitfalls.h"
 #include "expression_pitfalls.h"
 #include "optional.h"
+#include "sva_formal.h"
 #include "uvm_contracts.h"
 #include <concepts>
 #include <slang/analysis/AnalysisManager.h>
@@ -147,7 +148,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     // Use raw source locations so different operators inside one macro stay distinct.
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
 
-    const bool rtl, tb;
+    const bool rtl, tb, svaConstraints, svaFormal;
     bool uvmContracts;
     bool inUvmPackage = false;
     CoverageFindings coverage;
@@ -156,6 +157,11 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     Rules(Context &c, const analysis::AnalysisManager &m)
         : ctx(c), report(c.report), manager(m), rtl(report.opts.selects("rtl")),
           tb(report.opts.selects("tb")),
+          svaConstraints(report.opts.enabled("KL-SVA-005") || report.opts.enabled("KL-SVA-006") ||
+                         report.opts.enabled("KL-SVA-007")),
+          svaFormal(report.opts.enabled("KL-SVA-008") || report.opts.enabled("KL-SVA-009") ||
+                    report.opts.enabled("KL-SVA-010") || report.opts.enabled("KL-SVA-011") ||
+                    report.opts.enabled("KL-SVA-012")),
           uvmContracts(report.opts.enabled("KL-UVM-004") || report.opts.enabled("KL-UVM-005") ||
                        report.opts.enabled("KL-UVM-006") || report.opts.enabled("KL-UVM-007") ||
                        report.opts.enabled("KL-UVM-008") || report.opts.enabled("KL-UVM-009")) {}
@@ -199,6 +205,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 }
             }
         }
+        if (svaConstraints)
+            addAdvice(inspectSvaConstraints(body, report));
         if (report.opts.enabled("KL-RTL-018"))
             addAdvice(inspectPortSwaps(symbol, report));
         if (rtl && !report.opts.optionalChecks.empty())
@@ -297,6 +305,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ConcurrentAssertionStatement &stmt) {
+        if (svaFormal)
+            addAdvice(inspectSvaFormal(stmt, report));
         if (report.opts.enabled("KL-SVA-001") || report.opts.enabled("KL-SVA-002"))
             addAdvice(inspectProperty(stmt, report));
         if (report.opts.enabled("KL-SVA-003"))

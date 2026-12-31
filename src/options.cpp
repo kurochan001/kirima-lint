@@ -41,8 +41,9 @@ void usage() {
                                 KL-RTL-025 through KL-RTL-030 check updates and expressions
                                 KL-RTL-031 and KL-RTL-032 check array order and carry loss
                            tb: KL-TB-004 through KL-TB-013, KL-UVM-001 through KL-UVM-009,
-                               KL-RAND-003, KL-RAND-004, KL-SVA-001 through KL-SVA-004,
+                               KL-RAND-003, KL-RAND-004, KL-SVA-001 through KL-SVA-012,
                                KL-COV-001 through KL-COV-003
+                               KL-SVA-012 targets the formal fork with svlang 6c25f24
   --time-order FILE        Compare delay scales with the same files reordered
                            (implies --check KL-TB-008, tb only)
   --tidy NAME              Enable a slang-tidy check (repeatable)
@@ -292,7 +293,8 @@ void parse(Options &o, const Strings &args) {
             "KL-UVM-001", "KL-UVM-002", "KL-UVM-003", "KL-SVA-001",  "KL-SVA-002",  "KL-COV-001",
             "KL-TB-010",  "KL-TB-011",  "KL-TB-012",  "KL-RAND-003", "KL-RAND-004", "KL-SVA-003",
             "KL-SVA-004", "KL-COV-002", "KL-COV-003", "KL-TB-013",   "KL-UVM-004",  "KL-UVM-005",
-            "KL-UVM-006", "KL-UVM-007", "KL-UVM-008", "KL-UVM-009"};
+            "KL-UVM-006", "KL-UVM-007", "KL-UVM-008", "KL-UVM-009",  "KL-SVA-005",  "KL-SVA-006",
+            "KL-SVA-007", "KL-SVA-008", "KL-SVA-009", "KL-SVA-010",  "KL-SVA-011",  "KL-SVA-012"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

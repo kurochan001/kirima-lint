@@ -2,13 +2,13 @@
 
 [English](README.md) · [計画](../PLAN.ja.md) · [入力と期待値](../../tests/cases/) · [JSON 定義](../../schemas/report.schema.json)
 
-[全 68 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 76 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 68 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 76 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -25,6 +25,7 @@
 | [kirimasim-tests 由来の RTL 検査](#suite-pitfalls) | `KL-RTL-031`〜`032` | RTL で `--check` または [2 規則の設定例](../../examples/rtl-pitfalls.toml) |
 | [kirimasim-tests 由来の TB 検査](#suite-pitfalls) | `KL-TB-010`〜`012`、`KL-RAND-003`〜`004`、`KL-SVA-003`〜`004`、`KL-COV-002`〜`003` | TB で `--check` または [9 規則の設定例](../../examples/tb-pitfalls.toml) |
 | [UVM の呼び出しと条件式](#uvm-contracts) | `KL-UVM-004`〜`009`、`KL-TB-013` | TB で `--check` または [7 規則の設定例](../../examples/uvm-contracts.toml) |
+| [SVA の前提と判定時点](#sva-formal) | `KL-SVA-005`〜`012` | TB の [7 規則の設定例](../../examples/sva-formal.toml)。特定版向け `012` は個別指定 |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -394,6 +395,29 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 `KL-TB-013` は UVM を使わないコードにも適用できます。対象のシステム関数は `$onehot`、`$onehot0`、`$isunknown` です。原則は助言で、同じインスタンス本体・演算子の `slang/bitwise-op-mismatch` があるときは元の警告を統合し、重大度と `originalDiagnostics` を保持します。
 
 [フラグと幅](../../tests/test_uvm_values.py) · [シーケンス](../../tests/test_uvm_sequences.py) · [TLM-2 と生成](../../tests/test_uvm_contracts.py) · [条件式](../../tests/test_boolean_guard.py) · [図解の実行例](../../tests/test_uvm_guides.py)
+
+<a name="sva-formal"></a>
+
+## SVA の前提と判定時点
+
+[評価結果と再現手順](../EVALUATION.ja.md#sva-formal) · [設定例](../../examples/sva-formal.toml) · [図解と実行例](guide/README.md#sva)
+
+8 規則とも `tb` 用の助言です。1 件だけ調べる場合は `--profile tb --check KL-SVA-005`、一般向け 7 規則なら `--config examples/sva-formal.toml` を使います。明示した単一の 1 ビット信号の立ち上がりまたは立ち下がりを対象とします。意図的な記述もあるため、自動修正は行いません。
+
+| ID | 検出条件と確認点 |
+|---|---|
+| [`KL-SVA-005`](guide/KL-SVA-005.md) | `assume property` が含意の前件の必須条件を禁止します。前件が一度も成立せず成功する場合があるので、前件そのものをカバーします。 |
+| [`KL-SVA-006`](guide/KL-SVA-006.md) | 前提が `cover property` に必要な値や組み合わせを禁止します。禁止した論理積の全項が必要な場合も検出します。 |
+| [`KL-SVA-007`](guide/KL-SVA-007.md) | 前提同士が矛盾します。宣言時に 1 に初期化した変数を使う `!at_start \|\| !rst_n` と `rst_n` は、初回まで 1 を保った場合の矛盾として `initialOnly` を付けます。 |
+| [`KL-SVA-008`](guide/KL-SVA-008.md) | `\|=>` に直接続く `##` の遅延に 1 拍を足し、前件終端からの位置を示します。上限なしのとき `offsetMax` は `null` です。 |
+| [`KL-SVA-009`](guide/KL-SVA-009.md) | 前件が範囲遅延で結ぶ 2 項、または非空の連続反復で、複数の終端を取り得ます。`first_match` を付けると意味が変わります。 |
+| [`KL-SVA-010`](guide/KL-SVA-010.md) | 固定長の前件に `\|=> $past(b)` または `\|=> $past(b,1)` が続くと、判定は次のサンプルでも参照するのは前件終端の値です。比較式内の参照は除きます。 |
+| [`KL-SVA-011`](guide/KL-SVA-011.md) | 前件の `and` が固定長で終端の異なる 2 列を結びます。共通の開始点から両方の終端と後件の開始位置を示します。`intersect` は終端の一致も要求します。 |
+| [`KL-SVA-012`](guide/KL-SVA-012.md) | 対象フォークで後からの `disable iff` が、早い段階の違反やカバー成立を見えなくする可能性を示します。`earlyOffset` と `lastOffset` を手掛かりに波形と照合します。 |
+
+`005`〜`007` は、同じモジュール直下で同一の信号とエッジを使うプロパティを 2 件ずつ比較します。1 ビット信号とその否定を論理積から取り出します。通常の論理和、手続き内の検査、無効化条件や既定の無効化がある場合、状態遷移の推論は対象外です。`007` で無条件の矛盾を報告したエッジでは、連鎖する `005` と `006` を抑えます。
+
+`008`〜`011` は `assert property` に直接書いた含意を対象とします。独立した注意点があれば複数の ID を報告します。`012` は `kirimasim-formal` フォーク `38d1670`（`svlang 6c25f24`）用に `--check KL-SVA-012` で追加します。明示した単一信号またはその否定による無効化と、途中で違反が決まり得る固定長の列、有限の範囲遅延、`first_match`、`if … else nexttime` の一部を扱います。カバーは有限の範囲で早く成立し得る形に限ります。ツールの版や波形は自動判定しません。
 
 <a name="experiments"></a>
 

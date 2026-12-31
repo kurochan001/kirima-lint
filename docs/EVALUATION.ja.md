@@ -214,3 +214,45 @@ python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --jobs 4 > uvm-evaluation.j
 ```
 
 [再現スクリプト](../tools/evaluate_uvm.py)はローカルのファイルだけを使います。`:files:` に記載された依存ファイルを先に渡し、[設定例](../examples/uvm-contracts.toml)と `UVM_NO_DPI` を使います。修正版では `KIRIMA_UVM_FIX_ALL` を追加します。通常は 24 件単位で解析し、未完了の組は分割します。各テストを独立に解析する場合は `--batch-size 1` を指定します。
+
+<a name="sva-formal"></a>
+
+## kirimasim-formal-tests から得た SVA の 8 規則
+
+2026 年 12 月 31 日に Linux で [公開スイートの固定版](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/README.ja.md)から 211 入力を作り、[8 規則](rules/README.ja.md#sva-formal)を測定しました。今回実行したのは lint とスイートの Python 参照モデルです。フォーマル検証の結果は [12 月 30 日の CI](https://github.com/kurochan001/kirimasim-formal-tests/actions/runs/52661721217) と下記の公開記録に基づきます。
+
+### 前提で検査が成立しない場合
+
+[FIFO とバスの到達性の検証記録](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/docs/vacuity.ja.md)では、通常時の 5 構成で前件 48 件のうち 47 件とカバー 40 件が到達可能です。同じ構成でリセットを保持すると、リセット用の 5 前件だけが成立し得ます。
+
+| 条件 | 今回の lint 結果 | 読み方 |
+|---|---|---|
+| 通常時 5 構成 | 8 規則の指摘なし | 深さ 1 の FIFO の `ap_shift` は 2 個目のデータを必要とします。前件の未到達を知るには状態の解析が必要です。 |
+| `HOLD_RESET` あり 5 構成 | `005` は未到達の前件 43/43 件、`006` は未到達のカバー 33/40 件 | `cp_flush` 2 件、`cp_reset_half` と `cp_reset_both` 各 2 件、`cp_reset_two` 1 件は状態に依存するため対象外です。 |
+| [IRQ の 5 構成](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/rtl/irq.sv) | 通常と優先順位のバグ版は 0 件。`irq_masked` は `cp_both`、`irq_locked` は前件 3 件と `cp_both`、`irq_conflict` は `ap_reset` と `as_initial_reset` | `007` の初回の矛盾は `at_start` が初期値を保つ場合に限ります。優先順位のバグそのものは検出しません。 |
+
+### サンプル時点と無効化
+
+[49 種類の式](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/docs/properties.ja.md)に無効化の有無と波形 2 種類を組み合わせた 196 設計を調べました。各設計は 4 系統のアサーションとカバーを持ちます。2 バックエンドでの公開結果は判定 392 件、証拠波形 2,152 件、再生比較 196 組です。
+
+| 規則 | 指摘した設計とラベルの組数 | 主な対象 |
+|---|---:|---|
+| `KL-SVA-008` | 16 | 非重複含意と追加の遅延 |
+| `KL-SVA-009` | 48 | 範囲を持つ前件、上限なしの遅延、反復 |
+| `KL-SVA-010` | 16 | 次のサンプルで前件終端の値を参照 |
+| `KL-SVA-011` | 16 | 終端の異なるシーケンスの `and` |
+| `KL-SVA-012` | 96 | [フォーク `38d1670`、svlang `6c25f24`](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/versions.json) で後からの無効化を照合する箇所 |
+
+[参照モデルの比較](https://github.com/kurochan001/kirimasim-formal-tests/blob/14987a167941d1b66811197118e42b8b0d68e666/disable_check.py)では、42 設計でラベルごとの最初の観測に計 133 件の差がありました。内訳は報告の遅れ 93 件、探索深さを超えたもの 30 件、判定後の無効化による消失 10 件です。`012` の 96 箇所に、最後の 10 件（違反 7 件、カバー成立 3 件）がすべて含まれました。96 件の不具合が見つかったという意味ではありません。波形だけを変えた 98 組で、指摘した ID とラベルはすべて一致しました。`009` と `012` は同じ式を別の理由で指摘できます。
+
+### 再現方法
+
+ビルド済みの kirima-lint のルートから実行します。[評価スクリプト](../tools/evaluate_sva.py)は対象リポジトリの Python コードを読み込むため、信頼できるチェックアウトを使ってください。通常の lint と回帰試験に外部スイートは不要です。
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-formal-tests.git ../kirimasim-formal-tests
+git -C ../kirimasim-formal-tests checkout --detach 14987a167941d1b66811197118e42b8b0d68e666
+python3 tools/evaluate_sva.py ../kirimasim-formal-tests --binary build/kirima-lint
+```
+
+変更前の実行ファイルを `--previous /path/to/kirima-lint` で指定すると、`--profile tb` の終了値と JSON の `findings` も比較します。変更前 [`18436ae`](https://github.com/kurochan001/kirima-lint/commit/18436aea2f84b2bbafdcae30ef3d066c6c26e156) と今回の結果は 211 入力すべてで一致しました。
