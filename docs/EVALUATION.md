@@ -2,7 +2,9 @@
 
 [日本語](EVALUATION.ja.md) · [Development plan](PLAN.md) · [Rule notes](rules/README.md)
 
-**Latest mixed-profile results.** At [`0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626) we ran two configurations of each project 12 times. All 48 analyses completed with `gate: fail` due to warnings. Finding identities were stable within each configuration. [Reproduction steps and measurements](#mixed-trials)
+**[Review of 16 added RTL checks](#rtl-review)** found no change in the two original projects. The checks detected 16 of 18 actionable sites in a separate design with documented intent.
+
+**Repeated mixed-profile measurements.** At [`0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626) we ran two configurations of each project 12 times. All 48 analyses completed with `gate: fail` due to warnings. Finding identities were stable within each configuration. [Reproduction steps and measurements](#mixed-trials)
 
 Measured on 2026-12-30 on macOS arm64 with a Release build and slang `9ab65473`. The trials checked analysis completion and counts. They did not run simulations or DPI, or adjudicate every finding.
 
@@ -67,6 +69,63 @@ Results agreed at `f4df0ce` and `0dca157`. One site shared by both projects coun
 | DDR | 7 / 7 | 3 | 0 |
 
 Three DDR results share one UVM macro expansion site. The [related locations](EDITOR.md) distinguish the individual arguments. Actual runtime output and the acceptability of padding remain unassessed. Other warnings keep both gates failing after the casts.
+
+<a name="rtl-review"></a>
+
+## Reviewing 16 RTL checks against design intent
+
+**Results on 2026-12-31.** Enabling `KL-RTL-015` through `030` left the findings unchanged in both original projects. In a separate [event recorder](../tests/projects/rtl_review.sv), 16 of 18 actionable sites were detected and two were missed. Four intentional exceptions also drew findings. The checks remain opt-in.
+
+### Reproduce the comparison
+
+We used [evaluation code at `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b) and the [CLI at `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8). The CLI sources are identical at both revisions. This was a Release build on macOS arm64 with slang `9ab65473` and slang-tidy linked. Use the [mixed-trial prerequisites](#mixed-trials).
+
+```sh
+python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-review \
+  --template ../kirimasim-uvm-template --ddr ../kirimasim-uvm-ddr \
+  --uvm-src ../kirimasim-uvm-template/third_party/uvm/2020.3.2/src > rtl-review.json
+```
+
+1. **Original projects.** Add the 16 rules to the six selected checks, verifying that inputs and setup files match. The JSON field `rtlReview.comparison.byRule` records counts before and after, additions and removals. The `changedSites` list covers all rules by location, severity and scope, including moves with unchanged totals and replaced warnings.
+2. **Independent cases.** Bind the recorder under each top in its disposable copy. In `rtlReview.probe`, `byRule` gives line numbers by outcome, `totals` counts the outcomes and `untested` lists rules without an actionable case. The evaluator checks the rule, instance, severity and exact start and end byte positions of the token. Duplicates and unexpected locations fail evaluation.
+3. **Provenance.** Each result includes the project `revision`, `tool` metadata and hashes for the CLI, UVM inputs, fixture and configurations. The `--repeat` option controls the baseline run count. The additional comparison and bound run each execute once outside the timings. Exit 0 from the tool means the evaluation completed.
+
+| Original project | Baseline | With 16 checks | Added or removed sites | Both gates |
+|---|---:|---:|---:|---|
+| [Template `acbef59`](https://github.com/kurochan001/kirimasim-uvm-template/tree/acbef59ddd4769abb7bdedf8687a0715ff66a409) | 2,585 | 2,585 | 0 | Failed on existing warnings |
+| [DDR `d4a2cf4`](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810) | 2,267 | 2,267 | 0 | Failed on existing warnings |
+
+### 38 labelled sites in the recorder
+
+Links give line numbers in the [pinned fixture](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv). The same cases produced identical results under both tops and count once. All 16 rules had actionable cases. No control triggered its target rule. Precision and misses in the original projects remain unknown for all 16 rules.
+
+| Rule | Design concern | Actionable hit | Intentional hit | Miss | Quiet control |
+|---|---|---:|---:|---:|---:|
+| `KL-RTL-015` | Enable may change mid-cycle | [19](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L19) | — | — | [20](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L20) |
+| `KL-RTL-016` | Reset event on release | [24](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L24) | — | — | [26](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L26) |
+| `KL-RTL-017` | Direct ADC word transfer | [35](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L35) | [36](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L36) | [39](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L39) | [37](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L37) |
+| `KL-RTL-018` | Swapped alarm inputs | [45](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L45) | [46](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L46) | — | [47](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L47) |
+| `KL-RTL-019` | Independent copies of one trigger | [64](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L64) | — | — | [67](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L67) |
+| `KL-RTL-020` | Mutually exclusive states join | [65](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L65) | — | [66](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L66) | [68](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L68) |
+| `KL-RTL-021` | First stage drives IRQ and wake | [73](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L73) | — | — | [58](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L58) |
+| `KL-RTL-022` | Mask between stages | [84](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L84) | — | — | [85](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L85) |
+| `KL-RTL-023` | Opposite edge when a full cycle is required | [88](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L88) | — | — | [90](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L90) |
+| `KL-RTL-024` | Decode immediately before crossing | [95](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L95) | — | — | [98](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L98) |
+| `KL-RTL-025` | Stop request overwritten | [107](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L107) | — | — | [111](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L111) |
+| `KL-RTL-026` | Data loaded on reset | [119](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L119) | [121](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L121) | — | [123](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L123) |
+| `KL-RTL-027` | Emergency input omitted from sensitivity list | [127](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L127) | — | — | [128](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L128) |
+| `KL-RTL-028` | Bitwise inversion for an all-zero test | [130](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L130) | — | — | [131](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L131) |
+| `KL-RTL-029` | Logical equality to detect high impedance | [137](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L137) | — | — | [138](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L138) |
+| `KL-RTL-030` | Two-bit selector for eight channels | [143](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L143) | [144](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L144) | — | [145](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L145) |
+| **Total** | **38 sites** | **16** | **4** | **2** | **16** |
+
+### Decisions and recommendations
+
+- **Clock relationships.** Acquisition clock `adc_clk` and host clock `bus_clk` have no guaranteed phase relationship. The `torn` transfer lacks a protocol holding the word stable and needs review. The clock `local_clk` is a direct alias of `adc_clk`. The `017` finding on `mirror` is an intentional exception.
+- **Other exceptions.** The spare connector deliberately crosses its inputs (`018`). Named connections would make that clear. Boot mode samples a board strap specified to remain stable through reset (`026`), while `busy` needs a fixed reset value. The service port exposes only the first four channels (`030`). Disabling these rules globally would hide actionable findings in the same circuit.
+- **Misses.** Rule `017` misses the word and valid flag updated in one block on line 39. Rule `020` misses the join after masking one synchronized operand on line 66. The current rules require a simple transfer and a direct join respectively. Review both patterns manually. Any extension should include controls for same-clock paths and intentional masking.
+
+This static exercise uses original cases. It cannot establish field precision, physical timing or CDC safety. Keep the rules opt-in. See the [scoring code](../tools/rtl_review.py), [regression tests](../tests/test_rtl_review.py) and [rule boundaries and standard clauses](rules/README.md#rtl-quality).
 
 ## Experimental checks
 

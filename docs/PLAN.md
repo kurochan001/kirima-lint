@@ -134,7 +134,9 @@ The table includes possible extensions. See the [rule index](rules/README.md#rul
 
 Four [CDC synchronizer checks](rules/README.md#cdc-stages) and six [RTL update and condition checks](rules/README.md#rtl-behavior) are available as opt-ins. Defaults are unchanged. Regression tests cover diagnostic locations, controls and merging with existing warnings.
 
-P2 now includes [four opt-in RTL design quality checks](rules/README.md#rtl-quality) and [two CDC reconvergence checks](rules/README.md#cdc). The diagrams show a direct multi-bit CDC transfer (`017`) or the join after independent synchronization of one source (`019`) or two sources (`020`). Evaluate how useful the advice is on designs with known clock relationships and intentional port permutations.
+P2 now includes [four opt-in RTL design quality checks](rules/README.md#rtl-quality) and [two CDC reconvergence checks](rules/README.md#cdc). The diagrams show a direct multi-bit CDC transfer (`017`) or the join after independent synchronization of one source (`019`) or two sources (`020`).
+
+The [review of 38 labelled sites](EVALUATION.md#rtl-review) found 16 actionable hits and four intentional exceptions. The two misses warrant further evaluation of bus transfers in blocks with multiple assignments (`017`) and reconvergence after masking (`020`). Neither original public project produced an added finding, so real-project precision is still unknown.
 
 | Area | Checks to try first | Implementation and safeguards against false positives |
 |---|---|---|
