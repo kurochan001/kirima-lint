@@ -5,6 +5,7 @@
 #include "expression_pitfalls.h"
 #include "optional.h"
 #include "sva_formal.h"
+#include "unr.h"
 #include "uvm_contracts.h"
 #include <concepts>
 #include <slang/analysis/AnalysisManager.h>
@@ -151,7 +152,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     const bool rtl, tb, svaConstraints, svaFormal;
     bool uvmContracts;
     bool inUvmPackage = false;
-    CoverageFindings coverage;
+    CoverageFindings coverage, toggles, states;
 
   public:
     Rules(Context &c, const analysis::AnalysisManager &m)
@@ -169,6 +170,15 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void run(const RootSymbol &root) {
         if (report.opts.enabled("KL-COV-001"))
             coverage = inspectCoverage(root, report, manager);
+        const bool toggle = report.opts.enabled("KL-RTL-035") || report.opts.enabled("KL-RTL-036");
+        const bool state = report.opts.enabled("KL-RTL-037") || report.opts.enabled("KL-RTL-038");
+        if (toggle || state) {
+            const auto writes = collectUnrWrites(root);
+            if (toggle)
+                toggles = inspectUnrToggle(writes, report, manager);
+            if (state)
+                states = inspectUnrStates(writes, report, manager);
+        }
         root.visit(*this);
     }
 
@@ -211,8 +221,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectPortSwaps(symbol, report));
         if (rtl && !report.opts.optionalChecks.empty())
             addAdvice(inspectSequential(body, ctx, manager));
-        if (auto it = coverage.find(&body); it != coverage.end())
-            addAdvice(it->second);
+        if (report.opts.enabled("KL-COV-006"))
+            addAdvice(inspectRepeatedCovers(body, report));
+        for (auto results : {&coverage, &toggles, &states}) {
+            if (auto it = results->find(&body); it != results->end())
+                addAdvice(it->second);
+        }
         body.visit(*this);
         currentBody = savedBody;
         canonicalParent = std::move(parent);
@@ -230,6 +244,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 emitAdvice(*item);
         }
         visitDefault(method);
+    }
+
+    void handle(const CaseStatement &stmt) {
+        if (report.opts.enabled("KL-RTL-033") || report.opts.enabled("KL-RTL-034"))
+            addAdvice(inspectUnrCase(stmt, report));
+        visitDefault(stmt);
     }
 
     void handle(const CoverageBinSymbol &bin) {
@@ -305,6 +325,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ConcurrentAssertionStatement &stmt) {
+        if (report.opts.enabled("KL-COV-004") || report.opts.enabled("KL-COV-005"))
+            addAdvice(inspectUnrCover(stmt, report));
         if (svaFormal)
             addAdvice(inspectSvaFormal(stmt, report));
         if (report.opts.enabled("KL-SVA-001") || report.opts.enabled("KL-SVA-002"))

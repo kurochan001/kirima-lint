@@ -21,10 +21,13 @@
 | UVM で値が欠ける、接続できない | [操作フラグ](KL-UVM-004.md) · [パック幅](KL-UVM-005.md) · [接続方向](KL-UVM-008.md) · [ビット AND](KL-TB-013.md) |
 | アサーションが発火しない、カバーに届かない | [前件](KL-SVA-005.md) · [カバー](KL-SVA-006.md) · [制約の矛盾](KL-SVA-007.md) |
 | SVA の判定時点が想定と違う | [追加遅延](KL-SVA-008.md) · [複数の終端](KL-SVA-009.md) · [過去値](KL-SVA-010.md) · [and](KL-SVA-011.md) · [特定版の無効化処理](KL-SVA-012.md) |
+| case の分岐や状態に届かない | [X/Z と default](KL-RTL-033.md) · [ビット条件](KL-RTL-034.md) · [状態の代入先](KL-RTL-037.md) · [上限超過](KL-RTL-038.md) |
+| 片方向のトグルが未達になる | [フラグの戻り](KL-RTL-035.md) · [同じ時刻の上書き](KL-RTL-036.md) |
+| cover の条件と測定対象を照合したい | [ビットの矛盾](KL-COV-004.md) · [全符号の除外](KL-COV-005.md) · [重なる条件](KL-COV-006.md) |
 
-## 全 76 規則
+## 全 85 規則
 
-[RTL の既定検査](#rtl) · [組み合わせ回路・型・ビット配置](#types) · [クロック・リセット・接続](#clocks) · [CDC と同期化経路](#cdc) · [更新順・条件・添字](#updates) · [合成方針](#synth) · [テストベンチ](#tb) · [乱数生成と制約](#rand) · [UVM](#uvm) · [アサーション（SVA）](#sva) · [機能カバレッジ](#cov)
+[RTL の既定検査](#rtl) · [組み合わせ回路・型・ビット配置](#types) · [クロック・リセット・接続](#clocks) · [CDC と同期化経路](#cdc) · [更新順・条件・添字](#updates) · [コードカバレッジの未達](#unr) · [合成方針](#synth) · [テストベンチ](#tb) · [乱数生成と制約](#rand) · [UVM](#uvm) · [アサーション（SVA）](#sva) · [機能カバレッジと測定条件](#cov)
 
 `0.1.0-dev` の独自診断が対象です。`slang/` で始まる共通診断や追加の slang-tidy 検査は、[規則票](../README.ja.md)と[事例別の検査計画](../../PITFALLS.ja.md)で区別できます。事例番号と規則 ID の末尾は対応しません。
 
@@ -103,6 +106,19 @@
 | [KL-RTL-030](KL-RTL-030.md) | **添字が狭くて選べないビット**<br>ベクタの最後の要素まで到達できるか | `--check` | 助言 |
 | [KL-RTL-031](KL-RTL-031.md) | **unpacked 配列の逆向きの添字**<br>配列の左端どうしが対応してよいか | `--check` | 助言 |
 | [KL-RTL-032](KL-RTL-032.md) | **連結内で消える桁上がり**<br>広い左辺の幅が加算に伝わるか | `--check` | 警告 |
+
+<a name="unr"></a>
+
+### コードカバレッジの未達　·　`rtl`
+
+| 規則 | 確認すること | 有効化 | 重大度 |
+|---|---|---|---|
+| [KL-RTL-033](KL-RTL-033.md) | **全符号を列挙した case の default**<br>2 値と 4 値で復帰処理の測定結果が変わるか | `--check` | 助言 |
+| [KL-RTL-034](KL-RTL-034.md) | **case 項目の値で決まる分岐**<br>選択された項目の中で両方の分岐を通れるか | `--check` | 助言 |
+| [KL-RTL-035](KL-RTL-035.md) | **初期値へ戻らないフラグ**<br>立ち上がりと立ち下がりの両方を要求するか | `--check` | 助言 |
+| [KL-RTL-036](KL-RTL-036.md) | **同じ時刻で上書きするパルス**<br>短い変化をトグル測定で観測できるか | `--check` | 助言 |
+| [KL-RTL-037](KL-RTL-037.md) | **初期値と代入先にない状態**<br>その状態へ入る更新があるか | `--check` | 助言 |
+| [KL-RTL-038](KL-RTL-038.md) | **折り返すカウンターの上限超過**<br>上限に達したあとで上限を超える経路があるか | `--check` | 助言 |
 
 <a name="synth"></a>
 
@@ -186,13 +202,16 @@
 
 <a name="cov"></a>
 
-### 機能カバレッジ　·　`tb`
+### 機能カバレッジと測定条件　·　`tb`
 
 | 規則 | 確認すること | 有効化 | 重大度 |
 |---|---|---|---|
 | [KL-COV-001](KL-COV-001.md) | **cross の全軸が乱数に依存**<br>必須の組み合わせを確実に試せるか | `--check` | 助言 |
 | [KL-COV-002](KL-COV-002.md) | **遷移ビンの中間にあるカンマ**<br>何サンプルの遷移を数えるか | `--check` | 助言 |
 | [KL-COV-003](KL-COV-003.md) | **トグル測定に含まれる測定処理**<br>照会結果の保存先も数えていないか | `--check` | 助言 |
+| [KL-COV-004](KL-COV-004.md) | **ベクトルとビットが矛盾するカバー**<br>同じサンプルで二つの条件を満たせるか | `--check` | 助言 |
+| [KL-COV-005](KL-COV-005.md) | **全符号を除外するカバー**<br>既定の分岐と同じ条件を測定しているか | `--check` | 助言 |
+| [KL-COV-006](KL-COV-006.md) | **同じ条件を測る別名のカバー**<br>異なる目標を同じ波形で判定してよいか | `--check` | 助言 |
 
 <a name="glossary"></a>
 
@@ -212,6 +231,7 @@
 ## 参照範囲と確認方法
 
 - [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) の節番号は SystemVerilog の言語上の背景です。設計上の推奨や検出範囲は kirima-lint 独自の判断です。UVM のメソッド名は [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) を参照しています。
+- [UNR 例題での測定](../../EVALUATION.ja.md#unr-coverage)では RTL の検査と cover の検査を分けています。
 - [SVA の実測例](../../EVALUATION.ja.md#sva-formal)には、到達不能のうち静的に分かる範囲と KL-SVA-012 の対象版を記載しました。
 - [UVM の実測例](../../EVALUATION.ja.md#uvm-contracts)と [IEEE 1800.2-2020](https://www.accellera.org/downloads/standards/uvm) を KL-UVM-004〜009 の検出条件に使いました。
 - [実装 dd91bda](https://github.com/kurochan001/kirima-lint/tree/dd91bdac689e094d7e79822ead759abaf49c80fe) と [固定版 slang](https://github.com/kurochan001/slang/tree/9ab65473c609d8795d266ed3d085b7756dca42c5) を基準に、各検出例と対照例を独立に静的解析しました。信号の変化や実行順は説明のために構成した例です。回路の物理特性、実行時の到達性、合成結果は検証していません。

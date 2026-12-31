@@ -256,3 +256,37 @@ python3 tools/evaluate_sva.py ../kirimasim-formal-tests --binary build/kirima-li
 ```
 
 変更前の実行ファイルを `--previous /path/to/kirima-lint` で指定すると、`--profile tb` の終了値と JSON の `findings` も比較します。変更前 [`18436ae`](https://github.com/kurochan001/kirima-lint/commit/18436aea2f84b2bbafdcae30ef3d066c6c26e156) と今回の結果は 211 入力すべてで一致しました。
+
+<a name="unr-coverage"></a>
+
+## kirimasim-unr から得たカバレッジの 9 規則
+
+2026 年 12 月 31 日に Linux で [kirimasim-unr の固定版](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/README.ja.md)の全 33 個の SystemVerilog ファイルに [9 規則](rules/README.ja.md#unr-coverage)を適用しました。今回実行したのは lint です。シミュレーション、到達例、証明の結果はリンク先の公開記録を参照しました。
+
+設計単体 20 構成とテストベンチを組み合わせた 19 構成で、それぞれ [RTL 用](../examples/rtl-unr.toml)と [TB 用](../examples/tb-unr.toml)を実行しました。全 78 条件で解析が完了し、助言は延べ 47 件です。規則 ID・ファイル・行・列が同じ指摘をまとめると 22 箇所です。この数は検出したバグ数や到達不能の証明数には換算できません。
+
+| 規則 | 箇所 | 照合した例 |
+|---|---:|---|
+| `KL-RTL-033` | 5 | [X/Z の影響を調べた 4 例](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/tests/fixtures/u2b/README.md)と [command_unit](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-l1/command_unit.sv) の `default`。前者では 2 値モデルで未到達でも 4 値実行で `c_flag` が成立します。 |
+| `KL-RTL-034` | 1 | [ring](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-u4/ring.sv) の `q == 2` の項目で `q[0]` は 0 です。2 → 1 の直接遷移を選ぶ真側は通りません。 |
+| `KL-RTL-035` | 2 | [fsm_seen](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-u3/README.md) の `seen10_fall` と `seen11_fall`。`seen11_rise` の未達には別途、状態の解析が必要です。 |
+| `KL-RTL-036` | 1 | [C02](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/tests/fixtures/u4a/c02/toggles.sv) の `pulse` です。同じ実行で回数が 0 だった `r` は X から 1 への変化で、検出条件が異なります。 |
+| `KL-RTL-037` | 2 | [C01](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/tests/fixtures/u3a/c01/c01.sv) の `st == 3` と ring の状態 3 の項目です。両方とも初期値と全代入先は 0、1、2 に限られます。 |
+| `KL-RTL-038` | 1 | [カウンター](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/user-guide.ja.md)の `c > 9`。`c == 9` の真側は 6 回の実行で未達でも 20 回では成立し、今回の対象外です。 |
+| `KL-COV-004` | 1 | ring の `cp_arc_21` は遷移元の値とビット条件が矛盾します。`cp_arc_20` は対象外です。 |
+| `KL-COV-005` | 2 | [L1](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-l1/README.md) の `cu_line_l26_default` と `cu_fsm_arc_default_idle` が 2 ビットの全符号を除外します。 |
+| `KL-COV-006` | 7 | command_unit の 4 箇所、guarded_unit の制約付き 2 版で各 1 箇所、ring の `cp_rhs_true` と `cp_arc_12` の組です。 |
+
+[12 月 30 日の測定比較](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/notes/check-cov-2026-12-30.ja.md)では、ring の `cp_arc_21` と `cp_state_3` は有界探索だけでは未決着で、別に証明書を検査しています。lint は前者の cover の矛盾と後者の RTL 側の代入先を指摘します。式の評価と FSM の遷移が同じ入力で起こっても、それぞれが測定する対象は異なります。`006` は測定点の対応を確認するための助言です。結果の転記や除外は行いません。
+
+### カバレッジ規則の測定を再現する
+
+ビルド後に kirima-lint のルートから次を実行します。[評価スクリプト](../tools/evaluate_unr.py)はローカルのソースを読み、外部のシミュレータや検証器を起動しません。
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-unr.git ../kirimasim-unr
+git -C ../kirimasim-unr checkout --detach d95fb60fd18ae2ff03676f9306e84eb4b640ac60
+python3 tools/evaluate_unr.py ../kirimasim-unr --binary build/kirima-lint
+```
+
+`--previous /path/to/kirima-lint` を追加すると、同じ既定設定で新旧の終了値と JSON の `findings` を比較します。[変更前の `2570e47`](https://github.com/kurochan001/kirima-lint/commit/2570e47be8a577f4d105b96cb49b11099a6a962a) と全 78 条件で一致しました。規則の有効化前後も終了値と既存診断を比較しました。この比較だけは、設定に依存する `fingerprint` を除いています。

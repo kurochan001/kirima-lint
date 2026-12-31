@@ -82,7 +82,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 76 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 85 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -142,6 +142,17 @@ build/kirima-lint --config examples/sva-formal.toml checks.sv
 ```
 
 The eighth check, `KL-SVA-012`, concerns a [version-specific difference in decision timing](docs/EVALUATION.md#sva-formal). Add `--check KL-SVA-012` only to review the `kirimasim-formal` fork at `38d1670` with `svlang 6c25f24`. All eight checks are off by default.
+
+### Nine coverage checks from kirimasim-unr
+
+[Six RTL and three cover checks](docs/rules/README.md#unr-coverage) flag hard-to-hit branches, states and toggle directions, as well as contradictory or repeated coverage predicates. For example, `q == 2'd2 && q[0]` cannot match at one sample.
+
+```sh
+build/kirima-lint --config examples/rtl-unr.toml dut.sv
+build/kirima-lint --config examples/tb-unr.toml checks.sv
+```
+
+All nine checks are opt-in advice. For `cover property` inside the DUT, run both configurations separately on that file. The [evaluation on UNR fixtures](docs/EVALUATION.md#unr-coverage) explains four-state-only branches and what to review before excluding a goal.
 
 ### Using the results
 

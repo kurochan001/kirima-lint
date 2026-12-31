@@ -256,3 +256,37 @@ python3 tools/evaluate_sva.py ../kirimasim-formal-tests --binary build/kirima-li
 ```
 
 Add `--previous /path/to/kirima-lint` to compare the exit code and JSON `findings` with an earlier binary under `--profile tb`. All 211 inputs matched [`18436ae`](https://github.com/kurochan001/kirima-lint/commit/18436aea2f84b2bbafdcae30ef3d066c6c26e156).
+
+<a name="unr-coverage"></a>
+
+## Nine coverage checks from kirimasim-unr
+
+On 2026-12-31 we ran the [nine checks](rules/README.md#unr-coverage) on Linux using all 33 SystemVerilog files in the [pinned checkout](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/README.md). We ran lint locally. Simulation, witness and proof results come from the linked upstream records.
+
+We checked 20 standalone designs and 19 design/testbench combinations under both the [RTL](../examples/rtl-unr.toml) and [TB](../examples/tb-unr.toml) configurations. All 78 analyses completed. The 47 advisories represent 22 distinct combinations of rule ID, file, line and column. These counts do not establish defects or prove unreachability.
+
+| Check | Sites | Comparison |
+|---|---:|---|
+| `KL-RTL-033` | 5 | The `default` arms in the [four X/Z fixtures](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/tests/fixtures/u2b/README.md) and [command_unit](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-l1/command_unit.sv). In the four fixtures, `c_flag` can hit in four-state simulation despite a two-state proof of unreachability. |
+| `KL-RTL-034` | 1 | In [ring](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-u4/ring.sv), the item for state 2 fixes `q[0]` at 0. The true arm for the direct 2 → 1 transition cannot fire here. |
+| `KL-RTL-035` | 2 | [fsm_seen](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-u3/README.md) has no return update for `seen10_fall` and `seen11_fall`. Explaining `seen11_rise` requires separate state analysis. |
+| `KL-RTL-036` | 1 | The `pulse` in [C02](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/tests/fixtures/u4a/c02/toggles.sv). The zero count for `r` in the same run involved X changing to 1, outside this pattern. |
+| `KL-RTL-037` | 2 | The `st == 3` test in [C01](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/tests/fixtures/u3a/c01/c01.sv) and the state 3 item in ring. Both initializers and all updates lie in the set 0, 1, 2. |
+| `KL-RTL-038` | 1 | The [counter](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/user-guide.ja.md) guard `c > 9`. The `c == 9` arm missed in six cycles and hit in twenty. It received no advice. |
+| `KL-COV-004` | 1 | The bit test contradicts the required source state in `cp_arc_21` in ring. The check skips `cp_arc_20`. |
+| `KL-COV-005` | 2 | Both `cu_line_l26_default` and `cu_fsm_arc_default_idle` in [L1](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/example-l1/README.md) exclude all two-bit encodings. |
+| `KL-COV-006` | 7 | Four later labels in command_unit, one in each of two constrained guarded_unit variants, and the `cp_rhs_true` / `cp_arc_12` pair in ring. |
+
+In the [December 30 comparison](https://github.com/kurochan001/kirimasim-unr/blob/d95fb60fd18ae2ff03676f9306e84eb4b640ac60/docs/notes/check-cov-2026-12-30.ja.md), bounded search alone left `cp_arc_21` and `cp_state_3` inconclusive. The project separately checked certificates for both. Lint identifies a contradiction in the first cover and a missing state update in the RTL for the second. An expression and an FSM transition can represent distinct goals even when they share a predicate. `006` asks for a mapping review. No counts or exclusions are transferred.
+
+### Reproduce the coverage measurements
+
+Run from the kirima-lint root after building. The [evaluation script](../tools/evaluate_unr.py) reads local source files and requires no simulator or formal engine.
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-unr.git ../kirimasim-unr
+git -C ../kirimasim-unr checkout --detach d95fb60fd18ae2ff03676f9306e84eb4b640ac60
+python3 tools/evaluate_unr.py ../kirimasim-unr --binary build/kirima-lint
+```
+
+Add `--previous /path/to/kirima-lint` to compare exit codes and JSON `findings` under the same default settings. All 78 comparisons matched [`2570e47`](https://github.com/kurochan001/kirima-lint/commit/2570e47be8a577f4d105b96cb49b11099a6a962a). The script also compares exit codes and existing findings before and after enabling the new checks. Only this second comparison omits the configuration-dependent `fingerprint`.

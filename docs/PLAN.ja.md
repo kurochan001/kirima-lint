@@ -130,13 +130,15 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 
 ## 4. 検査の対象と今後の候補
 
-この表には今後の拡張候補も含みます。現在の 76 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
+この表には今後の拡張候補も含みます。現在の 85 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
 
 [kirimasim-tests 由来の 11 規則](rules/README.ja.md#suite-pitfalls)は個別に選択できます。[RTL の設定例](../examples/rtl-pitfalls.toml)は配列代入と連結内の加算、[TB の設定例](../examples/tb-pitfalls.toml)はプロセス、配列の走査と集約、乱数制約、アサーション、カバレッジを対象とします。[修正前後の比較](EVALUATION.ja.md#suite-pitfalls)に加え、実案件で意図的な記述への指摘を確認してから、既定で有効にするか判断します。
 
 [kirimasim-uvm-tests 由来の 7 規則](rules/README.ja.md#uvm-contracts)も選択式です。ライブラリが診断を出せない場合でも、型、定数、接続方向から判断できる箇所を示します。[実 UVM の再現試験](EVALUATION.ja.md#uvm-contracts)では不正な呼び出しに対する期待どおりのエラーも区別します。ファクトリの最終的な生成型、実行時のハンドル、パッカーの残容量は動的検証で確認します。
 
 [kirimasim-formal-tests 由来の SVA 8 規則](rules/README.ja.md#sva-formal)は、制約間の矛盾とサンプル時点の確認を支援します。[211 入力での比較](EVALUATION.ja.md#sva-formal)に基づき、特定版の `disable iff` に関する助言は一般向け 7 規則と分けました。状態遷移を含む到達性はフォーマル検証で確認します。
+
+[kirimasim-unr 由来の 9 規則](rules/README.ja.md#unr-coverage)で、コードカバレッジと名前付き cover の対応を見直せます。[33 ファイルでの測定](EVALUATION.ja.md#unr-coverage)では、2 値と 4 値の差、時刻内の更新、同じ条件から作った複数の目標を区別しました。到達性の証明と除外の採否は別に扱います。
 
 [CDC の同期化経路](rules/README.ja.md#cdc-stages)の 4 検査と、[RTL の更新と条件式](rules/README.ja.md#rtl-behavior)の 6 検査を追加しました。既定の検査項目は変わりません。回帰試験では指摘箇所、対照例、既存警告の統合を検証しています。
 

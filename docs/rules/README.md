@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 76 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 85 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 76 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 85 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -26,6 +26,7 @@ Version `0.1.0-dev` defines 76 rule IDs. The CLI also reports slang diagnostics 
 | [Testbench cases from kirimasim-tests](#suite-pitfalls) | `KL-TB-010`–`012`, `KL-RAND-003`–`004`, `KL-SVA-003`–`004`, `KL-COV-002`–`003` | `--check` for TB or the [nine-check configuration](../../examples/tb-pitfalls.toml) |
 | [UVM calls and conditions](#uvm-contracts) | `KL-UVM-004`–`009`, `KL-TB-013` | TB with `--check` or the [seven-check configuration](../../examples/uvm-contracts.toml) |
 | [SVA assumptions and timing](#sva-formal) | `KL-SVA-005`–`012` | TB [seven-check configuration](../../examples/sva-formal.toml), separate opt-in for `012` |
+| [UNR and coverage](#unr-coverage) | `KL-RTL-033`–`038`, `KL-COV-004`–`006` | [RTL](../../examples/rtl-unr.toml) or [TB](../../examples/tb-unr.toml) configuration, or individual `--check` |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -410,6 +411,32 @@ All eight checks emit advice for `tb`. Select one with `--profile tb --check KL-
 `005`–`007` compare pairs of direct module-level properties on the same bound clock and edge. They extract one-bit names and their negations required by conjunctions. General disjunctions, procedural checks, explicit or default disables and state-transition reasoning are outside scope. When `007` reports an unconditional conflict, it suppresses cascading `005` and `006` findings on that edge.
 
 `008`–`011` inspect direct implications in `assert property`. Independent risks can produce multiple IDs. Add `--check KL-SVA-012` for the `kirimasim-formal` fork at `38d1670` with `svlang 6c25f24`. It looks for an explicit single-signal disable or its negation with selected fixed chains that can fail early, bounded ranges, `first_match` and `if … else nexttime`. Covers are limited to bounded shapes with a possible early hit. It does not detect the installed version or infer the waveform.
+
+<a name="unr-coverage"></a>
+
+## UNR and coverage
+
+[Evaluation and reproduction](../EVALUATION.md#unr-coverage) · [Illustrated RTL examples](guide/README.md#unr) · [Illustrated cover examples](guide/README.md#cov)
+
+All nine checks are off by default. Select one with `--profile rtl --check KL-RTL-033` or `--profile tb --check KL-COV-004`. In `mixed`, each check runs only on files with its role. For covers inside the DUT, run `--config examples/rtl-unr.toml` and `--config examples/tb-unr.toml` separately on the same input.
+
+| ID | Trigger and review question |
+|---|---|
+| [`KL-RTL-033`](guide/KL-RTL-033.md) | An ordinary four-state `case` lists all binary encodings and has a nonempty `default`. Check the source of X/Z and the recovery requirement. |
+| [`KL-RTL-034`](guide/KL-RTL-034.md) | A direct `if` inside a single constant item tests a bit of the selector. The finding identifies the excluded arm and the declared index. |
+| [`KL-RTL-035`](guide/KL-RTL-035.md) | An initialized internal flag only gets one conditional write of the opposite value in a rising-edge `always_ff`. Review the return toggle direction. |
+| [`KL-RTL-036`](guide/KL-RTL-036.md) | Adjacent blocking assignments write opposite constants to one internal bit in a clocked process. Comparing settled samples can miss the intermediate value. |
+| [`KL-RTL-037`](guide/KL-RTL-037.md) | A single case label or direct equality in the same process tests a selector value absent from its initializer and all constant updates. Check for recovery-only states. |
+| [`KL-RTL-038`](guide/KL-RTL-038.md) | In `if (c == K) … else if (c > K) … else c <= c + 1`, the counter starts at or below K and all other writes stay in range. Review how to exercise the above-limit branch. |
+| [`KL-COV-004`](guide/KL-COV-004.md) | A required vector equality and bit test conflict at one sample. `index` is the declared index and `lsbOffset` is the distance from the least significant bit. |
+| [`KL-COV-005`](guide/KL-COV-005.md) | Logical comparisons exclude every binary encoding. With X/Z, some inequalities can be unknown, so this predicate can miss an ordinary `case` default. |
+| [`KL-COV-006`](guide/KL-COV-006.md) | Direct module-level labels sample the same bound predicate at the same clock edge. Compare the later label with the first before counting independent goals. |
+
+`033` and `034` require ordinary case matching and skip dynamic, X/Z and wildcard items. `035`–`038` focus on internal variables driven by one procedure. `037` and `038` require a declaration initializer, a 2–64 bit unsigned variable and whole-variable nonblocking writes in one rising-edge `always_ff`. Partial writes, competing drivers and potential writes through reference ports are excluded.
+
+`004`–`006` inspect a single sample in an explicitly clocked `cover property`. `004` accepts unsigned values up to 64 bits and `005` up to 12. `006` skips disables, calls and labels in other scopes. It compares expression trees without algebraic rewriting. Multiple labels may be intentional.
+
+These checks give static advice. They do not prove reachability, replace measured counts or merge or exclude coverage points.
 
 <a name="experiments"></a>
 
