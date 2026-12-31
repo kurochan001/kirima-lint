@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="960" height="324" viewBox="0 0 960 324">
+  <title id="title">KL-RTL-020　新旧の制御信号が混ざって許可を出さないか</title>
+  <desc id="desc">別の送信元を独立に同期化する。AND の入力が同じ時点の組とは限らない。</desc>
+  <style>text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }</style>
+  <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#6b8298"/></marker></defs>
+  <rect x="1" y="1" width="958" height="322" rx="15" fill="#fbfdff" stroke="#d2dfed" stroke-width="1.5"/>
+  <text x="30" y="39" fill="#183451" font-size="23" text-anchor="start" font-weight="700">新旧の制御信号が混ざって許可を出さないか</text>
+  <text x="931" y="37" fill="#425b73" font-size="17" text-anchor="end" font-weight="700">KL-RTL-020</text>
+  <rect x="24" y="59" width="235" height="203" rx="9" fill="#edf3fa" stroke="none" stroke-width="1.5"/>
+  <rect x="277" y="59" width="657" height="203" rx="9" fill="#e9f6f4" stroke="none" stroke-width="1.5"/>
+  <path d="M268 62 V259" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" stroke-dasharray="5 6"/>
+  <text x="42" y="86" fill="#183451" font-size="18" text-anchor="start" font-weight="700">送信側   src ↑</text>
+  <text x="299" y="86" fill="#075c56" font-size="18" text-anchor="start" font-weight="700">受信側   dst</text>
+  <rect x="66" y="107" width="125" height="52" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="128" y="140" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">req</text>
+  <path d="M66 138 l9 8 -9 8" stroke="#183451" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+  <rect x="66" y="193" width="125" height="52" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="128" y="226" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">permit</text>
+  <path d="M66 224 l9 8 -9 8" stroke="#183451" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+  <path d="M191 133 H317" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <path d="M191 219 H317" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="326" y="107" width="125" height="52" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="388" y="140" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">a1 ↑</text>
+  <path d="M326 138 l9 8 -9 8" stroke="#075c56" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+  <rect x="531" y="107" width="125" height="52" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="593" y="140" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">a2 ↑</text>
+  <path d="M531 138 l9 8 -9 8" stroke="#075c56" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+  <path d="M451 133 H523" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <path d="M656 133 H709 V157 H749" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="326" y="193" width="125" height="52" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="388" y="226" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">b1 ↑</text>
+  <path d="M326 224 l9 8 -9 8" stroke="#075c56" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+  <rect x="531" y="193" width="125" height="52" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="593" y="226" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">b2 ↑</text>
+  <path d="M531 224 l9 8 -9 8" stroke="#075c56" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+  <path d="M451 219 H523" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <path d="M656 219 H709 V195 H749" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="757" y="138" width="140" height="76" rx="9" fill="#fff1d6" stroke="#d28a30" stroke-width="1.5"/>
+  <text x="827" y="183" fill="#874009" font-size="21" text-anchor="middle" font-weight="700">&amp;&amp;   AND</text>
+  <text x="30" y="300" fill="#425b73" font-size="19" text-anchor="start" font-weight="400">別の送信元を独立に同期化する。AND の入力が同じ時点の組とは限らない。</text>
+</svg>

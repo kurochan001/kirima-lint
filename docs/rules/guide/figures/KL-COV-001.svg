@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="960" height="324" viewBox="0 0 960 324">
+  <title id="title">KL-COV-001　必須の組み合わせを確実に試せるか</title>
+  <desc id="desc">値の組は 4 × 4 = 16 通り。8 回の観測では、重複がなくても 8 通りまで。</desc>
+  <style>text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }</style>
+  <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#6b8298"/></marker></defs>
+  <rect x="1" y="1" width="958" height="322" rx="15" fill="#fbfdff" stroke="#d2dfed" stroke-width="1.5"/>
+  <text x="30" y="39" fill="#183451" font-size="23" text-anchor="start" font-weight="700">必須の組み合わせを確実に試せるか</text>
+  <text x="931" y="37" fill="#425b73" font-size="17" text-anchor="end" font-weight="700">KL-COV-001</text>
+  <text x="83" y="88" fill="#183451" font-size="19" text-anchor="start" font-weight="700">8 回の抽選の一例</text>
+  <text x="92" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">y / x</text>
+  <text x="159" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">0</text>
+  <text x="93" y="145" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">0</text>
+  <rect x="125" y="125" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="159" y="146" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="199" y="125" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="233" y="146" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="273" y="125" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="307" y="146" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <rect x="347" y="125" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="381" y="146" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <text x="233" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">1</text>
+  <text x="93" y="177" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">1</text>
+  <rect x="125" y="157" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="159" y="178" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="199" y="157" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="233" y="178" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <rect x="273" y="157" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="307" y="178" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="347" y="157" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="381" y="178" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <text x="307" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">2</text>
+  <text x="93" y="209" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">2</text>
+  <rect x="125" y="189" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="159" y="210" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <rect x="199" y="189" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="233" y="210" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <rect x="273" y="189" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="307" y="210" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <rect x="347" y="189" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="381" y="210" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <text x="381" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">3</text>
+  <text x="93" y="241" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">3</text>
+  <rect x="125" y="221" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="159" y="242" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <rect x="199" y="221" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="233" y="242" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="273" y="221" width="68" height="28" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="307" y="242" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">–</text>
+  <rect x="347" y="221" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="381" y="242" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <text x="532" y="88" fill="#183451" font-size="19" text-anchor="start" font-weight="700">全ペアを順に指定</text>
+  <text x="541" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">y / x</text>
+  <text x="608" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">0</text>
+  <text x="542" y="145" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">0</text>
+  <rect x="574" y="125" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="608" y="146" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="648" y="125" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="682" y="146" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="722" y="125" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="756" y="146" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="796" y="125" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="830" y="146" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <text x="682" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">1</text>
+  <text x="542" y="177" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">1</text>
+  <rect x="574" y="157" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="608" y="178" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="648" y="157" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="682" y="178" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="722" y="157" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="756" y="178" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="796" y="157" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="830" y="178" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <text x="756" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">2</text>
+  <text x="542" y="209" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">2</text>
+  <rect x="574" y="189" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="608" y="210" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="648" y="189" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="682" y="210" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="722" y="189" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="756" y="210" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="796" y="189" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="830" y="210" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <text x="830" y="116" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">3</text>
+  <text x="542" y="241" fill="#183451" font-size="16" text-anchor="middle" font-weight="400">3</text>
+  <rect x="574" y="221" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="608" y="242" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="648" y="221" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="682" y="242" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="722" y="221" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="756" y="242" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <rect x="796" y="221" width="68" height="28" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="830" y="242" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">●</text>
+  <text x="30" y="297" fill="#425b73" font-size="19" text-anchor="start" font-weight="400">値の組は 4 × 4 = 16 通り。8 回の観測では、重複がなくても 8 通りまで。</text>
+</svg>

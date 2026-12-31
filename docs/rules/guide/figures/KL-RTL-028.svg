@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="960" height="300" viewBox="0 0 960 300">
+  <title id="title">KL-RTL-028　全ビットが 0 と、少なくとも 1 ビットが 0 のどちらか</title>
+  <desc id="desc">反転後は 1 の桁が残るので真。元が非ゼロなので !flags は偽。</desc>
+  <style>text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }</style>
+  <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#6b8298"/></marker></defs>
+  <rect x="1" y="1" width="958" height="298" rx="15" fill="#fbfdff" stroke="#d2dfed" stroke-width="1.5"/>
+  <text x="30" y="39" fill="#183451" font-size="23" text-anchor="start" font-weight="700">全ビットが 0 と、少なくとも 1 ビットが 0 のどちらか</text>
+  <text x="931" y="37" fill="#425b73" font-size="17" text-anchor="end" font-weight="700">KL-RTL-028</text>
+  <text x="30" y="106" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">flags</text>
+  <rect x="183" y="77" width="87" height="46" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="226" y="107" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <rect x="276" y="77" width="87" height="46" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="319" y="107" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <rect x="369" y="77" width="87" height="46" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="412" y="107" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <rect x="462" y="77" width="87" height="46" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="505" y="107" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <rect x="555" y="77" width="87" height="46" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="598" y="107" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <rect x="648" y="77" width="87" height="46" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="691" y="107" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <rect x="741" y="77" width="87" height="46" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="784" y="107" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <rect x="834" y="77" width="87" height="46" rx="9" fill="#fff1d6" stroke="#d28a30" stroke-width="1.5"/>
+  <text x="877" y="107" fill="#874009" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <text x="30" y="192" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">~flags</text>
+  <path d="M226 123 L226 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="183" y="163" width="87" height="46" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="226" y="193" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <path d="M319 123 L319 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="276" y="163" width="87" height="46" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="319" y="193" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <path d="M412 123 L412 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="369" y="163" width="87" height="46" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="412" y="193" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <path d="M505 123 L505 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="462" y="163" width="87" height="46" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="505" y="193" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <path d="M598 123 L598 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="555" y="163" width="87" height="46" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="598" y="193" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <path d="M691 123 L691 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="648" y="163" width="87" height="46" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="691" y="193" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <path d="M784 123 L784 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="741" y="163" width="87" height="46" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="784" y="193" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">1</text>
+  <path d="M877 123 L877 159" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="834" y="163" width="87" height="46" rx="9" fill="#fff1d6" stroke="#d28a30" stroke-width="1.5"/>
+  <text x="877" y="193" fill="#874009" font-size="21" text-anchor="middle" font-weight="700">0</text>
+  <text x="30" y="268" fill="#425b73" font-size="19" text-anchor="start" font-weight="400">反転後は 1 の桁が残るので真。元が非ゼロなので !flags は偽。</text>
+</svg>

@@ -8,7 +8,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 50 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -104,6 +104,7 @@ posedge src_clk         posedge dst_clk
 
 | 目的 | 使うもの |
 |---|---|
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 50 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |
@@ -162,10 +163,10 @@ X/Z を一つでも含めばエラーにする場合は、[`check_known`](tests/
 
 | ID | 注意する記述 | 診断で示すこと |
 |---|---|---|
-| `KL-RTL-001` | `sample[7:0] >>> 1` | 符号付きの信号でも、部分選択で符号なしになる箇所 |
-| `KL-TB-001` | `if (got != exp)` | 4 値の比較でエラー報告に入らない入力例 |
-| `KL-RAND-001` | `assert (tr.randomize())` | アサーション式の評価を省く設定で、刺激生成も消える可能性 |
-| `KL-RAND-002` | `randomize() with { addr == addr; }` | 両辺が同じメンバーを指し、呼び出し側の値が使われない理由 |
+| [`KL-RTL-001`](docs/rules/guide/KL-RTL-001.md) | `sample[7:0] >>> 1` | 符号付きの信号でも、部分選択で符号なしになる箇所 |
+| [`KL-TB-001`](docs/rules/guide/KL-TB-001.md) | `if (got != exp)` | 4 値の比較でエラー報告に入らない入力例 |
+| [`KL-RAND-001`](docs/rules/guide/KL-RAND-001.md) | `assert (tr.randomize())` | アサーション式の評価を省く設定で、刺激生成も消える可能性 |
+| [`KL-RAND-002`](docs/rules/guide/KL-RAND-002.md) | `randomize() with { addr == addr; }` | 両辺が同じメンバーを指し、呼び出し側の値が使われない理由 |
 
 シフトの例には `rtl`、残りには `tb` を使います。関連する slang の警告は 1 件にまとめ、元の ID と位置を JSON に残します。
 

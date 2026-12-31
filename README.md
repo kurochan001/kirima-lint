@@ -8,7 +8,7 @@ Do not use or post their output or diagnostics, including third-party results, a
 
 [日本語](README.ja.md)
 
-[Build and run](#build-and-run) · [Rule reference](docs/rules/README.md) · [Configuration](docs/CONFIG.md) · [Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan)
+[Build and run](#build-and-run) · [Rule reference](docs/rules/README.md) · [Illustrated guide (Japanese)](docs/rules/guide/README.md) · [Configuration](docs/CONFIG.md) · [Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
