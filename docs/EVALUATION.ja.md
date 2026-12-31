@@ -153,3 +153,25 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-revi
 | DDR | 2,267 | 1,854 → 2,052 | 413 → 215 | プロジェクト 124、外部 91 |
 
 `0dca157` でも両構成で一意に照合できた件数と曖昧なグループ数は変更後の値と一致しました。一意な候補をすべて既知扱いにした試験でも、両案件とも新規警告が残り `gate: fail` です。変更後に複数の指摘が対応した識別子はそれぞれ 75 個と 70 個です。この件数は指摘の正しさや不具合の個数を表しません。
+
+<a name="suite-pitfalls"></a>
+
+## kirimasim-tests での選択式 11 規則の確認
+
+2026-12-31 に Linux で [kirimasim-tests の固定版](https://github.com/kurochan001/kirimasim-tests/tree/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests)を使い、[11 規則](rules/README.ja.md#suite-pitfalls)の追加前（`9cd1bb3`）と追加後を比較しました。上記の 2 案件とは別に、各ファイルを単独で lint した結果です。
+
+`tests/ch7`、`ch9`、`ch11`、`ch16`、`ch18`、`ch19`、`ch20`、`ch40` 直下の `.sv` から `:type: simulation` を含み `:should_fail_because:` を含まないものを選びました。全 2,040 ファイルに `--profile tb`、うち 7 章と 11 章の 936 ファイルに `--profile rtl` も実行しました。各ソースのディレクトリから `--format json` を付け、ファイル名に `class_handle_equality_` がある場合は `-I class_handle_equality` を追加しました。
+
+- **既定の検査**では全 2,976 回で終了値と各指摘の ID、行、重大度、識別子（`fingerprint`）が一致しました。終了値 0 が 2,153 回、1 が 817 回、2 が 6 回でした。
+- **解析未完了の 6 回**は、20 章のエラボレーション時の `$error`・`$fatal` が 4 件、9 章の `AlwaysWithoutTimingControl` と `InvalidEventExpression` が各 1 件です。
+- **[TB](../examples/tb-pitfalls.toml) と [RTL](../examples/rtl-pitfalls.toml) の設定例**でプロファイル指定を置き換えると、終了値を変えずに 8 ファイルで新しい ID の指摘が計 11 件ありました。`KL-RTL-031` が 4 件、`KL-RTL-032` が 1 件、`KL-TB-012` が 3 件、`KL-RAND-003` が 2 件、`KL-RAND-004` が 1 件です。既存の警告との統合や意図的な記述も含むため、検出数から不具合数は判断できません。
+
+次の 5 ファイルは、修正前の版も使って対象の規則ごとに比較しました。数値は各 ID の件数で、ほかの警告は含みません。`assert final` の成功時と失敗時の呼び出しは同じ行にあります。
+
+| Issue | 規則 | 修正前の該当行 | 固定版 | 件数の変化 |
+|---|---|---|---|---|
+| [#45](https://github.com/kurochan001/kirimasim-tests/issues/45) | `KL-COV-002` | [test_cg_transition_syntax_all_forms.sv](https://github.com/kurochan001/kirimasim-tests/blob/c9b2b5af7866ca2a9fdef9a60561b6ddaf09a0ce/tests/ch19/test_cg_transition_syntax_all_forms.sv#L31) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch19/test_cg_transition_syntax_all_forms.sv) | 1 → 0 |
+| [#120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` | [test_process_random_state.sv](https://github.com/kurochan001/kirimasim-tests/blob/240091193208c0bbe5d44ea88bb5fd129d061d12/tests/ch9/test_process_random_state.sv#L32) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_process_random_state.sv) | 1 → 0 |
+| [#120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` | [test_process_self_status_kill.sv](https://github.com/kurochan001/kirimasim-tests/blob/240091193208c0bbe5d44ea88bb5fd129d061d12/tests/ch9/test_process_self_status_kill.sv#L34) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_process_self_status_kill.sv) | 1 → 0 |
+| [#165](https://github.com/kurochan001/kirimasim-tests/issues/165) | `KL-SVA-004` | [test_deferred_assertion_flush.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch16/test_deferred_assertion_flush.sv#L58) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch16/test_deferred_assertion_flush.sv) | 2 → 0 |
+| [#176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-COV-003` | [test_coverage_save_merge.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch40/test_coverage_save_merge.sv#L42) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch40/test_coverage_save_merge.sv) | 1 → 0 |

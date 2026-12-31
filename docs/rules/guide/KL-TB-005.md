@@ -1,6 +1,6 @@
 # KL-TB-005　基底型から呼ぶ非 virtual メソッド
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
 
 `obj` と `p` は同じ派生オブジェクトを指します。ところが基底クラスの `value` は非 virtual です。`p.value()` ではハンドルの宣言型 `base` の関数を呼び、例では 1 が返ります。派生側に同名の関数を書くだけでは切り替わりません。
 

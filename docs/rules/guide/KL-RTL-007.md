@@ -1,6 +1,6 @@
 # KL-RTL-007　入力ポートのネットと変数
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
 
 `logic` はデータ型を指定します。例の `input logic a, b` では種別が省略され、通常の既定設定では入力はネットとして解釈されます。名前に続けて書いた `b` も同じ宣言を引き継ぎます。
 

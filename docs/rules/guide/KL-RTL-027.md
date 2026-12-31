@@ -1,6 +1,6 @@
 # KL-RTL-027　明示した感度リストの入力漏れ
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
 
 `sel=0` なら式の答えは `e` です。ところが `always @(sel or d)` は `e` の変化で起動しません。`e` が 0 から 1 になっても、次に `sel` か `d` が変わるまで古い `q` を観測し得ます。
 

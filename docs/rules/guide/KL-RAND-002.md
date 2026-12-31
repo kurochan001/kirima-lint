@@ -1,6 +1,6 @@
 # KL-RAND-002　インライン制約で隠れた同名の変数
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [乱数生成と制約](README.md#rand)　／　`tb` · 既定 · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [乱数生成と制約](README.md#rand)　／　`tb` · 既定 · **警告**
 
 `with { addr == addr; }` の左右は両方とも乱数生成対象のメンバーです。2 値のこの例では常に成立し、呼び出し側の `8'h42` に固定されません。乱数生成が成功しても意図した値を得たとは限りません。
 
@@ -70,4 +70,4 @@ build/kirima-lint --profile tb --lang ja demo.sv
 
 ---
 
-[← KL-RAND-001](KL-RAND-001.md) · [索引](README.md) · [KL-UVM-001 →](KL-UVM-001.md)
+[← KL-RAND-001](KL-RAND-001.md) · [索引](README.md) · [KL-RAND-003 →](KL-RAND-003.md)

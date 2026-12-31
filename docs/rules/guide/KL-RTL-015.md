@@ -1,6 +1,6 @@
 # KL-RTL-015　論理演算で作るクロック
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check` · **助言**
 
 `clk=1` の間に `en` が 0 から 1 になると、`gated = clk & en` も 0 から 1 になります。`clk` に新しい立ち上がりがなくても `q` が更新され得ます。途中で `en` が下がれば High 幅も短くなります。
 

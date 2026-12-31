@@ -1,6 +1,6 @@
 # KL-RTL-014　条件付き代入を飛ばした経路での読み出し
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check`（実験） · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check`（実験） · **助言**
 
 `en=0` だと `y=d` を飛ばします。続く `y = y ^ mask` は必ず実行されますが、右辺の `y` は今回まだ書かれていません。最終的に全経路で左辺を更新しても、計算途中の古い値への依存は残ります。
 

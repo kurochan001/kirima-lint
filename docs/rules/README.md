@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 50 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 61 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 50 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 61 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -22,6 +22,8 @@ Version `0.1.0-dev` defines 50 rule IDs. The CLI also reports slang diagnostics 
 | [RTL updates and conditions](#rtl-behavior) | `KL-RTL-025`–`030` | `--check` for RTL or the [updates and conditions configuration](../../examples/rtl-behavior.toml) |
 | [Additional testbench checks](#tb-options) | `KL-TB-004`–`009` | `--check` for TB. `008` requires [`--time-order`](#time-order) |
 | [UVM](#uvm), [SVA](#sva), [coverage](#coverage) | `KL-UVM-001`–`002`, `KL-SVA-001`–`002`, `KL-COV-001` | `--check` for TB |
+| [RTL cases from kirimasim-tests](#suite-pitfalls) | `KL-RTL-031`–`032` | `--check` for RTL or the [two-check configuration](../../examples/rtl-pitfalls.toml) |
+| [Testbench cases from kirimasim-tests](#suite-pitfalls) | `KL-TB-010`–`012`, `KL-RAND-003`–`004`, `KL-SVA-003`–`004`, `KL-COV-002`–`003` | `--check` for TB or the [nine-check configuration](../../examples/tb-pitfalls.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -323,6 +325,44 @@ Use `--profile tb --check KL-COV-001` for a subset of [item 28](../PITFALLS.md).
 - There are no additional references outside coverpoints. Even read-only uses can prevent a finding. Hierarchical references, explicit bins, `iff` and assignments through wrappers are excluded.
 
 Replacing one assignment in the [example](../../tests/cases/cross.sv) with `y = 0;` removes the advice. The [controls](../../tests/test_coverage.py) also include a force from another process and an extra assignment in the same process. Consider how directed tests affect the random stream and distribution. The check cannot establish sample counts, coverage holes or unreachability. Enabling this rule added no findings on the [two pinned projects](../EVALUATION.md). Environment-specific item 29 remains deferred.
+
+<a name="suite-pitfalls"></a>
+
+## Checks from kirimasim-tests (opt-in)
+
+These rules draw on [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests) and [past test fixes](../EVALUATION.md#suite-pitfalls). Some conformance tests use these constructs deliberately. The examples illustrate language semantics. They do not establish that a particular input occurs in a design.
+
+Select one ID per `--check`, for example `--profile rtl --check KL-RTL-031` or `--profile tb --check KL-SVA-003`. For the complete sets, use the [RTL](../../examples/rtl-pitfalls.toml) or [testbench](../../examples/tb-pitfalls.toml) configuration with your sources. Rule links lead to illustrated examples in Japanese. Clause numbers refer to [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/).
+
+### RTL assignments
+
+| ID and severity | What the rule reports | Boundaries and controls |
+|---|---|---|
+| [`KL-RTL-031`](guide/KL-RTL-031.md) · advice | A whole-array assignment maps opposite unpacked index directions in declaration order. With `dst[3:0]` and `src[0:3]`, `dst[3]` takes `src[0]` (§7.6). | Require two names with fixed unpacked arrays of equal outer length. Exclude slices, element assignments and matching directions. For packed vectors see `KL-RTL-008`. |
+| [`KL-RTL-032`](guide/KL-RTL-032.md) · advice or merged warning | A single-item concatenation isolates `{a + b}` from the wider destination. The carry can disappear before extension (§11.6.1). | Check two plain unsigned operands. Skip direct sums, signed or explicitly cast operands, multiple concatenation items and destinations no wider than the expression. |
+
+### Testbench data and constraints
+
+| ID and severity | What the rule reports | Boundaries and controls |
+|---|---|---|
+| [`KL-TB-010`](guide/KL-TB-010.md) · warning | A static initializer calls `std::process::self()` before `initial` and `always` start, even for a static local (§§6.8, 6.21, 9.7). | Resolve the built-in method. Skip automatic locals, user-defined lookalikes and assignment in a running process. |
+| [`KL-TB-011`](guide/KL-TB-011.md) · advice | An associative array's `first`, `last`, `next` or `prev` receives a narrower integer key. Truncation can return −1, which tests true (§7.9.8). | Require a direct or negated call as an `if`, `while`, `do while` or `for` condition. Skip explicit status comparisons, saved results and keys of sufficient width. |
+| [`KL-TB-012`](guide/KL-TB-012.md) · advice or merged warning | The accumulator of `sum()` can wrap before a wider assignment, initialization or a comparison in a constraint. For two 8-bit elements, 200 + 100 can become 44 (§§7.12.3, 18.5.7.2). | Require at least two fixed-array elements of unsigned integral type. Check simple `with` terms including selects and comparisons. Skip dynamic arrays and sufficiently wide terms such as `int'(item)` for the example. |
+| [`KL-RAND-003`](guide/KL-RAND-003.md) · advice | A signed negative constant used as a `dist` weight with `:=` or `:/` has an unsigned interpretation. A 32-bit −1 means 4,294,967,295 (§18.5.3). | Skip nonconstant weights, unknown bits, unsigned expressions and nonnegative values. Use zero to exclude an item. The rule does not estimate probabilities. |
+| [`KL-RAND-004`](guide/KL-RAND-004.md) · advice | A comparison in a class or inline constraint leaves an unsigned sum too narrow for the carry. With 4-bit addends, 9 + 9 can satisfy `a + b == 4'd2` (§§11.6, 18.3). | Check a direct sum on either side of a relational, `==` or `!=` comparison. Exclude signed operands, casts, explicit modulo operations and comparisons that widen the sum enough. |
+
+For `KL-RTL-032` and `KL-TB-012`, a matching `slang/width-expand` at the same site with the same instance body and widths keeps its warning severity. The JSON finding records the original diagnostic in `originalDiagnostics`. Independent warnings such as `sign-conversion` remain separate.
+
+### Assertions and coverage
+
+| ID and severity | What the rule reports | Boundaries and controls |
+|---|---|---|
+| [`KL-SVA-003`](guide/KL-SVA-003.md) · advice | An immediate or explicitly clocked simple assertion tests `$onehot` or `$onehot0` on a named four-state signal. `$onehot(4'b01x0)` passes (§20.9). | Exclude two-state inputs, scalar `$onehot`, display calls and implications. In a direct conjunction, `!$isunknown(grant)` protects `grant`. Checking a different name or a partial slice leaves the advice in place. |
+| [`KL-SVA-004`](guide/KL-SVA-004.md) · warning | The pass or fail action of `assert final` directly calls a subroutine that writes a module variable in the Postponed region (§§16.4, 4.4.2.9). | Link each call to the first assignment or increment/decrement in the straight-line prefix that updates module state. Skip `assert #0`, display-only actions and local-only writes. Do not follow branches or nested calls. |
+| [`KL-COV-002`](guide/KL-COV-002.md) · advice | A comma between two `=>` operators gives alternatives for a single sample. `(1 => 2, 3 => 4)` describes the paths 1 → 2 → 4 and 1 → 3 → 4 (§19.5.2). | Check ordinary transition bins with simple integer literals or names. Skip separate transitions, lists confined to the endpoints, ranges and repetitions. |
+| [`KL-COV-003`](guide/KL-COV-003.md) · advice | A toggle count and save status are stored inside the measured hierarchy before the next count. These writes can affect the comparison (§§40.3.2.3, 40.3.2.5). | Require consecutive blocking assignments from `$coverage_get`, `$coverage_save`, `$coverage_get` in a module's `initial` block and a subsequent comparison. Skip unresolved or different targets, measurements confined to a child, and maximum-count queries. |
+
+See the regression cases for [expressions](../../tests/test_expression_pitfalls.py), [arrays](../../tests/test_array_pitfalls.py), [assertions and processes](../../tests/test_assertion_pitfalls.py), [coverage](../../tests/test_cov_pitfalls.py) and the [illustrated examples](../../tests/test_pitfall_guides.py).
 
 <a name="experiments"></a>
 

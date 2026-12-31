@@ -130,7 +130,9 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 
 ## 4. 検査の対象と今後の候補
 
-この表には今後の拡張候補も含みます。現在の 50 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
+この表には今後の拡張候補も含みます。現在の 61 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
+
+[kirimasim-tests 由来の 11 規則](rules/README.ja.md#suite-pitfalls)は個別に選択できます。[RTL の設定例](../examples/rtl-pitfalls.toml)は配列代入と連結内の加算、[TB の設定例](../examples/tb-pitfalls.toml)はプロセス、配列の走査と集約、乱数制約、アサーション、カバレッジを対象とします。[修正前後の比較](EVALUATION.ja.md#suite-pitfalls)に加え、実案件で意図的な記述への指摘を確認してから、既定で有効にするか判断します。
 
 [CDC の同期化経路](rules/README.ja.md#cdc-stages)の 4 検査と、[RTL の更新と条件式](rules/README.ja.md#rtl-behavior)の 6 検査を追加しました。既定の検査項目は変わりません。回帰試験では指摘箇所、対照例、既存警告の統合を検証しています。
 
@@ -282,8 +284,11 @@ kirima-lint は[報告の形式](#lint-report)と検査例を担当します。�
 |---|---|
 | [6 組の比較例と明示破棄の例](PITFALLS.ja.md#小さな例で比較した結果) | 現行 CLI で対照例は全て指摘なし。明示破棄は `--tidy NoVoidCastOfRandomize` で助言 1 件 |
 | [ハンドブックの RTL lint 演習](https://github.com/kurochan001/lsi-verification-handbook/blob/affc0b2ef950b20a3215d2fd6978d7621a86fd2d/examples/local-lint/README.ja.md) | 幅、ラッチ、暗黙ネット、未接続の例で既存ツールと比較。警告名の一致だけで正誤を決めない |
+| [kirimasim-tests #45](https://github.com/kurochan001/kirimasim-tests/issues/45) | `KL-COV-002` が `(1 => 2, 3 => 4)` に 3 サンプル必要な理由を説明。独立した `(1 => 2), (3 => 4)` は指摘しない |
+| [kirimasim-tests #120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` が静的初期化での `process::self()` と実行中の代入を区別 |
+| [kirimasim-tests #165](https://github.com/kurochan001/kirimasim-tests/issues/165) | `KL-SVA-004` が `assert final` の成功時・失敗時の呼び出しとモジュール変数の更新箇所を関連付ける。表示だけの処理は指摘しない |
 | [kirimasim-tests #174](https://github.com/kurochan001/kirimasim-tests/issues/174) | `KL-TB-002` が `exists()` の戻り値を `%b` で表示する幅を指摘。1 桁なら `%0b`、固定幅なら必要な桁数を確認 |
-| [kirimasim-tests #176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-TB-003` が `%s` に渡す長さの異なる文字列の条件式を検査。測定処理自身のカバレッジへの影響は別の課題 |
+| [kirimasim-tests #176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-TB-003` が `%s` に渡す長さの異なる文字列の条件式を検査。トグル数と保存結果の記録が測定に影響し得る場合は `KL-COV-003` が指摘。測定対象を子階層に限定した場合と比較。ステートメントカバレッジは対象外 |
 | [UVM の呼び出し側](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/tb/agents/apb/apb_random_seq.svh#L22) と [基底クラス](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/tb/agents/apb/apb_base_seq.svh#L10-L13) | `must(tr.randomize() with {...})` の戻り値はラッパー内で確認済み。単純な結果破棄として報告しない |
 | [DDR の幅拡張の記録](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22) | 幅拡張 15 件を同じ原因でも追える形にし、機能不良と断定しない |
 | [比較を行わなかったテスト](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/docs/notes/m9-reader-test.ja.md#L59) | 比較件数の確認漏れを静的な候補にする。実行時の比較ゼロは別の証拠として扱う |

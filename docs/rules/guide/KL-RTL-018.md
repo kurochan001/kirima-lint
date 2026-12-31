@@ -1,6 +1,6 @@
 # KL-RTL-018　位置指定で入れ替わった入力ポート
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check` · **助言**
 
 位置指定は宣言順で接続されます。例では呼び出し側の `stop` が内部の `start` に、`start` が内部の `stop` に届きます。同型なら幅の確認では気付けません。外側で `start=1, stop=0` のとき `ok` は 0 です。
 

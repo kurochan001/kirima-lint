@@ -1,6 +1,6 @@
 # KL-UVM-002　compare の不一致を合否に反映しない
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [UVM](README.md#uvm)　／　`tb` · `--check` · **助言／警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [UVM](README.md#uvm)　／　`tb` · `--check` · **助言／警告**
 
 `a.compare(b)` の結果を捨てると、呼び出し側は一致と不一致を同じ経路で処理します。比較内部に報告処理があっても、それがテスト全体の失敗条件に含まれるかは別の確認点です。例は不一致を表す 0 を返します。
 

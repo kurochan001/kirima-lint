@@ -70,7 +70,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-See the [rule index](docs/rules/README.md#rule-index) for default, optional and experimental checks. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 61 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -99,6 +99,17 @@ You can select any check in these two groups individually. For example, `--check
 |---|---|---|
 | [CDC synchronizer stages](docs/rules/README.md#cdc-stages) (`021`–`024`) | `build/kirima-lint --config examples/cdc-stages.toml examples/cdc-stages.sv` | Four advisories with diagrams, exit 0 |
 | [RTL updates and conditions](docs/rules/README.md#rtl-behavior) (`025`–`030`) | `build/kirima-lint --config examples/rtl-behavior.toml examples/rtl-behavior.sv` | Five advisories and one existing conversion warning, exit 1 |
+
+### Checks from kirimasim-tests
+
+Eleven [opt-in rules](docs/rules/README.md#suite-pitfalls) draw on SystemVerilog conformance tests and past test fixes. For example, `$onehot(grant)` passes when `grant` is `4'b01x0`. Use `--profile tb --check KL-SVA-003` to find assertions that may need a separate X/Z check.
+
+| Configuration | What to review |
+|---|---|
+| [Two RTL checks](examples/rtl-pitfalls.toml) | Reversed unpacked array indices and carry loss in `{a + b}` |
+| [Nine testbench checks](examples/tb-pitfalls.toml) | Process initialization, associative keys, array sums, constraints, assertion conditions and actions, transition bins and toggle measurement |
+
+Use `--config examples/tb-pitfalls.toml` or `--config examples/rtl-pitfalls.toml` with your own source files. Both configurations leave the default rules enabled. To select individual checks, repeat `--check` with the appropriate profile.
 
 ### Using the results
 

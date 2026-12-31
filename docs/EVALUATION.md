@@ -153,3 +153,25 @@ The mixed configuration above was measured on 2026-12-30 before and after [inclu
 | DDR | 2,267 | 1,854 → 2,052 | 413 → 215 | 124 project, 91 external |
 
 At `0dca157` both configurations reproduced the updated unique match and ambiguous group counts. Both trials retained new warnings and `gate: fail` even with every unique candidate marked known. The updated keys still had 75 and 70 ambiguous groups respectively. These counts measure matching only. Diagnostic accuracy and the number of underlying bugs remain unassessed.
+
+<a name="suite-pitfalls"></a>
+
+## Eleven optional checks on kirimasim-tests
+
+On 2026-12-31 we compared `9cd1bb3` with the version adding the [eleven checks](rules/README.md#suite-pitfalls) on Linux. We linted individual files from a [pinned kirimasim-tests revision](https://github.com/kurochan001/kirimasim-tests/tree/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests) separately from the two projects above.
+
+Select the immediate `.sv` children of `tests/ch7`, `ch9`, `ch11`, `ch16`, `ch18`, `ch19`, `ch20` and `ch40` containing `:type: simulation` and excluding `:should_fail_because:`. Run `--profile tb` on all 2,040 files and also `--profile rtl` on the 936 files in chapters 7 and 11. Run in each file's directory with `--format json` and add `-I class_handle_equality` for names containing `class_handle_equality_`.
+
+- **Default checks** matched across all 2,976 runs on exit status and each finding's ID, line, severity and fingerprint. Exit codes were 0 in 2,153 runs, 1 in 817 and 2 in six.
+- **Six incomplete analyses** involved four chapter 20 elaboration tests using `$error` or `$fatal` and one case each of `AlwaysWithoutTimingControl` and `InvalidEventExpression` in chapter 9.
+- **Replacing the profile option with the [TB](../examples/tb-pitfalls.toml) or [RTL](../examples/rtl-pitfalls.toml) configuration** preserved all exit codes and produced 11 findings under new IDs in eight files. Counts were four for `KL-RTL-031`, one for `KL-RTL-032`, three for `KL-TB-012`, two for `KL-RAND-003` and one for `KL-RAND-004`. The counts include merged warnings and deliberate test constructs. They cannot establish the number of defects.
+
+For five files we also checked revisions before test fixes. Counts below include only the indicated rule. Both the pass and fail calls for `assert final` occur on the same line.
+
+| Issue | Rule | Earlier source | Pinned source | Findings |
+|---|---|---|---|---|
+| [#45](https://github.com/kurochan001/kirimasim-tests/issues/45) | `KL-COV-002` | [test_cg_transition_syntax_all_forms.sv](https://github.com/kurochan001/kirimasim-tests/blob/c9b2b5af7866ca2a9fdef9a60561b6ddaf09a0ce/tests/ch19/test_cg_transition_syntax_all_forms.sv#L31) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch19/test_cg_transition_syntax_all_forms.sv) | 1 → 0 |
+| [#120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` | [test_process_random_state.sv](https://github.com/kurochan001/kirimasim-tests/blob/240091193208c0bbe5d44ea88bb5fd129d061d12/tests/ch9/test_process_random_state.sv#L32) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_process_random_state.sv) | 1 → 0 |
+| [#120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` | [test_process_self_status_kill.sv](https://github.com/kurochan001/kirimasim-tests/blob/240091193208c0bbe5d44ea88bb5fd129d061d12/tests/ch9/test_process_self_status_kill.sv#L34) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_process_self_status_kill.sv) | 1 → 0 |
+| [#165](https://github.com/kurochan001/kirimasim-tests/issues/165) | `KL-SVA-004` | [test_deferred_assertion_flush.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch16/test_deferred_assertion_flush.sv#L58) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch16/test_deferred_assertion_flush.sv) | 2 → 0 |
+| [#176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-COV-003` | [test_coverage_save_merge.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch40/test_coverage_save_merge.sv#L42) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch40/test_coverage_save_merge.sv) | 1 → 0 |

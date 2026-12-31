@@ -1,6 +1,6 @@
 # KL-UVM-003　objection を残す早期 return
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [UVM](README.md#uvm)　／　`tb` · `--check`（実験） · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [UVM](README.md#uvm)　／　`tb` · `--check`（実験） · **助言**
 
 `raise_objection(this)` はフェーズを継続する要求です。`stop_now` が真の経路では `return` が `drop_objection(this)` を飛び越えます。他の処理が引き取らなければ要求が残り、フェーズの終了を妨げる可能性があります。
 

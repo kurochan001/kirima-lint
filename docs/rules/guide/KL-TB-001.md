@@ -1,6 +1,6 @@
 # KL-TB-001　未知値で不一致を見逃す比較
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · 既定 · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · 既定 · **警告**
 
 `got=8'b0000000x`、`exp=0` のとき、既知のビットでは不一致がなく、`got != exp` は X です。`if` は真の処理に進まず、比較したつもりでも `$error` が呼ばれません。既知の桁にも差がある場合は真と決まることがあります。
 

@@ -1,6 +1,6 @@
 # KL-SYNTH-001　RTL プロセス内の遅延指定
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [合成方針](README.md#synth)　／　`rtl` · `--synthesis portable` · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [合成方針](README.md#synth)　／　`rtl` · `--synthesis portable` · **警告**
 
 `q <= #1 d` は文の実行時に `d` を評価し、指定時間後の更新を予約します。`#1` はそのスコープの時間単位で数えます。1 クロック分のレジスタを追加する意味にはなりません。
 
@@ -62,4 +62,4 @@ build/kirima-lint --profile rtl --lang ja --synthesis portable demo.sv
 
 ---
 
-[← KL-RTL-030](KL-RTL-030.md) · [索引](README.md) · [KL-SYNTH-002 →](KL-SYNTH-002.md)
+[← KL-RTL-032](KL-RTL-032.md) · [索引](README.md) · [KL-SYNTH-002 →](KL-SYNTH-002.md)

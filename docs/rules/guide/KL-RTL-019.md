@@ -1,6 +1,6 @@
 # KL-RTL-019　同じ信号のリコンバージェンス
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
 
 リコンバージェンス（reconvergence、再収束）は、別経路を通った信号が再び論理演算で合流することです。ここでは 1 本の `req` を 2 組の同期化回路が別々に取り込みます。`a2` が先に 1 になり `b2` が 0 のままの 1 周期だけ、XOR が 1 になる可能性があります。
 

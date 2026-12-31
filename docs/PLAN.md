@@ -130,7 +130,9 @@ We reran the four examples individually with the CLI using slang `9ab65473`. The
 
 ## 4. Scope and candidate extensions
 
-The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 50 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 61 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+
+Eleven [checks from kirimasim-tests](rules/README.md#suite-pitfalls) are available individually or in two configurations. The [RTL set](../examples/rtl-pitfalls.toml) covers unpacked array order and carry loss in a concatenation. The [testbench set](../examples/tb-pitfalls.toml) covers process handles, associative array traversal, reduction widths, distribution weights, constraint arithmetic, one-hot checks, deferred assertion actions, transition bins and toggle measurement. Review intentional uses on real projects before enabling these checks by default.
 
 Four [CDC synchronizer checks](rules/README.md#cdc-stages) and six [RTL update and condition checks](rules/README.md#rtl-behavior) are available as opt-ins. Defaults are unchanged. Regression tests cover diagnostic locations, controls and merging with existing warnings.
 
@@ -282,8 +284,11 @@ kirima-lint owns the [report format](#lint-report) and the examples. The [kirima
 |---|---|
 | [Six paired examples and an explicit discard](PITFALLS.md#small-comparison-cases) | The current CLI reports no findings on the six controls. The explicit discard produces one advisory with `--tidy NoVoidCastOfRandomize`. |
 | [Handbook RTL lint exercise](https://github.com/kurochan001/lsi-verification-handbook/blob/affc0b2ef950b20a3215d2fd6978d7621a86fd2d/examples/local-lint/README.ja.md) | Compare width, latch, implicit net and unconnected port examples with existing tools. Matching warning names alone cannot establish correctness. |
+| [kirimasim-tests #45](https://github.com/kurochan001/kirimasim-tests/issues/45) | `KL-COV-002` explains why `(1 => 2, 3 => 4)` takes three samples. Check that separate transitions `(1 => 2), (3 => 4)` stay silent. |
+| [kirimasim-tests #120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` distinguishes a static initializer calling `process::self()` from assignment in the running process. |
+| [kirimasim-tests #165](https://github.com/kurochan001/kirimasim-tests/issues/165) | `KL-SVA-004` links an `assert final` action to the module variable it writes. Check both action branches and a display-only control. |
 | [kirimasim-tests #174](https://github.com/kurochan001/kirimasim-tests/issues/174) | `KL-TB-002` checks the width of `exists()` displayed with `%b`. Consider `%0b` for one digit and check the required width for fixed-width output. |
-| [kirimasim-tests #176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-TB-003` checks conditionals selecting unequal-length string literals for `%s`. Measurement code affecting its own coverage remains a separate question. |
+| [kirimasim-tests #176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-TB-003` checks conditionals selecting unequal-length string literals for `%s`. `KL-COV-003` checks whether storing toggle counts and a save result can affect the measured hierarchy. Compare with a separate measurement scope. Statement coverage remains outside this check. |
 | [UVM call site](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/tb/agents/apb/apb_random_seq.svh#L22) and [base class](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/tb/agents/apb/apb_base_seq.svh#L10-L13) | The wrapper checks the result in `must(tr.randomize() with {...})`. Avoid reporting a discarded result. |
 | [DDR width extensions](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810/docs/notes/d6.ja.md#L22) | Keep all 15 width extensions traceable even if they share a cause. A width extension alone does not establish a functional defect. |
 | [Test that made no comparisons](https://github.com/kurochan001/kirimasim-uvm-template/blob/acbef59ddd4769abb7bdedf8687a0715ff66a409/docs/notes/m9-reader-test.ja.md#L59) | Flag a possible missing check on the comparison count. Treat an observed count of zero as separate runtime evidence. |

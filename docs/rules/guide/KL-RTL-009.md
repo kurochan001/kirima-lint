@@ -1,6 +1,6 @@
 # KL-RTL-009　packed 構造体と連結の境界ずれ
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
 
 `{x,y}` は上位 4 ビットと下位 4 ビットです。受ける `tag` は上位 3 ビットなので `x[0]` は `data[4]` に入ります。`x=4'b0001, y=0` なら `tag=0, data=16` です。
 

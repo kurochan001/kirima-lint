@@ -1,6 +1,6 @@
 # KL-TB-002　exists() の 1 ビット相当の結果を長く表示
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · 既定 · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · 既定 · **助言**
 
 連想配列の `exists(3)` はキー 3 の有無を返します。意味は 0 または 1 でも返り値の型は `int` です。既定の `%b` はこの例で 32 桁になり、列のずれやログの読みにくさにつながります。
 

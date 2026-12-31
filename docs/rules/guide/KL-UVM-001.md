@@ -1,6 +1,6 @@
 # KL-UVM-001　設定取得 get の成否を破棄
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [UVM](README.md#uvm)　／　`tb` · `--check` · **助言／警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [UVM](README.md#uvm)　／　`tb` · `--check` · **助言／警告**
 
 `uvm_config_db#(T)::get` の成否を捨てると、値が見つからなかった場合と、たまたま初期値と同じ設定が得られた場合を区別できません。例では戻り値を 0 に固定し、失敗を受け取る場所に注目します。
 
@@ -76,4 +76,4 @@ build/kirima-lint --profile tb --lang ja --check KL-UVM-001 demo.sv
 
 ---
 
-[← KL-RAND-002](KL-RAND-002.md) · [索引](README.md) · [KL-UVM-002 →](KL-UVM-002.md)
+[← KL-RAND-004](KL-RAND-004.md) · [索引](README.md) · [KL-UVM-002 →](KL-UVM-002.md)

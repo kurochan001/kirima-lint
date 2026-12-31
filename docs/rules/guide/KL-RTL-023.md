@@ -1,6 +1,6 @@
 # KL-RTL-023　同期化の次段が反対エッジで動く
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
 
 `meta` は立ち上がりで更新され、`q` は直後の立ち下がりで取り込みます。周期が 10 ns で High 幅が 4 ns なら、エッジの間は 4 ns です。配線遅延やセットアップ時間などを考えると、安定化に使える時間はさらに短くなります。
 

@@ -1,6 +1,6 @@
 # KL-RTL-021　同期化初段の出力が分岐
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
 
 受信初段 `meta` がエッジ付近で変化した入力を取り込むと、出力の確定に時間を要することがあります。その出力を直接 2 個の FF が読むと、配線や取り込み条件の差で `q` と `r` が異なる値を保持し得ます。後で合流する演算がなくても確認する箇所です。
 

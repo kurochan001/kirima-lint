@@ -1,6 +1,6 @@
 # KL-RTL-030　添字が狭くて選べないビット
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
 
 2 ビットの符号なし添字で表現できる既知の値は 0〜3 です。`flags` は 8 ビットあるので、`flags[4]` から `flags[7]` はこの参照から選べません。範囲外を読んでいなくても、必要な範囲に届かない場合があります。
 
@@ -63,4 +63,4 @@ build/kirima-lint --profile rtl --lang ja --check KL-RTL-030 demo.sv
 
 ---
 
-[← KL-RTL-029](KL-RTL-029.md) · [索引](README.md) · [KL-SYNTH-001 →](KL-SYNTH-001.md)
+[← KL-RTL-029](KL-RTL-029.md) · [索引](README.md) · [KL-RTL-031 →](KL-RTL-031.md)

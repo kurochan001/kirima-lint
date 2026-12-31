@@ -1,6 +1,6 @@
 # KL-RTL-028　ベクタのビット反転を if で判定
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **警告**
 
 `flags=8'h01` なら `~flags` は `8'hfe` です。0 以外なので分岐は真です。`!flags` は入力が既に非ゼロなので偽になります。全 0 と全 1 だけで試すと、この差を見落とします。
 

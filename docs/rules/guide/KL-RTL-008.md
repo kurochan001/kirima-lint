@@ -1,6 +1,6 @@
 # KL-RTL-008　packed ベクタの添字方向の違い
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
 
 ベクタ全体の代入では左端が最上位です。`a[0:7]` の `a[0]` は `b[7:0]` の `b[7]` に移ります。幅も数値も一致するため、ビット番号で信号の意味を決めていると反転に気付きにくくなります。
 

@@ -1,6 +1,6 @@
 # KL-RTL-022　同期化の段間に入った論理
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
 
 `meta` から次段までに `& en` があると、初段の出力が落ち着いてからゲートと配線を経て次段へ届く必要があります。`en` も変化すれば、初段の値だけから次段の入力を予測できません。
 

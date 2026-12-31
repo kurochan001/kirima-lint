@@ -59,6 +59,7 @@ struct Context {
     std::map<const slang::ast::InstanceBodySymbol *, Strings> paths;
     using PortWidths = std::pair<uint64_t, uint64_t>;
     std::map<slang::SourceLocation, std::map<PortWidths, std::set<std::string>>> portTargets;
+    static const slang::ast::InstanceBodySymbol *diagnosticBody(const slang::Diagnostic &diag);
     void addInstances(Json &finding, const slang::Diagnostic &diag) const;
     Json location(slang::SourceLocation loc) const;
     void relate(Json &f, slang::SourceLocation loc, const std::string &message) const;

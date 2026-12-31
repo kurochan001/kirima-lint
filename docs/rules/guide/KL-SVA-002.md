@@ -1,6 +1,6 @@
 # KL-SVA-002　常に真の前件で後件を要求
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [アサーション（SVA）](README.md#sva)　／　`tb` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [アサーション（SVA）](README.md#sva)　／　`tb` · `--check` · **助言**
 
 `1 |=> ack` では前件が毎回成立し、次のサンプルで `ack` を要求します。`req` が長く 0 の区間にも要求が続きます。単一サンプルの前件で `|->` なら同じサンプルから後件を評価します。
 
@@ -70,4 +70,4 @@ build/kirima-lint --profile tb --lang ja --check KL-SVA-002 demo.sv
 
 ---
 
-[← KL-SVA-001](KL-SVA-001.md) · [索引](README.md) · [KL-COV-001 →](KL-COV-001.md)
+[← KL-SVA-001](KL-SVA-001.md) · [索引](README.md) · [KL-SVA-003 →](KL-SVA-003.md)

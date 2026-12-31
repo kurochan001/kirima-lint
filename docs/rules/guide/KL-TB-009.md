@@ -1,6 +1,6 @@
 # KL-TB-009　階層を越える force
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
 
 `force dut.a = 1` は階層名を解決した対象へ強制値を与えます。例の対象は `top.dut.a` です。単発の代入とは違い、解除するまで通常の駆動を上書きし続けるため、後の試験まで影響が残り得ます。
 
@@ -67,4 +67,4 @@ build/kirima-lint --profile tb --lang ja --check KL-TB-009 demo.sv
 
 ---
 
-[← KL-TB-008](KL-TB-008.md) · [索引](README.md) · [KL-RAND-001 →](KL-RAND-001.md)
+[← KL-TB-008](KL-TB-008.md) · [索引](README.md) · [KL-TB-010 →](KL-TB-010.md)

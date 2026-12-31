@@ -1,6 +1,6 @@
 # KL-RTL-002　変数の宣言時初期化と連続代入
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [RTL の既定検査](README.md#rtl)　／　`rtl` · 既定 · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [RTL の既定検査](README.md#rtl)　／　`rtl` · 既定 · **警告**
 
 モジュール内の静的な変数の宣言時初期化は一度だけです。`logic t = a ^ b;` は後から `a` が変化しても再計算されません。入力がまだ未確定なら、その時点の X が残ることもあります。
 

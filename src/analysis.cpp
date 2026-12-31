@@ -74,6 +74,19 @@ void Context::merge(Json &f, const Diagnostic &d) {
         relate(f, note.location, engine.formatMessage(note));
 }
 
+const ast::InstanceBodySymbol *Context::diagnosticBody(const Diagnostic &diag) {
+    if (!diag.symbol)
+        return nullptr;
+    auto body = diag.symbol->as_if<ast::InstanceBodySymbol>();
+    if (auto inst = diag.symbol->as_if<ast::InstanceSymbol>())
+        body = inst->getCanonicalBody() ? inst->getCanonicalBody() : &inst->body;
+    if (!body) {
+        if (auto scope = diag.symbol->getParentScope())
+            body = scope->getContainingInstance();
+    }
+    return body;
+}
+
 void Context::addInstances(Json &finding, const Diagnostic &diag) const {
     auto name = engine.getOptionName(diag.code);
     if (name == "port-width-expand" || name == "port-width-trunc") {
@@ -90,15 +103,7 @@ void Context::addInstances(Json &finding, const Diagnostic &diag) const {
             }
         }
     }
-    if (!diag.symbol)
-        return;
-    auto body = diag.symbol->as_if<ast::InstanceBodySymbol>();
-    if (auto inst = diag.symbol->as_if<ast::InstanceSymbol>())
-        body = inst->getCanonicalBody() ? inst->getCanonicalBody() : &inst->body;
-    if (!body) {
-        if (auto scope = diag.symbol->getParentScope())
-            body = scope->getContainingInstance();
-    }
+    auto body = diagnosticBody(diag);
     if (!body || !body->parentInstance)
         return;
     auto found = paths.find(body);

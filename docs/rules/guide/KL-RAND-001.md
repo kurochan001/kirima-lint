@@ -1,6 +1,6 @@
 # KL-RAND-001　即時アサーションの中で刺激を生成
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [乱数生成と制約](README.md#rand)　／　`tb` · 既定 · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [乱数生成と制約](README.md#rand)　／　`tb` · 既定 · **警告**
 
 `randomize()` は値を生成する処理と、成功を表す戻り値を併せ持ちます。`assert (tr.randomize())` では即時アサーションの条件評価が省かれると、生成自体も実行されず、古い値のまま試験が進むおそれがあります。
 
@@ -67,4 +67,4 @@ build/kirima-lint --profile tb --lang ja demo.sv
 
 ---
 
-[← KL-TB-009](KL-TB-009.md) · [索引](README.md) · [KL-RAND-002 →](KL-RAND-002.md)
+[← KL-TB-012](KL-TB-012.md) · [索引](README.md) · [KL-RAND-002 →](KL-RAND-002.md)

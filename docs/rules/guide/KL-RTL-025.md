@@ -1,6 +1,6 @@
 # KL-RTL-025　同じレジスタへのノンブロッキング代入の重複
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
 
 同じ `begin/end` で `q <= d`、`q <= e` の順に実行すると、更新もその順で行われます。`d=1, e=0` なら最後の `q` は 0 です。文を 2 行書いても、データがクロックを 2 回かけて移動する回路にはなりません。
 

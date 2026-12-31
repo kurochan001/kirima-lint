@@ -1,6 +1,6 @@
 # KL-SVA-001　$past が必要とする履歴の不足
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [アサーション（SVA）](README.md#sva)　／　`tb` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [アサーション（SVA）](README.md#sva)　／　`tb` · `--check` · **助言**
 
 `$past(b)` は一つ前のサンプル時点の値を参照します。最初のイベントにはその時点がありません。例の 4 値入力では既定の過去値が X となるため、`a` が既知でも最初の比較が真にならないことがあります。
 

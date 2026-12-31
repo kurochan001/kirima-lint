@@ -1,6 +1,6 @@
 # KL-TB-006　未代入のクラスハンドルを参照
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
 
 `item h;` は参照を置く場所を宣言します。インスタンスの生成は別の操作です。代入されていない `h` は null なので、`h.v` は読み出す対象がありません。`v` の初期値が 0 でも解決しません。
 

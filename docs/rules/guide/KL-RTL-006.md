@@ -1,6 +1,6 @@
 # KL-RTL-006　選択信号が X のときの if と条件演算子
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [組み合わせ回路・型・ビット配置](README.md#types)　／　`rtl` · `--check` · **助言**
 
 1 ビットの `s` が X や Z のとき、`if (s)` は `else` 側へ進みます。`s ? a : b` は両候補をビットごとに照合します。`a=1, b=0` なら結果は X ですが、`a=b=1` なら 1 のままです。
 

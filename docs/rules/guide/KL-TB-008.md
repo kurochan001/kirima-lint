@@ -1,6 +1,6 @@
 # KL-TB-008　ファイル順による時間単位・精度の変化
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--time-order` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--time-order` · **助言**
 
 一つのコンパイル単位で `a.sv`、`b.sv` を読んでから `demo.sv` を読むと、直前の時間指定は 10 ns / 1 ns です。順序を逆にすると 1 ns / 1 ps になります。単位のない `#1` の待ち時間は 10 倍違います。
 

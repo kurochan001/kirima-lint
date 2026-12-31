@@ -1,6 +1,6 @@
 # KL-RTL-029　X/Z を含む定数との論理等値比較
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
 
 `d` が X でも `d == 1'bx` の結果は X です。`if` は真と扱わないため、例では `unknown_bit` は 0 になります。多ビットの `!=` では他の既知ビットの不一致だけで真と決まる場合もあります。
 

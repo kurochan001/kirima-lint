@@ -1,6 +1,6 @@
 # KL-RTL-016　非同期リセットのエッジと条件の不一致
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [クロック・リセット・接続](README.md#clocks)　／　`rtl` · `--check` · **助言**
 
 `!rst_n` は Low で真です。しかし `posedge rst_n` が捉える 0→1 は解除の瞬間です。クロックが静止したまま 1→0 になっても処理が起動せず、逆に解除時には通常側の `d` を取り込み得ます。
 

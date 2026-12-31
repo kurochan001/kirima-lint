@@ -1,6 +1,6 @@
 # KL-RTL-026　非同期リセット分岐で可変信号を取り込む
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [更新順・条件・添字](README.md#updates)　／　`rtl` · `--check` · **助言**
 
 `rst_n` が下がると `seed` を取り込み、Low のままクロックが立つたびにも `seed` を取り込みます。一方、`seed` だけが変わると処理は起動しません。一定値に戻すリセットとも、入力に追従するラッチとも異なる動きです。
 

@@ -1,6 +1,6 @@
 # KL-TB-004　並列呼び出しで共有される static task の引数
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [テストベンチ](README.md#tb)　／　`tb` · `--check` · **助言**
 
 モジュール内の既定の static task は引数の保存領域を共有します。片方の `send(1)` が `#1` で待つ間に `send(2)` が同じ `x` を上書きすると、両方が 2 を読むことがあります。起動の順によっては逆もあります。
 

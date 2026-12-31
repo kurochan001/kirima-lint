@@ -1,6 +1,6 @@
 # KL-SYNTH-002　RTL 内の動的配列・クラス生成
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [合成方針](README.md#synth)　／　`rtl` · `--synthesis portable` · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [合成方針](README.md#synth)　／　`rtl` · `--synthesis portable` · **警告**
 
 `new[3]` は処理を実行した時点で 3 要素の動的配列を作ります。個数が定数でも、動的配列は生成前と生成後でサイズが変わります。ハードウェアでは容量、要素の初期状態、同時に使うポート数を決める必要があります。
 

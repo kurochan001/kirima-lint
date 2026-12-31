@@ -49,7 +49,7 @@ std::string fingerprint(const Json &f, const Anchors &anchors, const std::string
     auto evidence = f.at("evidence");
     // The outer declaration is already among the related positions. Do not key on line numbers.
     evidence.erase("outerDeclaration");
-    if (f.at("ruleId") == "KL-RTL-001")
+    if (f.at("ruleId") == "KL-RTL-001" || f.at("ruleId") == "KL-SVA-003")
         evidence.erase("example"); // Illustrative values do not identify the diagnostic.
     Json key = Json::array(
         {f.at("ruleId"), f.at("severity"), primary, evidence, f.value("instances", Json::array())});

@@ -1,6 +1,6 @@
 # KL-RTL-020　別々の信号のリコンバージェンス
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
 
 送信側の `(req,permit)` が `01` から `10` に変わるとします。送信側では両方が 1 の状態はありません。受信側で `req` の上昇だけが先に伝わると `(a2,b2)=11` となり、`q` が誤って立つ可能性があります。
 

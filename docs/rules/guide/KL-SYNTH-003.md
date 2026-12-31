@@ -1,6 +1,6 @@
 # KL-SYNTH-003　RTL からのファイル入出力
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [合成方針](README.md#synth)　／　`rtl` · `--synthesis portable` · **警告**
+[規則一覧](README.md) · [用語](README.md#glossary) · [合成方針](README.md#synth)　／　`rtl` · `--synthesis portable` · **警告**
 
 `$fdisplay` の出力先はシミュレーション環境が管理します。設計の起動を記録するだけなら、ファイル出力を取り除いても `q` の論理は同じです。ファイルから読み込んだ値で回路を駆動する場合には入力経路の設計が必要です。
 

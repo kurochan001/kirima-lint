@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "array_pitfalls.h"
+#include "assertion_pitfalls.h"
+#include "cov_pitfalls.h"
+#include "expression_pitfalls.h"
 #include "optional.h"
+#include <concepts>
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
 #include <slang/ast/ASTVisitor.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
 #include <slang/ast/expressions/ConversionExpression.h>
 #include <slang/ast/expressions/LiteralExpressions.h>
+#include <slang/ast/expressions/MiscExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/expressions/SelectExpressions.h>
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/LoopStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
+#include <slang/ast/symbols/CoverSymbols.h>
 #include <slang/ast/symbols/PortSymbols.h>
 #include <slang/ast/symbols/SubroutineSymbols.h>
 
@@ -125,6 +132,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     Report &report;
     const analysis::AnalysisManager &manager;
     std::string instance, canonicalParent;
+    const InstanceBodySymbol *currentBody = nullptr;
     const ProceduralBlockSymbol *process = nullptr;
     const ImmediateAssertionStatement *assertion = nullptr;
     const ConditionalStatement *parentIf = nullptr;
@@ -132,6 +140,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         const Statement *previous = nullptr;
         const Statement *current = nullptr;
     } adjacent;
+    bool inConstraint = false;
     const CallExpression *randomize = nullptr;
     // Use raw source locations so different operators inside one macro stay distinct.
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
@@ -161,6 +170,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         // Substitute only the ancestor, preserving generate names and array indices.
         if (!parent.empty() && parent != previous && instance.starts_with(parent + "."))
             instance.replace(0, parent.size(), previous);
+        auto savedBody = currentBody;
+        currentBody = &body;
         canonicalParent = body.getHierarchicalPath();
         ctx.paths[&body].push_back(instance);
         if (!ctx.portTargets.empty()) {
@@ -188,6 +199,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         if (auto it = coverage.find(&body); it != coverage.end())
             addAdvice(it->second);
         body.visit(*this);
+        currentBody = savedBody;
         canonicalParent = std::move(parent);
         instance = std::move(previous);
     }
@@ -205,7 +217,15 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(method);
     }
 
+    void handle(const CoverageBinSymbol &bin) {
+        if (report.opts.enabled("KL-COV-002"))
+            addAdvice(inspectTransitions(bin, report));
+        visitDefault(bin);
+    }
+
     void handle(const ProceduralBlockSymbol &block) {
+        if (report.opts.enabled("KL-COV-003"))
+            addAdvice(inspectMeasurement(block, report, instance));
         if (report.opts.enabled("KL-RTL-027"))
             addAdvice(inspectSensitivity(block, report));
         if (!report.opts.optionalChecks.empty())
@@ -259,6 +279,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const ConcurrentAssertionStatement &stmt) {
         if (report.opts.enabled("KL-SVA-001") || report.opts.enabled("KL-SVA-002"))
             addAdvice(inspectProperty(stmt, report));
+        if (report.opts.enabled("KL-SVA-003"))
+            addAdvice(inspectOnehot(stmt, report));
         visitDefault(stmt);
     }
 
@@ -323,6 +345,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ImmediateAssertionStatement &stmt) {
+        if (report.opts.enabled("KL-SVA-003") || report.opts.enabled("KL-SVA-004"))
+            addAdvice(inspectImmediate(stmt, report));
         const auto previous = assertion;
         if (stmt.assertionKind == AssertionKind::Assert && !stmt.isDeferred)
             assertion = &stmt;
@@ -334,6 +358,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const AssignmentExpression &expr) {
         if (!report.opts.optionalChecks.empty())
             addAdvice(inspectAssignment(expr, report));
+        if (report.opts.enabled("KL-RTL-031") || report.opts.enabled("KL-RTL-032"))
+            addAdvice(inspectArrayAndCarry(expr, report));
+        if (report.opts.enabled("KL-TB-012") && !expr.isCompound() && !expr.isLValueArg() &&
+            expr.left().type->isIntegral())
+            addAdvice(
+                inspectReduction(expr.right(), expr.left().type->getBitWidth(), false, report));
         visitDefault(expr);
     }
 
@@ -358,6 +388,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const VariableSymbol &variable) {
         if (rtl && variable.kind == SymbolKind::Variable)
             checkInitializer(variable);
+        if (report.opts.enabled("KL-TB-010"))
+            addAdvice(inspectProcessInit(variable, report));
+        if (report.opts.enabled("KL-TB-012") && variable.getType().isIntegral()) {
+            if (auto init = variable.getInitializer())
+                addAdvice(inspectReduction(*init, variable.getType().getBitWidth(), false, report));
+        }
         visitDefault(variable);
     }
 
@@ -367,7 +403,29 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    // Covers class constraints and randomize() with blocks without treating
+    // arbitrary comparisons in a method or outside the block as constraints.
+    void handle(const std::derived_from<Constraint> auto &constraint) {
+        const bool previous = inConstraint;
+        inConstraint = true;
+        visitDefault(constraint);
+        inConstraint = previous;
+    }
+
+    void handle(const DistExpression &expr) {
+        if (inConstraint && report.opts.enabled("KL-RAND-003"))
+            addAdvice(inspectDist(expr, report));
+        visitDefault(expr);
+    }
+
     void handle(const BinaryExpression &expr) {
+        if (inConstraint && report.opts.enabled("KL-RAND-004"))
+            addAdvice(inspectConstraintSum(expr, report));
+        if (inConstraint && report.opts.enabled("KL-TB-012") && OpInfo::isComparison(expr.op)) {
+            addAdvice(inspectReduction(expr.left(), expr.left().type->getBitWidth(), true, report));
+            addAdvice(
+                inspectReduction(expr.right(), expr.right().type->getBitWidth(), true, report));
+        }
         if (report.opts.enabled("KL-RTL-011"))
             addAdvice(inspectLiteralWidth(expr, report));
         if (report.opts.enabled("KL-TB-007"))
@@ -393,7 +451,25 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         adjacent = saved;
     }
 
+    void handle(const WhileLoopStatement &stmt) {
+        checkTraversal(stmt.cond);
+        visitDefault(stmt);
+    }
+
+    void handle(const DoWhileLoopStatement &stmt) {
+        checkTraversal(stmt.cond);
+        visitDefault(stmt);
+    }
+
+    void handle(const ForLoopStatement &stmt) {
+        if (stmt.stopExpr)
+            checkTraversal(*stmt.stopExpr);
+        visitDefault(stmt);
+    }
+
     void handle(const ConditionalStatement &stmt) {
+        if (stmt.conditions.size() == 1 && !stmt.conditions[0].pattern)
+            checkTraversal(*stmt.conditions[0].expr);
         if (process && !assertion && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&
             (report.opts.enabled("KL-RTL-028") || report.opts.enabled("KL-RTL-029"))) {
             if (auto item = inspectGuard(*stmt.conditions[0].expr, report)) {
@@ -416,12 +492,43 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
   private:
+    void checkTraversal(const Expression &cond) {
+        if (report.opts.enabled("KL-TB-011"))
+            addAdvice(inspectTraversal(cond, report));
+    }
+
+    // Specializations can share a source location but use different widths.
+    // Only merge an expansion with the exact conversion we are explaining.
+    const Diagnostic *matchingExpansion(const Advice &item) const {
+        auto [begin, end] = ctx.byLocation.equal_range(item.site);
+        for (auto it = begin; it != end; ++it) {
+            auto &d = *it->second;
+            if (d.isError() || ctx.engine.getOptionName(d.code) != "width-expand" ||
+                d.args.size() < 2 || ctx.merged.contains(&d) ||
+                Context::diagnosticBody(d) != currentBody)
+                continue;
+            auto matches = [&](size_t i, const char *field) {
+                if (auto w = std::get_if<uint64_t>(&d.args[i]))
+                    return item.evidence.at(field) == *w;
+                if (auto w = std::get_if<int64_t>(&d.args[i]))
+                    return item.evidence.at(field) == *w;
+                return false;
+            };
+            if (matches(0, "fromWidth") && matches(1, "toWidth"))
+                return &d;
+        }
+        return nullptr;
+    }
+
     void emitAdvice(Advice &item, const Diagnostic *existing = nullptr) {
         if (!first(item.site, item.id, item.evidence))
             return;
+        if (item.id == "KL-RTL-032" || item.id == "KL-TB-012")
+            existing = matchingExpansion(item);
+        const bool warning = existing || item.id == "KL-SVA-004" || item.id == "KL-TB-010";
         auto &f = report.add(item.id, std::move(item.message),
                              ctx.location(SourceRange(item.site, item.end)),
-                             existing ? "warning" : "advice");
+                             warning ? "warning" : "advice");
         f["confidence"] = "medium";
         details(f, item.site, std::move(item.evidence));
         for (const auto &[site, message] : item.related)

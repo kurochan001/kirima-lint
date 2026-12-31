@@ -8,7 +8,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 50 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 61 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -100,11 +100,22 @@ posedge src_clk         posedge dst_clk
 | [CDC の同期化経路](docs/rules/README.ja.md#cdc-stages)（`021`〜`024`） | `build/kirima-lint --config examples/cdc-stages.toml --lang ja examples/cdc-stages.sv` | 回路図付きの助言 4 件、終了値 0 |
 | [RTL の更新と条件式](docs/rules/README.ja.md#rtl-behavior)（`025`〜`030`） | `build/kirima-lint --config examples/rtl-behavior.toml --lang ja examples/rtl-behavior.sv` | 助言 5 件と既存の型変換警告を含む 1 件、終了値 1 |
 
+### kirimasim-tests から得た 11 規則
+
+たとえば `grant` が `4'b01x0` でも `$onehot(grant)` は真です。`--profile tb --check KL-SVA-003` で、X/Z の検査が必要か確認したいアサーションを探せます。
+
+[追加した 11 規則](docs/rules/README.ja.md#suite-pitfalls)はすべて既定で無効です。次の設定例では既定の検査に加えて、用途ごとの規則をまとめて実行します。`rtl.sv` と `tb.sv` はお手元のファイル名に置き換えてください。
+
+| 設定例 | 実行コマンド | 確認する内容 |
+|---|---|---|
+| [RTL 2 規則](examples/rtl-pitfalls.toml) | `build/kirima-lint --config examples/rtl-pitfalls.toml rtl.sv` | 配列の添字の向き、連結内の加算で消える桁上がり |
+| [TB 9 規則](examples/tb-pitfalls.toml) | `build/kirima-lint --config examples/tb-pitfalls.toml tb.sv` | プロセス、連想配列、合計の幅、乱数制約、アサーション、遷移ビン、トグル測定 |
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 50 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 61 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

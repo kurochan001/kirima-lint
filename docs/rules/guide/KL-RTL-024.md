@@ -1,6 +1,6 @@
 # KL-RTL-024　同期化初段の手前にある送信側の論理
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [CDC と同期化経路](README.md#cdc)　／　`rtl` · `--check` · **助言**
 
 同じ送信エッジで `req` が上がり `permit` が下がっても、ゲートへの到着時刻には差があり得ます。短時間だけ両方が 1 になると `both` にパルスが生じます。受信初段がそれを取り込むと、後ろに FF が続いてもイベントとして伝わり得ます。
 

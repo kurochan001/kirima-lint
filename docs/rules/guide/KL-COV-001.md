@@ -1,6 +1,6 @@
 # KL-COV-001　cross の全軸が乱数に依存
 
-[全 50 規則](README.md) · [用語](README.md#glossary) · [機能カバレッジ](README.md#cov)　／　`tb` · `--check` · **助言**
+[規則一覧](README.md) · [用語](README.md#glossary) · [機能カバレッジ](README.md#cov)　／　`tb` · `--check` · **助言**
 
 `x` と `y` がそれぞれ 0〜3 なら、値の組は 16 通りです。8 回のサンプルで観測できる異なる組は多くても 8 通りで、重複すればさらに減ります。値の組と実際の cross bin は別なので、この計算だけでカバレッジ率は決まりません。
 
@@ -86,4 +86,4 @@ build/kirima-lint --profile tb --lang ja --check KL-COV-001 demo.sv
 
 ---
 
-[← KL-SVA-002](KL-SVA-002.md) · [索引](README.md)
+[← KL-SVA-004](KL-SVA-004.md) · [索引](README.md) · [KL-COV-002 →](KL-COV-002.md)
