@@ -18,6 +18,10 @@ python3 tools/review_report.py --root tests/editor \
 
 別々のソースツリーで [lint_gate.py](GATE.ja.md) を実行して、それぞれの報告と照合情報を保存します。変更前の報告を指定するコマンドに `--after-root <変更後のルート> --after-run <変更後の出力ディレクトリ>` を追加します。
 
+`got` と `exp` の最下位ビットがともに X で、ほかのビットが一致する例です。[2 つの修正候補](EDITOR.ja.md#比較の修正候補)でエラーになる条件が異なります。図の右端は式の意味を示します。`review_report.py` が照合するのは変更後のファイル内容です。
+
+![got と exp の最下位ビットがともに X で、ほかのビットが一致すると、reject-unknown はエラーを報告し、match-unknown は一致とする。どちらの候補ともファイル内容が一致しない変更は other-edit。](images/review-choices.ja.svg)
+
 - 同じ構成の `KL-TB-001` で、照合済みの候補を 1 件だけ適用したバイト列と一致した場合は `reject-unknown` または `match-unknown` と表示します。
 - 構成、指摘管理ファイル、設定ファイル、別の入力の変更を区別します。対象式の削除、2 値化、条件の無効化など、候補と一致しない変更は `other-edit` として確認を求めます。変更の良否は自動判定しません。
 - 両方の報告と入力を照合できなければ比較しません。動作確認は `behaviorVerified: false` です。設計意図に合うことは対象のテストで確認してください。

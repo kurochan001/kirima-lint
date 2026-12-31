@@ -18,6 +18,12 @@ build/kirima-lint --profile tb --format sarif tests/editor/tb/check.sv > build/c
 - `properties` に検査範囲と合否を残します。完全な報告には JSON と同じ `configSha256` があります。既知の指摘は `baselineState: "unchanged"`、承認済みの除外は `suppressions` に理由を記録します。既知・除外の指摘も一覧に含みます。
 - `%SRCROOT%` を CLI の作業ディレクトリに割り当ててください。URI は相対パスをパーセントエンコードしたものです。列は 1 始まりの UTF-16 コード単位で、先頭の BOM を除き、終了位置を含みません。ルート外のパス、マクロ、確定できない範囲では物理位置を省き、結果に理由を残します。位置必須の読み手で表示できない指摘は元の JSON で確認してください。修正案は SARIF に出しません。
 
+## 日本語と絵文字を含む行の座標
+
+[混在プロジェクトの 6 行目](../tests/editor/project/tb/check.sv#L6)では、`got != exp` の前に `/* 比較 🔍 */` があります。行頭から式の直前までは UTF-8 で 26 バイト、UTF-16 で 20 コード単位です。[エディター用の変換](EDITOR.ja.md)では行と列の両方を 0 始まりにします。
+
+![got != exp は JSON で 6 行 27〜37 列、SARIF で 6 行 21〜31 列、エディターで 5 行 20〜30 列。どの範囲も終了位置を含まない。](images/sarif-columns.ja.svg)
+
 ## 検証
 
 [位置の組み合わせ試験](../tests/range_matrix.py)では、基本 4 規則についてエディター用に変換した位置と SARIF の URI・範囲を照合します。主位置と関連位置の両方が対象です。通常は 12 ケース、CI では次の指定で 720 ケースを実行します。

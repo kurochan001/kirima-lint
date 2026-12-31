@@ -18,6 +18,10 @@ The projection omits full settings, source files, raw messages, waiver details a
 
 Use [lint_gate.py](GATE.md) to save separate runs in two source trees. Add `--after-root <updated-workspace> --after-run <updated-output-directory>` to the command for the original report.
 
+Suppose the low bit of both `got` and `exp` is X and all other bits match. The right column shows how the [two comparison previews](EDITOR.md#comparison-previews) handle those values. `review_report.py` checks the edited file against the previews.
+
+![When only the low bit of each value is X and the other bits match, reject-unknown reports an error and match-unknown treats the bits as equal. An edit matching neither preview is other-edit.](images/review-choices.svg)
+
 - For `KL-TB-001` with the same settings, exact matches to a single verified replacement are labeled `reject-unknown` or `match-unknown`.
 - Changes to configuration, policy, setup files and other inputs are distinguished. Edits such as deleting the comparison, using a two-state type or disabling a condition do not match either preview and require review as `other-edit`.
 - Both reports and workspaces must verify. The tool always returns `behaviorVerified: false`. Run relevant tests to check the intended behavior.

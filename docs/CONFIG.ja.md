@@ -31,6 +31,10 @@ sources = ["rtl/shift.sv", "tb/check.sv"]
 
 ディレクトリは複数指定できます。**外部指定が最優先**です。それ以外は実パスで最も深い指定を使います。例えば `rtl/shared` を共有にすれば、その配下のヘッダーは `rtl` から読み込んでも共有です。マクロは呼び出し元で分類します。外部の新規警告も合否に影響します。
 
+[混在構成の回帰試験](../tests/test_mixed.py)では、図の各ディレクトリに `m.sv` を置き、すべてに同じ `if (a != b) $fatal;` を書いています。`KL-TB-001` が出るのは `tb/m.sv` だけです。
+
+![tb の下で sub を共有、sub/rtl を RTL と指定すると、深い指定から適用する。vendor は外部指定が最優先で、tb2 は tb の外にある。](images/mixed-roles.ja.svg)
+
 RTL または TB のディレクトリを指定しても、その分類の入力が 1 件もなければ解析は未完了になります。どちらも指定しない `mixed` は共通検査だけを実行し、JSON の `checks.rules` は `disabled` になります。`rtl` と `tb` の単独プロファイルでは、`--external-dir` で集計を分けてもそのプロファイルの検査を行います。
 
 ## 設定キーと CLI の対応
@@ -56,7 +60,50 @@ RTL または TB のディレクトリを指定しても、その分類の入力
 - `optionalChecks` には[対象に合う規則 ID](rules/README.ja.md#rule-index)を指定します。例えば冒頭の混在構成には `optionalChecks = ["KL-RTL-005", "KL-SVA-001"]` を追加できます。
 - `timeOrder` は `tb` 専用です。[同じソースを異なる順序で並べたリスト](rules/README.ja.md#time-order)を指定すると `KL-TB-008` が有効になります。ID だけの指定では解析できません。
 
+<a name="check-sets"></a>
+
+## 用途別の設定例 19 件
+
+`examples/` の TOML はプロファイルと追加検査を指定します。入力ファイルはコマンドで渡します。たとえば設計品質の 4 規則に再収束の 2 規則を加えて、同梱の CDC 回路を調べられます。
+
+```sh
+build/kirima-lint --config examples/rtl-quality.toml \
+  --check KL-RTL-019 --check KL-RTL-020 --format json examples/cdc.sv
+```
+
+`configuration.optionalChecks` に `KL-RTL-015`〜`020` の 6 件が入り、`findings` には `017`・`019`・`020` の助言が 1 件ずつ出ます。終了値は 0 です。複数の設定例を使う場合は、必要な ID を 1 ファイルの `optionalChecks` にまとめるか、この例のように `--check` で追加します。
+
+| 対象 | 設定ファイル | 主な用途 | 有効にする規則 |
+|---|---|---|---|
+| `rtl` | [rtl-quality.toml](../examples/rtl-quality.toml) | クロック・リセット・バス転送・ポート | `KL-RTL-015`〜`018` |
+| `rtl` | [cdc.toml](../examples/cdc.toml) | マルチビット転送・再収束 | `KL-RTL-017`、`019`、`020` |
+| `rtl` | [cdc-stages.toml](../examples/cdc-stages.toml) | 同期化初段と前後の論理 | `KL-RTL-021`〜`024` |
+| `rtl` | [rtl-behavior.toml](../examples/rtl-behavior.toml) | 代入順・感度リスト・条件・添字 | `KL-RTL-025`〜`030` |
+| `rtl` | [rtl-pitfalls.toml](../examples/rtl-pitfalls.toml) | 配列の向き・桁上がり | `KL-RTL-031`〜`032` |
+| `rtl` | [rtl-unr.toml](../examples/rtl-unr.toml) | コードカバレッジの未達 | `KL-RTL-033`〜`038` |
+| `rtl` | [rtl-ddr.toml](../examples/rtl-ddr.toml) | ビット範囲・優先順位・AXI | `KL-RTL-039`〜`044` |
+| `rtl` | [rtl-template.toml](../examples/rtl-template.toml) | DMA・アドレス・レジスタ | `KL-RTL-045`〜`050` |
+| `rtl` | [rtl-series.toml](../examples/rtl-series.toml) | 組み合わせループ・連続要求 | `KL-RTL-051`〜`052` |
+| `tb` | [tb-pitfalls.toml](../examples/tb-pitfalls.toml) | プロセス・配列・乱数・SVA・カバレッジ | `KL-TB-010`〜`012`、`KL-RAND-003`〜`004`、`KL-SVA-003`〜`004`、`KL-COV-002`〜`003` |
+| `tb` | [uvm-contracts.toml](../examples/uvm-contracts.toml) | UVM 呼び出し・条件式 | `KL-UVM-004`〜`009`、`KL-TB-013` |
+| `tb` | [sva-formal.toml](../examples/sva-formal.toml) | 前提条件・サンプル時点 | `KL-SVA-005`〜`011` |
+| `tb` | [tb-unr.toml](../examples/tb-unr.toml) | 名前付き cover と測定条件 | `KL-COV-004`〜`006` |
+| `tb` | [tb-ddr.toml](../examples/tb-ddr.toml) | 時刻計算・テストの判定 | `KL-TB-014`〜`017` |
+| `tb` | [tb-template.toml](../examples/tb-template.toml) | カバレッジの集計 | `KL-COV-007`〜`008` |
+| `tb` | [tb-template-074.toml](../examples/tb-template-074.toml) | DPI-C のスライス（kirimasim 0.7.4） | `KL-TB-018` |
+| `tb` | [tb-kirima-uvm.toml](../examples/tb-kirima-uvm.toml) | UVM 設定・応答・レジスタ・記録 | `KL-UVM-010`〜`021` |
+| `tb` | [tb-series.toml](../examples/tb-series.toml) | テストの入出力・観測と前提・カバレッジ | `KL-TB-019`〜`020`、`KL-COV-009`〜`010`、`KL-SVA-013`〜`016` |
+| `tb` | [tb-ams.toml](../examples/tb-ams.toml) | AMS ブリッジの名前照合 | `KL-AMS-001` |
+
+- 全 19 ファイルで重複を除くと 92 規則です。`KL-RTL-017` は設計品質と CDC の両方に含まれます。表の範囲表記を設定に使う際は、両端を含めて ID を 1 件ずつ列挙してください。
+- 設定例に含まれない選択式検査 24 件は[規則一覧](rules/README.ja.md#rule-index)から選びます。[`KL-TB-008`](rules/guide/KL-TB-008.md) には `timeOrder` が必要です。[`KL-SVA-012`](rules/guide/KL-SVA-012.md) は `kirimasim-formal` フォーク `38d1670` 向けのため、一般向けの `sva-formal.toml` から外しています。
+- [`KL-TB-018`](rules/guide/KL-TB-018.md) は kirimasim 0.7.4、[`KL-AMS-001`](rules/guide/KL-AMS-001.md) は kirimasim-ams のブリッジに限定して選びます。対象環境は自動判定しません。
+
 ## 設定を組み合わせるとき
+
+例えば `files.f` に `a.sv` を列挙し、`lint.toml` で `fileLists = ["files.f"]`、`sources = ["b.sv"]`、`top = "old_top"` を指定します。`--config lint.toml --top new_top c.sv` で実行すると、トップは上書きされ、ソースは順に追加されます。結果は JSON の `configuration.top` と `configuration.sources` で確認できます。
+
+![設定フラグ、ファイルリスト、sources、CLI 引数の順に処理する。例では top は new_top になり、ソースは a.sv、b.sv、c.sv の順。](images/config-order.ja.svg)
 
 - `--config` は 1 回指定できます。表のキーだけを読みます。マクロは `"NAME"` または `"NAME=VALUE"`、パラメーターは `"NAME=VALUE"` の形で指定します。未知のキー、型の誤り、重複したキー、非対応の版は終了値 2 です。
 - `parameters`、ファイルリスト、CLI を通じて、同名の `-G` 指定は 1 回に限ります。重複は `KL-INPUT` です。`-GW=8` のような単純名は、展開したトップの少なくとも一つに変更可能な値パラメーターが必要です。名前の誤り、型パラメーターだけの一致、別トップの同名 `localparam`、階層指定との競合で適用できないときは `KL-ELAB` とします。いずれも終了値 2、判定は未完了です。

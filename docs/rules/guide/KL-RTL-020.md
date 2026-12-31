@@ -76,6 +76,8 @@ build/kirima-lint --profile rtl --lang ja --check KL-RTL-020 demo.sv
 - **検出条件**　同じ送信クロック・エッジで動く別の 1 ビット信号を、共通の受信クロックで各 2 段以上同期化し、直接演算で合流する形。`left.source` と `right.source` が異なります。
 - **対象外・限界**　送信クロックが不明な外部入力、ベクタで表現した FF 列、入れ子の複雑な合流。別信号の前後関係やプロトコルは推定しません。
 
+**既知の見逃し**　例の論理式を `(en & a2) && b2` に変え、片側にローカル信号のマスクを挟むと、現在の直接合流の検査から外れます。[評価回路での確認結果](../../EVALUATION.ja.md#rtl-review)と [Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) を参照してください。
+
 `--format json` を付けると、次の値を確認できます。
 
 | 確認項目 | `evidence` 内のフィールド | この例の値 |

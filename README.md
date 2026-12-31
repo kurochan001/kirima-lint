@@ -70,6 +70,18 @@ In `mixed` mode, unclassified files receive only common checks. Inspect `inputs[
 
 Use `--timescale 1ns/1ps` to supply a default time unit and precision. With `--external-dir vendor`, JSON distinguishes external findings in `scope` and `counts`. External warnings and errors still affect the gate.
 
+### Choosing among 127 rules
+
+| Profile | Default | Individually selectable | Synthesis policy | Total |
+|---|---:|---:|---:|---:|
+| Design (`rtl`) | 3 | 49 | 3 | 55 |
+| Verification (`tb`) | 5 | 67 | 0 | 72 |
+| Both profiles | 8 | 116 | 3 | **127** |
+
+Look up a [rule ID](docs/rules/README.md#rule-index) or choose one of the [19 sample configurations](docs/CONFIG.md#check-sets). In `mixed` mode, assign roles by directory. The file-order comparison for `KL-TB-008` requires `tb`.
+
+These counts cover kirima-lint rules. They exclude common slang diagnostics and slang-tidy checks.
+
 ### Enabling more checks
 
 Add any of these options to the default checks. Repeat `--check` and `--tidy` to select multiple checks.
@@ -202,6 +214,7 @@ build/kirima-lint --config examples/tb-ams.toml bridge.sv
 
 | Goal | Guide |
 |---|---|
+| Look up a diagnostic by ID or symptom | [Illustrated examples and controls for all 127 rules (Japanese)](docs/rules/guide/README.md) |
 | Distinguish known debt from time-limited exceptions | [`--baseline` and `--waivers`](docs/POLICY.md) |
 | Check source ranges and preview changes for an editor | [Verify a saved report](docs/EDITOR.md) · [JSON schema](schemas/report.schema.json) |
 | Decide whether to start a regression | [Run and recheck the lint gate](docs/GATE.md) |

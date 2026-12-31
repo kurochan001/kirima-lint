@@ -10,6 +10,8 @@
 
 `0.1.0-dev` の規則 ID は 127 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 116 件のうち、49 件は RTL、67 件は TB に適用します。[設定例 19 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
 | [RTL](#rtl-defaults) | `KL-RTL-001`〜`003` | `rtl` で既定 |
@@ -171,6 +173,10 @@
 ```sh
 build/kirima-lint --config examples/cdc.toml --lang ja examples/cdc.sv
 ```
+
+図の下 2 段は、入力例の同じ `req → a1 → a2` を使っています。もう一方の経路を送信側までたどると、019 では同じ `req`、020 では別の `ok` に行き着きます。
+
+![017 は 8 ビットの直接転送。019 は同じ req を独立した 2 経路で同期化して XOR で合流。020 は req と ok をそれぞれ同期化して AND で合流。](../images/cdc-paths.ja.svg)
 
 ### 017　バスを直接取り込む
 

@@ -2,6 +2,44 @@
 
 [日本語](EVALUATION.ja.md) · [Development plan](PLAN.md) · [Rule notes](rules/README.md)
 
+<a name="guide-checks"></a>
+
+## Reproducing the 127 reference examples
+
+On 2026-12-31 we used [`311664d`](https://github.com/kurochan001/kirima-lint/tree/311664d5c7bab270b93756996c5854c45d525a8d) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+
+| Build | 127 triggering examples | 127 controls | Existing CTest suite |
+|---|---|---|---|
+| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 112 advisories | All clean | 71 / 71 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 112 advisories | All clean | 71 / 71 passed |
+
+All 508 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+
+### Evaluations of the 77 additional rules
+
+The eight groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. The guide check did not repeat the external project trials.
+
+After [building](../README.md#build-and-run), rerun the eight guide suites for the 77 additional rules. This command excludes the original 50 examples.
+
+```sh
+ctest --test-dir build -R '_guides$' --output-on-failure
+```
+
+| Evaluation inputs | Added rules | Scope and exclusions |
+|---|---:|---|
+| [Arrays, expressions, constraints and verification constructs](#suite-pitfalls) | 11 | [Detection criteria](rules/README.md#suite-pitfalls) |
+| [UVM calls and predicates](#uvm-contracts) | 7 | [Detection criteria](rules/README.md#uvm-contracts) |
+| [Assumptions and evaluation timing](#sva-formal) | 8 | [Detection criteria](rules/README.md#sva-formal) |
+| [Code coverage and cover properties](#unr-coverage) | 9 | [Detection criteria](rules/README.md#unr-coverage) |
+| [DDR mutations](#ddr) | 10 | [Detection criteria](rules/README.md#ddr) |
+| [DMA, registers, accounting and DPI-C](#template) | 9 | [Detection criteria](rules/README.md#template) |
+| [UVM configuration, responses, registers and recording](#kirima-uvm) | 12 | [Detection criteria](rules/README.md#kirima-uvm) |
+| [Consecutive requests, sampling, test termination and AMS bridges](#series-verification) | 11 | [Detection criteria](rules/README.md#series-verification) |
+
+<a name="earlier-trials"></a>
+
+## Initial project trials and RTL review
+
 **[Review of 16 added RTL checks](#rtl-review)** found no change in the two original projects. The checks detected 16 of 18 actionable sites in a separate design with documented intent.
 
 **Repeated mixed-profile measurements.** At [`0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626) we ran two configurations of each project 12 times. All 48 analyses completed with `gate: fail` due to warnings. Finding identities were stable within each configuration. [Reproduction steps and measurements](#mixed-trials)
@@ -98,6 +136,8 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-revi
 ### 38 labelled sites in the recorder
 
 Links give line numbers in the [pinned fixture](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv). The same cases produced identical results under both tops and count once. All 16 rules had actionable cases. No control triggered its target rule. Precision and misses in the original projects remain unknown for all 16 rules.
+
+![Of 18 actionable sites, 16 were flagged and two missed. All four intentional exceptions were flagged. The 16 controls stayed quiet.](images/rtl-review-sites.svg)
 
 | Rule | Design concern | Actionable hit | Intentional hit | Miss | Quiet control |
 |---|---|---:|---:|---:|---:|

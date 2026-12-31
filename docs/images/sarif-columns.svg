@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" role="img" aria-labelledby="title desc"
+     width="960" height="385" viewBox="0 0 960 385">
+  <title id="title">Three coordinate systems for one expression</title>
+  <desc id="desc">got != exp spans line 6, columns 27 to 37 in JSON, line 6, columns 21 to 31 in SARIF and line 5, columns 20 to 30 in the editor. All end positions are exclusive.</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }
+    .code { font-family: Menlo, Consolas, "Liberation Mono", monospace }
+  </style>
+  <rect x="1" y="1" width="958" height="383" rx="15" fill="#f8fbfe" stroke="#cddce9" stroke-width="1.3"/>
+  <text x="28" y="40" font-size="24" font-weight="700" text-anchor="start" fill="#173651">Three coordinate systems for one expression</text>
+  <text class="code" x="932" y="38" font-size="16" font-weight="700" text-anchor="end" fill="#18558d">tb/check.sv</text>
+  <text x="29" y="71" font-size="17.8" font-weight="400" text-anchor="start" fill="#475f77">The prefix includes Japanese text and an emoji. It spans 26 UTF-8 bytes or 20 UTF-16 units.</text>
+  <text x="27" y="117" font-size="16" font-weight="700" text-anchor="start" fill="#475f77">Output</text>
+  <text x="181" y="117" font-size="16" font-weight="700" text-anchor="start" fill="#475f77">Column unit and base</text>
+  <text x="460" y="117" font-size="16" font-weight="700" text-anchor="middle" fill="#475f77">Line</text>
+  <text x="606" y="117" font-size="16" font-weight="700" text-anchor="middle" fill="#475f77">Start</text>
+  <text x="853" y="117" font-size="16" font-weight="700" text-anchor="middle" fill="#475f77">End</text>
+  <rect x="21" y="134" width="918" height="50" rx="8" fill="white" stroke="#cddce9" stroke-width="1.3"/>
+  <text x="34" y="166" font-size="19" font-weight="700" text-anchor="start" fill="#18558d">JSON</text>
+  <text x="181" y="165" font-size="17" font-weight="400" text-anchor="start" fill="#173651">UTF-8 bytes · 1-based</text>
+  <text class="code" x="460" y="166" font-size="20" font-weight="600" text-anchor="middle" fill="#18558d">6</text>
+  <text class="code" x="564" y="166" font-size="20" font-weight="600" text-anchor="middle" fill="#18558d">27</text>
+  <rect x="606" y="139" width="247" height="40" rx="0" fill="#e6f1fd" stroke="#a8c9eb" stroke-width="1.3"/>
+  <path d="M606 139 v40" fill="none" stroke="#18558d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M853 139 v40" fill="none" stroke="#18558d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <text class="code" x="730" y="166" font-size="21" font-weight="600" text-anchor="middle" fill="#18558d">got != exp</text>
+  <text class="code" x="891" y="166" font-size="20" font-weight="600" text-anchor="middle" fill="#18558d">37</text>
+  <rect x="21" y="199" width="918" height="50" rx="8" fill="white" stroke="#cddce9" stroke-width="1.3"/>
+  <text x="34" y="231" font-size="19" font-weight="700" text-anchor="start" fill="#046b61">SARIF</text>
+  <text x="181" y="230" font-size="17" font-weight="400" text-anchor="start" fill="#173651">UTF-16 units · 1-based</text>
+  <text class="code" x="460" y="231" font-size="20" font-weight="600" text-anchor="middle" fill="#046b61">6</text>
+  <text class="code" x="564" y="231" font-size="20" font-weight="600" text-anchor="middle" fill="#046b61">21</text>
+  <rect x="606" y="204" width="247" height="40" rx="0" fill="#e0f5f0" stroke="#97cfc6" stroke-width="1.3"/>
+  <path d="M606 204 v40" fill="none" stroke="#046b61" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M853 204 v40" fill="none" stroke="#046b61" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <text class="code" x="730" y="231" font-size="21" font-weight="600" text-anchor="middle" fill="#046b61">got != exp</text>
+  <text class="code" x="891" y="231" font-size="20" font-weight="600" text-anchor="middle" fill="#046b61">31</text>
+  <rect x="21" y="264" width="918" height="50" rx="8" fill="white" stroke="#cddce9" stroke-width="1.3"/>
+  <text x="34" y="296" font-size="19" font-weight="700" text-anchor="start" fill="#53458b">Editor</text>
+  <text x="181" y="295" font-size="17" font-weight="400" text-anchor="start" fill="#173651">UTF-16 units · 0-based</text>
+  <text class="code" x="460" y="296" font-size="20" font-weight="600" text-anchor="middle" fill="#53458b">5</text>
+  <text class="code" x="564" y="296" font-size="20" font-weight="600" text-anchor="middle" fill="#53458b">20</text>
+  <rect x="606" y="269" width="247" height="40" rx="0" fill="#efecfc" stroke="#c8c0e5" stroke-width="1.3"/>
+  <path d="M606 269 v40" fill="none" stroke="#53458b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M853 269 v40" fill="none" stroke="#53458b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <text class="code" x="730" y="296" font-size="21" font-weight="600" text-anchor="middle" fill="#53458b">got != exp</text>
+  <text class="code" x="891" y="296" font-size="20" font-weight="600" text-anchor="middle" fill="#53458b">30</text>
+  <path d="M607 332 v10 H852 v-10" fill="none" stroke="#475f77" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="730" y="368" font-size="17" font-weight="700" text-anchor="middle" fill="#173651">Length = 10</text>
+  <text x="31" y="354" font-size="18" font-weight="700" text-anchor="start" fill="#475f77">Include the start and exclude the end.</text>
+</svg>

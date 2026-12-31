@@ -2,6 +2,44 @@
 
 [English](EVALUATION.md) · [開発計画](PLAN.ja.md) · [規則票](rules/README.ja.md)
 
+<a name="guide-checks"></a>
+
+## 全 127 規則の掲載例を確認した結果
+
+2026-12-31 に [`311664d`](https://github.com/kurochan001/kirima-lint/tree/311664d5c7bab270b93756996c5854c45d525a8d)（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+
+| ビルド | 検出例 127 件 | 対照例 127 件 | 既存の CTest |
+|---|---|---|---|
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 112） | すべて指摘なし | 71 / 71 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 112） | すべて指摘なし | 71 / 71 合格 |
+
+両構成で延べ 508 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+
+### 追加 77 規則の評価資料
+
+最初の 50 規則に加えた 8 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。今回の掲載例の確認に、外部プロジェクトの再測定は含みません。
+
+[ビルド](../README.ja.md#ビルドと実行)後、追加 77 規則の掲載例を対象にした 8 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+
+```sh
+ctest --test-dir build -R '_guides$' --output-on-failure
+```
+
+| 評価に使った事例 | 追加規則数 | 対象と除外 |
+|---|---:|---|
+| [配列・式・制約・検証記述](#suite-pitfalls) | 11 | [検出条件](rules/README.ja.md#suite-pitfalls) |
+| [UVM 呼び出し・条件式](#uvm-contracts) | 7 | [検出条件](rules/README.ja.md#uvm-contracts) |
+| [前提条件・判定時点](#sva-formal) | 8 | [検出条件](rules/README.ja.md#sva-formal) |
+| [コードカバレッジと cover](#unr-coverage) | 9 | [検出条件](rules/README.ja.md#unr-coverage) |
+| [DDR 変異試験](#ddr) | 10 | [検出条件](rules/README.ja.md#ddr) |
+| [DMA・レジスタ・集計・DPI-C](#template) | 9 | [検出条件](rules/README.ja.md#template) |
+| [UVM の設定・応答・レジスタ・記録](#kirima-uvm) | 12 | [検出条件](rules/README.ja.md#kirima-uvm) |
+| [連続要求・観測・テスト終了・AMS 連携](#series-verification) | 11 | [検出条件](rules/README.ja.md#series-verification) |
+
+<a name="earlier-trials"></a>
+
+## 初期のプロジェクト評価と RTL レビュー
+
 **[追加した RTL 16 規則の評価](#rtl-review)**　公開 2 案件では指摘の増減はありませんでした。設計意図を明記した自作例では、要対応 18 箇所のうち 16 箇所を検出しました。
 
 **混在構成の反復測定**　[`0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626) で 2 案件を各 2 構成、12 回ずつ解析しました。48 回すべて解析を完了し、警告による `gate: fail` でした。同じ構成で指摘の識別子が変わった回はありません。[再現手順と測定値](#mixed-trials)
@@ -98,6 +136,8 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-revi
 ### 評価回路の 38 箇所
 
 表のリンクは[固定版の回路](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv)の行番号です。両トップで同じ結果になったため、同じ事例は 1 回だけ数えました。要対応例のない規則は 0 件、対照例への指摘も 0 件です。元の 2 案件における精度と見逃し件数は全 16 規則で未評価です。
+
+![要対応 18 箇所のうち検出 16、見逃し 2。意図した例外 4 箇所に指摘があり、対照 16 箇所は指摘なし。](images/rtl-review-sites.ja.svg)
 
 | 規則 | 設計上の確認点 | 要対応を検出 | 意図した例外に指摘 | 見逃し | 指摘なしの対照例 |
 |---|---|---:|---:|---:|---:|

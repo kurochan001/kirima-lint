@@ -17,6 +17,8 @@ The `gate` field records the policy decision. A run is `clean` only when analysi
 
 The [mixed report](../tests/editor/project/en/report.json) contains one known finding, one waived finding and one new warning. Resolving just the new warning leaves two findings, so `clean` stays `false`.
 
+![The run fails with one new, one known and one waived warning. Fixing the new warning passes the gate with two findings left. The clean flag becomes true when no findings remain.](images/gate-clean.svg)
+
 ## First review
 
 Run both commands from the project root with the same options. Each example returns 1 because it finds one warning.

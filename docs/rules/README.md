@@ -10,6 +10,8 @@ The [illustrated guide to all 127 rules (Japanese)](guide/README.md) pairs each 
 
 Version `0.1.0-dev` defines 127 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 116 checks can be selected individually, 49 for RTL and 67 for TB. See the [19 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+
 | Checks | Rule IDs | How to enable |
 |---|---|---|
 | [RTL](#rtl-defaults) | `KL-RTL-001`–`003` | Default in `rtl` |
@@ -46,6 +48,8 @@ In `mixed` mode, combine RTL and TB checks according to the [directory roles](..
 
 ## KL-RTL-001
 
+[Illustrated example and control (Japanese)](guide/KL-RTL-001.md)
+
 Highlight the part-select when it turns a signed integral value into the unsigned left operand of `>>>`. Retain the declaration and select locations. Merge `unsigned-arith-shift` for that operation. Exclude signed casts after selection and logical shifts. Keep only the compiler diagnostic if the original value is unsigned. With a low byte of 0x80, check whether 0x40 or 0xc0 is intended.
 
 ![Shifting an unsigned slice of 8'h80 gives 8'h40. Casting it to signed before shifting gives 8'hc0.](../images/signed-shift.svg)
@@ -54,15 +58,21 @@ Highlight the part-select when it turns a signed integral value into the unsigne
 
 ## KL-TB-001
 
+[Illustrated example and control (Japanese)](guide/KL-TB-001.md)
+
 Flag `!=` with a four-state integral operand when it forms the entire condition of an `if` directly calling `$error` or `$fatal` on true. Exclude two-state pairs, `!==` and combined conditions with unknown checks. Test both operands with `$isunknown` to reject all X/Z values. Consider `!==` to accept identical X/Z bits. Exclude direct enclosing branches that prove all four-state operands known. Do not infer this from a partial select or across intervening writes.
 
 An immediately preceding `if ($isunknown({got, exp})) return;` also establishes that both operands are known on fallthrough. An intervening statement, an assignment or increment in the condition, or a call with unknown effects invalidates the proof. In the [counterexample](../../tests/cases/guard_write.sv), a function writes X to `got` through a `ref` argument after the check, so the comparison is reported. User function purity remains unproven.
 
 ## KL-RAND-001
 
+[Illustrated example and control (Japanese)](guide/KL-RAND-001.md)
+
 Flag built-in `randomize()` calls in immediate assert conditions. Skipping expression evaluation can remove stimulus. Exclude checks on saved results and calls confined to action blocks. Distinguish retry from termination on failure.
 
 ## KL-RAND-002
+
+[Illustrated example and control (Japanese)](guide/KL-RAND-002.md)
 
 Flag inline equality constraints where both names resolve to the same member and shadow a same-named declaration at the call site. Keep both operands and both declarations. Merge paired `randomize-var-shadow` diagnostics. Exclude distinct references using `local::` and cases without an outer declaration. Recheck satisfiability after a change.
 
@@ -76,9 +86,9 @@ Mixed runs that select RTL also check output drivers per instance. The file cont
 
 `instances` records the elaborated paths the tool could identify. Widths before and after conversion distinguish port diagnostics at one source site. The original slang count (`slangCoalesceCount`) can differ from the number of paths including reused bodies. Some diagnostics lack information to recover every affected instance.
 
-- **KL-RTL-002 (09)** enriches `static-init-value` for integral variables in modules and active generate blocks when no driver beyond the initializer is found. Group the references by initializer and preserve the original diagnostics. Exclude constants, nets and procedural locals.
-- **KL-RTL-003 (08)** flags partially assigned values in `always @*` and `always @(*)` using slang's data-flow analysis. Exclude explicit clocks, assignments that cover all paths through defaults and `always_latch`.
-- **Opt-in synthesis policy.** Use `--profile rtl --synthesis portable` to flag procedural delays (`KL-SYNTH-001`), dynamic array or class allocations (`KL-SYNTH-002`) and common file operations (`KL-SYNTH-003`) directly inside RTL processes. This policy makes no blanket decision about event controls or memory initialization. It does not follow calls into tasks.
+- **[KL-RTL-002](guide/KL-RTL-002.md) (09)** enriches `static-init-value` for integral variables in modules and active generate blocks when no driver beyond the initializer is found. Group the references by initializer and preserve the original diagnostics. Exclude constants, nets and procedural locals.
+- **[KL-RTL-003](guide/KL-RTL-003.md) (08)** flags partially assigned values in `always @*` and `always @(*)` using slang's data-flow analysis. Exclude explicit clocks, assignments that cover all paths through defaults and `always_latch`.
+- **Opt-in synthesis policy.** Use `--profile rtl --synthesis portable` to flag procedural delays ([`KL-SYNTH-001`](guide/KL-SYNTH-001.md)), dynamic array or class allocations ([`KL-SYNTH-002`](guide/KL-SYNTH-002.md)) and common file operations ([`KL-SYNTH-003`](guide/KL-SYNTH-003.md)) directly inside RTL processes. This policy makes no blanket decision about event controls or memory initialization. It does not follow calls into tasks.
 
 ### Checked inputs
 
@@ -97,8 +107,8 @@ For two distinct simple names of equal width (1–32 bits), `KL-TB-001` shows op
 
 The `tb` profile uses slang's format parser for literal formats in `$display`, `$write`, `$fdisplay`, `$fwrite` and `$sformatf`. Both checks give advice for default widths and link to the original specifier including escapes and line continuations. For example, `%b` spelled as `\045\142` spans eight bytes. [Range tests](../../tests/test_editor.py) check both the argument and the format.
 
-- **KL-TB-002**  Passing an associative array's `exists()` directly to `%b` displays the full width of int. Consider `%0b` for one digit or specify an intended fixed width. Exclude user-defined methods with the same name and explicit one-bit casts.
-- **KL-TB-003**  Check padding when a conditional expression passed to `%s` gives unequal string literals a common packed width. Convert both branches to `string` to preserve lengths. Exclude equal lengths, constant selections and string-typed results.
+- **[KL-TB-002](guide/KL-TB-002.md)**  Passing an associative array's `exists()` directly to `%b` displays the full width of int. Consider `%0b` for one digit or specify an intended fixed width. Exclude user-defined methods with the same name and explicit one-bit casts.
+- **[KL-TB-003](guide/KL-TB-003.md)**  Check padding when a conditional expression passed to `%s` gives unequal string literals a common packed width. Convert both branches to `string` to preserve lengths. Exclude equal lengths, constant selections and string-typed results.
 
 <a name="rtl-options"></a>
 
@@ -108,17 +118,17 @@ For example, use `--profile rtl --check KL-RTL-004 --check KL-RTL-005`. These ch
 
 | Item | Option | Scope and exclusions |
 |---|---|---|
-| 10 | `--check KL-RTL-004` | Link declaration initializers on integral variables including outputs to drivers in `always_ff`, `always_comb` and `always_latch`. Retain compiler diagnostics for conflicts with continuous assignments |
-| 11 | `--check KL-RTL-005` | Reads of a target before a default assignment in a straight-line prefix of `always_comb`. Stop at branches and partial writes |
-| 12 | `--check KL-RTL-006` | An `always_comb` body consisting of an `if/else` with a one-bit four-state selector assigning two distinct signals to the same variable. Show an example for X |
+| 10 | [`--check KL-RTL-004`](guide/KL-RTL-004.md) | Link declaration initializers on integral variables including outputs to drivers in `always_ff`, `always_comb` and `always_latch`. Retain compiler diagnostics for conflicts with continuous assignments |
+| 11 | [`--check KL-RTL-005`](guide/KL-RTL-005.md) | Reads of a target before a default assignment in a straight-line prefix of `always_comb`. Stop at branches and partial writes |
+| 12 | [`--check KL-RTL-006`](guide/KL-RTL-006.md) | An `always_comb` body consisting of an `if/else` with a one-bit four-state selector assigning two distinct signals to the same variable. Show an example for X |
 | 13 | `--tidy NoCaseX` | Flag `casex`. Exclude normal `case` |
 | 14 | `--tidy AlwaysFFBlocking` | Blocking assignments inside `always_ff`. Exclude process-local temporaries |
-| 15 | `--check KL-RTL-007` | Report omitted kind and resolved kind once per explicit ANSI input header. Group subsequent inherited names |
-| 16 | `--check KL-RTL-008` | Opposite index directions in direct assignments of equal-width packed vectors. Exclude selects, matching directions and unpacked arrays |
-| 17 | `--check KL-RTL-009` | Concatenation assigned to a packed struct with matching total width and count but mismatched field boundaries. Exclude assignment patterns |
-| 18 | `--check KL-RTL-010` | Direct unsized integer literals in streaming concatenations. Ordinary concatenations use the default `unsized-concat` diagnostic. Exclude sized literals and `'0` |
+| 15 | [`--check KL-RTL-007`](guide/KL-RTL-007.md) | Report omitted kind and resolved kind once per explicit ANSI input header. Group subsequent inherited names |
+| 16 | [`--check KL-RTL-008`](guide/KL-RTL-008.md) | Opposite index directions in direct assignments of equal-width packed vectors. Exclude selects, matching directions and unpacked arrays |
+| 17 | [`--check KL-RTL-009`](guide/KL-RTL-009.md) | Concatenation assigned to a packed struct with matching total width and count but mismatched field boundaries. Exclude assignment patterns |
+| 18 | [`--check KL-RTL-010`](guide/KL-RTL-010.md) | Direct unsized integer literals in streaming concatenations. Ordinary concatenations use the default `unsized-concat` diagnostic. Exclude sized literals and `'0` |
 
-**KL-RTL-011 (optional comparison widths)**  Use `--check KL-RTL-011` for an explicitly sized unsigned literal implicitly extended to match the other operand in an equality, inequality or relational comparison. Exclude signed, unknown, unsized and explicitly cast values. A width difference alone does not establish a functional bug. See the [DDR control experiment](../EVALUATION.md).
+**[KL-RTL-011](guide/KL-RTL-011.md) (optional comparison widths)**  Use `--check KL-RTL-011` for an explicitly sized unsigned literal implicitly extended to match the other operand in an equality, inequality or relational comparison. Exclude signed, unknown, unsized and explicitly cast values. A width difference alone does not establish a functional bug. See the [DDR control experiment](../EVALUATION.md).
 
 <a name="rtl-quality"></a>
 
@@ -130,10 +140,10 @@ Each rule produces one advisory on the [example design](../../examples/rtl-quali
 
 | Rule | Highlight in the example | Review question |
 |---|---|---|
-| `KL-RTL-015` | `gated` in `posedge gated` | A rising `enable` while `clk` is high creates a rising edge without a clock transition. Would a clock enable or dedicated cell be appropriate? |
-| `KL-RTL-016` | `rst_n` in `posedge rst_n` | After a transition from 0 to 1, `if (!rst_n)` is false. Does the event match the intended reset polarity? |
+| [`KL-RTL-015`](guide/KL-RTL-015.md) | `gated` in `posedge gated` | A rising `enable` while `clk` is high creates a rising edge without a clock transition. Would a clock enable or dedicated cell be appropriate? |
+| [`KL-RTL-016`](guide/KL-RTL-016.md) | `rst_n` in `posedge rst_n` | After a transition from 0 to 1, `if (!rst_n)` is false. Does the event match the intended reset polarity? |
 | [`KL-RTL-017` (multi-bit CDC)](#cdc) | `stage` in `result <= stage` | What guarantees that `other_clk` captures all eight bits of the word written on `clk` together? |
-| `KL-RTL-018` | `stop` in `u_rx(stop, start, accept)` | The first two names reverse the formal order. If intentional, would `.start(stop), .stop(start)` make the wiring clearer? |
+| [`KL-RTL-018`](guide/KL-RTL-018.md) | `stop` in `u_rx(stop, start, accept)` | The first two names reverse the formal order. If intentional, would `.start(stop), .stop(start)` make the wiring clearer? |
 
 ### Detection boundaries and controls
 
@@ -154,15 +164,19 @@ A **clock domain crossing (CDC)** carries a signal from a circuit clocked by one
 
 | Rule | Structure | Review question |
 |---|---|---|
-| `KL-RTL-017` | Multi-bit CDC, direct bus transfer | Do all bits belong to the same word? |
-| `KL-RTL-019` | Single-source reconvergence | Can one synchronized output feed both uses? |
-| `KL-RTL-020` | Multi-source reconvergence | Is the condition still correct if one update arrives a cycle late? |
+| [`KL-RTL-017`](guide/KL-RTL-017.md) | Multi-bit CDC, direct bus transfer | Do all bits belong to the same word? |
+| [`KL-RTL-019`](guide/KL-RTL-019.md) | Single-source reconvergence | Can one synchronized output feed both uses? |
+| [`KL-RTL-020`](guide/KL-RTL-020.md) | Multi-source reconvergence | Is the condition still correct if one update arrives a cycle late? |
 
 Run the [CDC configuration](../../examples/cdc.toml) on the [example design](../../examples/cdc.sv) to see all three. Select a rule individually with an option such as `--check KL-RTL-019`.
 
 ```sh
 build/kirima-lint --config examples/cdc.toml examples/cdc.sv
 ```
+
+The lower two rows share the same `req → a1 → a2` path in the example. Trace the other path back to its source. It starts at `req` again for 019 and at a separate register, `ok`, for 020.
+
+![017 transfers an 8-bit bus directly. 019 merges two independent copies of req with XOR. 020 merges independently synchronized req and ok with AND.](../images/cdc-paths.svg)
 
 ### 017 · Directly sampling a bus
 
@@ -216,10 +230,10 @@ build/kirima-lint --config examples/cdc-stages.toml examples/cdc-stages.sv
 
 | Rule | Structure | Review question |
 |---|---|---|
-| `KL-RTL-021` | First-stage fanout | Could multiple FFs sample the first stage before it settles? Can the signal branch after a shared second stage? |
-| `KL-RTL-022` | Logic between stages | Can the operation move after synchronization to leave more time for the first stage to settle? |
-| `KL-RTL-023` | Opposite sampling edges | Is there enough time between the two edges given the clock duty cycle? |
-| `KL-RTL-024` | Logic just before the first stage | Could unequal arrival times produce a pulse? Can the source register the result? |
+| [`KL-RTL-021`](guide/KL-RTL-021.md) | First-stage fanout | Could multiple FFs sample the first stage before it settles? Can the signal branch after a shared second stage? |
+| [`KL-RTL-022`](guide/KL-RTL-022.md) | Logic between stages | Can the operation move after synchronization to leave more time for the first stage to settle? |
+| [`KL-RTL-023`](guide/KL-RTL-023.md) | Opposite sampling edges | Is there enough time between the two edges given the clock duty cycle? |
+| [`KL-RTL-024`](guide/KL-RTL-024.md) | Logic just before the first stage | Could unequal arrival times produce a pulse? Can the source register the result? |
 
 **021** has a single receiving first stage. In the `019` diagram, the signal branches earlier and feeds two first stages. Here the rule reports once per first stage driving multiple registers directly on the same edge, regardless of whether those outputs reconverge.
 
@@ -264,12 +278,12 @@ build/kirima-lint --config examples/rtl-behavior.toml examples/rtl-behavior.sv
 
 | Rule | What to check in the example | Detection and controls |
 |---|---|---|
-| `KL-RTL-025` | `q <= e;` follows `q <= d;`, so the last value comes from `e` | Repeated whole-variable nonblocking writes in a straight-line clocked block. Stops at a branch, partial write or delay. |
-| `KL-RTL-026` | The asynchronous branch loads a potentially changing value with `r <= seed;` | A matching asynchronous edge and guard load a distinct signal into the same target as the normal branch. Excludes constant resets, synchronous resets and self-holds. |
-| `KL-RTL-027` | A change in `e` alone cannot wake `always @(sel or d)` | Compares a level-sensitive list against a blocking assignment or an `if/else` writing the same target. Skips edges, `@*`, calls and triggers unrelated to all reads. |
-| `KL-RTL-028` | For `flags = 8'h01`, `if (~flags)` is true and `if (!flags)` is false | The entire `if` condition is a bitwise complement of a multi-bit signal. Excludes one-bit inputs, logical negation and explicit comparisons. |
-| `KL-RTL-029` | `if (d == 1'bx)` cannot confirm that `d` is X | The entire `if` condition compares a signal against an X/Z literal with `==` or `!=`. Consider `===` for an exact match or `$isunknown` to detect any unknown bit. |
-| `KL-RTL-030` | The two-bit index in `flags[index]` cannot select positions 4 through 7 | Checks a packed vector with lowest index 0 and a simple unsigned index signal. Excludes constants, signed indices, computed expressions and sufficient widths. Partial use may be deliberate. |
+| [`KL-RTL-025`](guide/KL-RTL-025.md) | `q <= e;` follows `q <= d;`, so the last value comes from `e` | Repeated whole-variable nonblocking writes in a straight-line clocked block. Stops at a branch, partial write or delay. |
+| [`KL-RTL-026`](guide/KL-RTL-026.md) | The asynchronous branch loads a potentially changing value with `r <= seed;` | A matching asynchronous edge and guard load a distinct signal into the same target as the normal branch. Excludes constant resets, synchronous resets and self-holds. |
+| [`KL-RTL-027`](guide/KL-RTL-027.md) | A change in `e` alone cannot wake `always @(sel or d)` | Compares a level-sensitive list against a blocking assignment or an `if/else` writing the same target. Skips edges, `@*`, calls and triggers unrelated to all reads. |
+| [`KL-RTL-028`](guide/KL-RTL-028.md) | For `flags = 8'h01`, `if (~flags)` is true and `if (!flags)` is false | The entire `if` condition is a bitwise complement of a multi-bit signal. Excludes one-bit inputs, logical negation and explicit comparisons. |
+| [`KL-RTL-029`](guide/KL-RTL-029.md) | `if (d == 1'bx)` cannot confirm that `d` is X | The entire `if` condition compares a signal against an X/Z literal with `==` or `!=`. Consider `===` for an exact match or `$isunknown` to detect any unknown bit. |
+| [`KL-RTL-030`](guide/KL-RTL-030.md) | The two-bit index in `flags[index]` cannot select positions 4 through 7 | Checks a packed vector with lowest index 0 and a simple unsigned index signal. Excludes constants, signed indices, computed expressions and sufficient widths. Partial use may be deliberate. |
 
 See the [regression tests](../../tests/test_rtl_behavior.py) for triggers and controls. Relevant [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) clauses are 4.6 and 10.4.2 (update order), 9.2.2.4 and 9.4.2 (sequential logic and events), 11.4, 11.5.1 and 12.4 (operators, bit selection and conditions). For synchronizer design background see [Clock Domain Crossings in the FPGA World](https://research.ssl.berkeley.edu/~teq/research/Clock%20Domain%20Crossings%20in%20the%20FPGA%20World.pdf#page=6).
 
@@ -281,12 +295,12 @@ Use `--profile tb --check KL-TB-004` and the IDs below. These advisories flag st
 
 | Item | ID | Scope and exclusions |
 |---|---|---|
-| 21 | `KL-TB-004` | Direct calls from separate branches of one `fork` to a static module task with arguments. Exclude argument-free tasks, automatic tasks, sequential calls and class methods |
-| 22 | `KL-TB-005` | Non-virtual call on an automatic base handle initialized from an immediate subclass. Show both the hidden method and the resolved target |
-| 23 | `KL-TB-006` | Member use through an uninitialized automatic local with `unassigned-variable` from flow analysis. Exclude module variables assignable from outside |
-| 24 | `KL-TB-007` | An X/Z literal on the left of `==?` or `!=?` and a named signal or argument on the right. Exclude right-hand wildcard patterns |
-| 25 | `KL-TB-008` | An effective time scale changes for the same delay in a second source order. Supply the file list described below |
-| 26–27 | `KL-TB-009` | Simple hierarchical `force` across module boundaries. Show the resolved target and whether the prefix matches the enclosing module name. Exclude local targets and avoid suggesting prefix removal |
+| 21 | [`KL-TB-004`](guide/KL-TB-004.md) | Direct calls from separate branches of one `fork` to a static module task with arguments. Exclude argument-free tasks, automatic tasks, sequential calls and class methods |
+| 22 | [`KL-TB-005`](guide/KL-TB-005.md) | Non-virtual call on an automatic base handle initialized from an immediate subclass. Show both the hidden method and the resolved target |
+| 23 | [`KL-TB-006`](guide/KL-TB-006.md) | Member use through an uninitialized automatic local with `unassigned-variable` from flow analysis. Exclude module variables assignable from outside |
+| 24 | [`KL-TB-007`](guide/KL-TB-007.md) | An X/Z literal on the left of `==?` or `!=?` and a named signal or argument on the right. Exclude right-hand wildcard patterns |
+| 25 | [`KL-TB-008`](guide/KL-TB-008.md) | An effective time scale changes for the same delay in a second source order. Supply the file list described below |
+| 26–27 | [`KL-TB-009`](guide/KL-TB-009.md) | Simple hierarchical `force` across module boundaries. Show the resolved target and whether the prefix matches the enclosing module name. Exclude local targets and avoid suggesting prefix removal |
 
 <a name="time-order"></a>
 
@@ -307,8 +321,8 @@ build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alte
 
 Use `--profile tb --check KL-UVM-001 --check KL-UVM-002`. These checks resolve the declaring package, class, method, arguments and one-bit return type. A bare call groups the original `unused-result` into one warning. An explicit `void'` cast triggers advice. Branches, assignments and results passed to another function are excluded.
 
-- **KL-UVM-001**  For a discarded `uvm_pkg::uvm_config_db#(T)::get` result, check whether the configuration is mandatory and how a missing setting is handled.
-- **KL-UVM-002**  For a discarded `uvm_pkg::uvm_object::compare` result, check how a mismatch reaches the test verdict, including custom reporting. The check cannot establish runtime comparison counts or actual misses.
+- **[KL-UVM-001](guide/KL-UVM-001.md)**  For a discarded `uvm_pkg::uvm_config_db#(T)::get` result, check whether the configuration is mandatory and how a missing setting is handled.
+- **[KL-UVM-002](guide/KL-UVM-002.md)**  For a discarded `uvm_pkg::uvm_object::compare` result, check how a mismatch reaches the test verdict, including custom reporting. The check cannot establish runtime comparison counts or actual misses.
 
 In addition to [tests with stand-in declarations](../../tests/test_uvm.py), both checks ran against Accellera UVM 2020.3.2 with bare calls, explicit discards and conditional checks. The [two pinned projects](../EVALUATION.md) produced no additional project findings and one advisory each for an explicit discard in the external `uvm_sequencer_base.svh`. Whether the setting is mandatory remains open.
 
@@ -318,8 +332,8 @@ In addition to [tests with stand-in declarations](../../tests/test_uvm.py), both
 
 Use `--profile tb --check KL-SVA-001 --check KL-SVA-002`. Both checks cover `assert property` with one explicit positive or negative clock edge. Inferred clocks, event guards, `disable iff` and complex sequences remain unclassified.
 
-- **KL-SVA-001**  For `$past(signal)` or `$past(signal, N)` directly in a simple comparison, show the clock, signal and depth. Check history and initial values for the first N samples. Exclude implications, gated samples and explicit clock overrides.
-- **KL-SVA-002**  When a simple `|->` or `|=>` antecedent is constant true, confirm whether every event should require the consequent. Reuse `seq-no-match` for constant false sequences. Evaluation counts and actual vacuous passes require runtime evidence.
+- **[KL-SVA-001](guide/KL-SVA-001.md)**  For `$past(signal)` or `$past(signal, N)` directly in a simple comparison, show the clock, signal and depth. Check history and initial values for the first N samples. Exclude implications, gated samples and explicit clock overrides.
+- **[KL-SVA-002](guide/KL-SVA-002.md)**  When a simple `|->` or `|=>` antecedent is constant true, confirm whether every event should require the consequent. Reuse `seq-no-match` for constant false sequences. Evaluation counts and actual vacuous passes require runtime evidence.
 
 The [tests](../../tests/test_sva.py) exercise these limits. There were no additional findings on the [two pinned projects](../EVALUATION.md). Statements outside this scope remain unevaluated.
 
@@ -327,7 +341,7 @@ The [tests](../../tests/test_sva.py) exercise these limits. There were no additi
 
 ## Seed sensitivity in coverage (opt-in)
 
-Use `--profile tb --check KL-COV-001` for a subset of [item 28](../PITFALLS.md). For a module-level covergroup without an event or arguments, this check resolves a cross to explicit coverpoints on distinct variables. It gives advice only when every axis meets these conditions.
+Use [`--profile tb --check KL-COV-001`](guide/KL-COV-001.md) for a subset of [item 28](../PITFALLS.md). For a module-level covergroup without an event or arguments, this check resolves a cross to explicit coverpoints on distinct variables. It gives advice only when every axis meets these conditions.
 
 - The variable is a simple module bit vector without an initializer.
 - A single blocking assignment in an `initial` process drives the whole variable directly from a no-argument `$urandom` or a `$urandom_range` with distinct integer literal bounds.
@@ -548,7 +562,7 @@ All checks are opt-in advice. For example, use `--profile tb --check KL-SVA-014`
 
 ## Same-edge transfers (experimental, disabled by default)
 
-`--profile rtl --check KL-RTL-012` checks distinct processes in one module triggered by the same edge of the same one-bit clock. It advises when a blocking writer updates the variable that another process reads into a different variable. Each process must contain a single unconditional whole-variable transfer of equal width with a single resolved driver per target.
+[`--profile rtl --check KL-RTL-012`](guide/KL-RTL-012.md) checks distinct processes in one module triggered by the same edge of the same one-bit clock. It advises when a blocking writer updates the variable that another process reads into a different variable. Each process must contain a single unconditional whole-variable transfer of equal width with a single resolved driver per target.
 
 In the [example](../../tests/cases/transfer.sv), let the old `stage` be 0 and `d` be 1. Depending on which process runs first, the scheduled value of `q` can be 0 or 1. See [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/), clause 4.7. For a pipeline that reads the prior value, consider a nonblocking write. Check latency and effects on other reads in the same time slot.
 
@@ -556,18 +570,18 @@ The [controls](../../tests/test_sequential.py) include opposite edges, different
 
 ## Partial asynchronous reset (experimental, off by default)
 
-`--profile rtl --check KL-RTL-013` flags each register assigned only in the normal branch when the asynchronous reset branch of an `always_ff` writes a nonempty subset of the same registers. The [example](../../tests/cases/reset.sv) clears only `valid`. Omitting a data reset may be intentional if downstream logic ignores `q` until `valid` is asserted. The check never inserts assignments.
+[`--profile rtl --check KL-RTL-013`](guide/KL-RTL-013.md) flags each register assigned only in the normal branch when the asynchronous reset branch of an `always_ff` writes a nonempty subset of the same registers. The [example](../../tests/cases/reset.sv) clears only `valid`. Omitting a data reset may be intentional if downstream logic ignores `q` until `valid` is asserted. The check never inserts assignments.
 
 The clock and reset must be distinct one-bit signals. The top-level `if` must match the reset edge (`rst`, `!rst_n` or `~rst_n`). Both branches must use whole-variable nonblocking assignments driven by this process alone, with known constant reset values. Nested conditions, initialized targets, part selects, synchronous resets and downstream usage are outside the model. See the [controls](../../tests/test_sequential.py) and [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) §9.2.2.4. Resetting every register is a design decision.
 
 ## Early return before dropping an objection (experimental, off by default)
 
-`--profile tb --check KL-UVM-003` checks a three-statement `run_phase` in a subclass of `uvm_pkg::uvm_component`. It marks the `return` in `phase.raise_objection(this);`, `if (stop_now) return;`, `phase.drop_objection(this);`. In the [example](../../tests/cases/objection.sv), check who drops the objection when `stop_now` is true. If the caller owns the entire lifetime, consider returning before the raise or dropping before the return.
+[`--profile tb --check KL-UVM-003`](guide/KL-UVM-003.md) checks a three-statement `run_phase` in a subclass of `uvm_pkg::uvm_component`. It marks the `return` in `phase.raise_objection(this);`, `if (stop_now) return;`, `phase.drop_objection(this);`. In the [example](../../tests/cases/objection.sv), check who drops the objection when `stop_now` is true. If the caller owns the entire lifetime, consider returning before the raise or dropping before the return.
 
 Both calls must use the same `uvm_phase` formal argument, a default description and the default count of one. The guard must read a mutable one-bit member of the current instance directly. Other objects, phases, wrappers, nested branches, parallel processes and releases in other methods are outside the model. Reachability and runtime hangs remain unproven. In addition to the [controls](../../tests/test_objection.py), the positive case was checked against the actual declarations in Accellera UVM 2020.3.2 `uvm_phase.svh` and `uvm_component.svh`.
 
 ## Reading before a write after a conditional (experimental, off by default)
 
-`--profile rtl --check KL-RTL-014` checks an `always_comb` starting with a conditional assignment without an `else`, followed by an unconditional write to the same variable. In the [example](../../tests/cases/conditional.sv), `en` at 0 skips `y = d`. Then `y = y ^ mask` reads the RHS before updating the LHS. The finding points to the first read and links the condition, skipped assignment and first write on that path. When considering a default of zero, check whether the mask should apply to that default.
+[`--profile rtl --check KL-RTL-014`](guide/KL-RTL-014.md) checks an `always_comb` starting with a conditional assignment without an `else`, followed by an unconditional write to the same variable. In the [example](../../tests/cases/conditional.sv), `en` at 0 skips `y = d`. Then `y = y ^ mask` reads the RHS before updating the LHS. The finding points to the first read and links the condition, skipped assignment and first write on that path. When considering a default of zero, check whether the mask should apply to that default.
 
 The check follows a simple one-bit guard and blocking assignments to whole variables. Supported right-hand sides use names, integer literals and bitwise operations. Earlier defaults, additional branches, calls and partial assignments are outside this model. If there is no subsequent write, the original latch diagnostic remains. Reachability of the zero branch and actual failures remain unproven. See the [controls](../../tests/test_optional.py) and [matrix](../../tests/test_paths.py).

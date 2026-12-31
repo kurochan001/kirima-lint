@@ -2,7 +2,7 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Development build `0.1.0-dev` · 2026-12-31 · [Project measurements at `0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626)**
+**Development build `0.1.0-dev` · 2026-12-31 · Guide examples verified at [`311664d`](https://github.com/kurochan001/kirima-lint/tree/311664d5c7bab270b93756996c5854c45d525a8d)**
 
 kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and SystemVerilog verification code. It flags code that compiles but may behave differently from what the author intended. See the [build instructions](../README.md) and [rule specifications](rules/README.md).
 
@@ -10,11 +10,15 @@ kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and Syst
 
 ## Current implementation and next checks
 
+The [127 rules](rules/README.md#rule-index) include eight defaults, 116 individually selectable checks and three synthesis checks. See the [19 configurations](CONFIG.md#check-sets) and [example validation results](EVALUATION.md#guide-checks).
+
+**RTL follow-up**　[Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) tracks the two misses from [the completed review in #1](https://github.com/kurochan001/kirima-lint/issues/1). The proposed extensions cover [bus transfers in multi-assignment blocks](rules/guide/KL-RTL-017.md) and [reconvergence after masking](rules/guide/KL-RTL-020.md). Both patterns remain outside current detection.
+
 | Phase | Available in this repository | Next checks |
 |---|---|---|
 | P0–P3 | [Eight default rules across profiles and an optional synthesis policy](rules/README.md#rule-index), [11 priority decisions](PITFALLS.md), [reproducible settings](CONFIG.md), [known debt and time-limited waivers](POLICY.md) | Check CI on each OS and review entries created before the fingerprint changes for a trial release |
 | P1–P5 editor integration | [Bilingual fixtures and previews](EDITOR.md), [720 cases comparing editor and SARIF ranges](SARIF.md) | Run the [shared VS Code checks](#vscode-plan) for highlighting, declaration links, cancellation and rechecking in the editor |
-| P4 | Opt-in UVM, SVA and coverage checks, [two reproducible public project trials](EVALUATION.md) | Both analyses completed and failed the gate on existing warnings. Review outstanding findings by rule. Defer item 29 until there is evidence for a specific environment |
+| P4 | Dedicated UVM, SVA, coverage and AMS checks and [evaluation notes](EVALUATION.md#guide-checks) | Measure precision separately for pinned projects and labelled examples. Keep version-specific advice optional and defer a general rule for pitfall 29. |
 | P5–P6 | [Pre-regression lint gate](GATE.md) and [single-finding review](REVIEW.md) | Verify consumption by regress and kirima-db and evaluate proposed changes on independent cases |
 | P7 | Four experiments on process transfers, resets, reads before assignment and objections | Keep these disabled by default and assess accuracy on naturally occurring findings |
 

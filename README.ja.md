@@ -70,6 +70,18 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
 
 既定の時間単位と精度は `--timescale 1ns/1ps` で指定できます。`--external-dir vendor` を指定すると、外部の指摘を JSON の `scope` と `counts` で分けます。警告・エラーは合否にも反映されます。
 
+### 127 規則から検査を選ぶ
+
+| 対象 | 既定 | 個別に選択 | 合成方針 | 合計 |
+|---|---:|---:|---:|---:|
+| 設計 `rtl` | 3 | 49 | 3 | 55 |
+| 検証 `tb` | 5 | 67 | 0 | 72 |
+| 両方の合計 | 8 | 116 | 3 | **127** |
+
+[規則 ID と検出例](docs/rules/guide/README.md)から必要な検査を選びます。複数の検査をまとめて試すには、[用途別の設定例 19 件](docs/CONFIG.ja.md#check-sets)を使えます。`mixed` ではディレクトリごとに役割を指定します。`KL-TB-008` のファイル順比較は `tb` 専用です。
+
+各欄は kirima-lint 独自の規則数です。slang の共通診断と slang-tidy の検査は集計に含みません。
+
 ### 検査を追加する
 
 既定の検査に加えて、次のオプションを指定できます。`--check` と `--tidy` は繰り返し指定できます。

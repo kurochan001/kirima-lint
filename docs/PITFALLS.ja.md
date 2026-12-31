@@ -2,7 +2,7 @@
 
 [English](PITFALLS.md) · [開発計画](PLAN.ja.md) · [README](../README.ja.md)
 
-**開発版 `0.1.0-dev` · 2026-12-30**　[最初の 4 規則](PLAN.ja.md#2-最初に試す四つの診断)に関連する 29 項目を整理しました。番号はこの文書の事例に対応します。検出条件と例外は[規則一覧](rules/README.ja.md#rule-index)を参照してください。
+**開発版 `0.1.0-dev` · 2026-12-31**　この文書の 01〜29 は[最初の 4 規則](PLAN.ja.md#2-最初に試す四つの診断)に関連する事例番号です。現行の [127 規則の図解](rules/guide/README.md#families)や[設定例 19 件](CONFIG.ja.md#check-sets)から、後から追加した検査も選べます。
 
 ## どの検査を使うか
 

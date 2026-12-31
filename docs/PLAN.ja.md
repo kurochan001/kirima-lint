@@ -2,7 +2,7 @@
 
 [English](PLAN.md) · [README](../README.ja.md)
 
-**開発版 `0.1.0-dev` · 2026-12-31 · [公開案件の測定に使った版 `0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626)**
+**開発版 `0.1.0-dev` · 2026-12-31 · 掲載例の確認版 [`311664d`](https://github.com/kurochan001/kirima-lint/tree/311664d5c7bab270b93756996c5854c45d525a8d)**
 
 kirima-lint は合成用の Verilog / SystemVerilog RTL と検証用 SystemVerilog を検査します。コンパイルが通っても設計やテストの意図と食い違う記述を、実行前に指摘します。[ビルドと実行](../README.ja.md)と[規則票](rules/README.ja.md)に実装範囲をまとめています。
 
@@ -10,11 +10,15 @@ kirima-lint は合成用の Verilog / SystemVerilog RTL と検証用 SystemVeril
 
 ## 現在地と次の確認
 
+[全 127 規則](rules/guide/README.md#families)の内訳は既定 8 件、選択式 116 件、合成方針 3 件です。[設定例 19 件](CONFIG.ja.md#check-sets)と[掲載例の再現結果](EVALUATION.ja.md#guide-checks)を確認できます。
+
+**次の RTL 検討項目**　[評価を完了した Issue #1](https://github.com/kurochan001/kirima-lint/issues/1) で見逃した 2 形式を [Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) で追跡しています。対象は[同一ブロックで別の値も更新するバス転送](rules/guide/KL-RTL-017.md)と[マスクを通した後の再収束](rules/guide/KL-RTL-020.md)です。検出範囲の拡張は未実装です。
+
 | 段階 | このリポジトリで試せるもの | 次の確認 |
 |---|---|---|
 | P0〜P3 | [既定の 8 規則と合成方針](rules/README.ja.md#rule-index)、[優先 11 項目の判定](PITFALLS.ja.md)、[構成の固定](CONFIG.ja.md)、[既知の指摘と期限付き除外](POLICY.ja.md) | 試用版に向けて各 OS の CI と、識別子変更前に作成した登録の対応を確認 |
 | P1〜P5 のエディター連携 | [日英の保存例とプレビュー](EDITOR.ja.md)、[SARIF とエディターの位置を比較する 720 ケース](SARIF.ja.md) | [VS Code との共通試験](#vscode-plan)で実際の強調表示、宣言への移動、修正の取消と再検査を確認 |
-| P4 | UVM・SVA・カバレッジの選択式検査、[公開 2 案件の再現試験](EVALUATION.ja.md) | 両方とも解析完了、既存の警告で不合格。未判定の指摘を規則ごとに確認。検査計画 29 は環境ごとの裏付けが得られるまで保留 |
+| P4 | UVM・SVA・カバレッジ・AMS の用途別検査、[評価資料](EVALUATION.ja.md#guide-checks) | 固定した案件と自作例の結果を分けて精度を確認。対象版に依存する助言は個別に選択し、検査計画 29 の汎用化は保留 |
 | P5〜P6 | [回帰試験前の lint 判定](GATE.ja.md)、[1 件ごとのレビュー](REVIEW.ja.md) | regress と kirima-db での取り込み、独立した事例での修正候補の評価 |
 | P7 | 複数プロセス間の受け渡し、リセット、代入前の読み出し、objection の実験規則 4 件 | 既定では無効。自然に発生した指摘で検出精度を評価 |
 

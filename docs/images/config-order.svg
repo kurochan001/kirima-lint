@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" role="img" aria-labelledby="title desc"
+     width="960" height="379" viewBox="0 0 960 379">
+  <title id="title">Configuration order and CLI precedence</title>
+  <desc id="desc">Process flags, fileLists, sources and CLI arguments in that order. The resulting top is new_top and sources are a.sv, b.sv, c.sv.</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }
+    .code { font-family: Menlo, Consolas, "Liberation Mono", monospace }
+  </style>
+  <rect x="1" y="1" width="958" height="377" rx="15" fill="#f8fbfe" stroke="#cddce9" stroke-width="1.3"/>
+  <text x="28" y="40" font-size="24" font-weight="700" text-anchor="start" fill="#173651">Configuration order and CLI precedence</text>
+  <text class="code" x="932" y="38" font-size="16" font-weight="700" text-anchor="end" fill="#18558d">--config</text>
+  <text x="29" y="71" font-size="18" font-weight="400" text-anchor="start" fill="#475f77">Reordering the TOML keys does not reorder the input files.</text>
+  <rect x="25" y="103" width="210" height="127" rx="10" fill="#ffffff" stroke="#a8c9eb" stroke-width="1.3"/>
+  <circle cx="49" cy="128" r="14" fill="#18558d"/>
+  <text x="49" y="134" font-size="17" font-weight="700" text-anchor="middle" fill="white">1</text>
+  <text x="72" y="134" font-size="18" font-weight="700" text-anchor="start" fill="#18558d">TOML flags</text>
+  <text class="code" x="130" y="174" font-size="18" font-weight="600" text-anchor="middle" fill="#173651">top = "old_top"</text>
+  <text x="130" y="207" font-size="17" font-weight="400" text-anchor="middle" fill="#475f77">Initial settings</text>
+  <path d="M237 166 H253 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="257" y="103" width="210" height="127" rx="10" fill="#ffffff" stroke="#a8c9eb" stroke-width="1.3"/>
+  <circle cx="281" cy="128" r="14" fill="#18558d"/>
+  <text x="281" y="134" font-size="17" font-weight="700" text-anchor="middle" fill="white">2</text>
+  <text x="304" y="134" font-size="18" font-weight="700" text-anchor="start" fill="#18558d">fileLists</text>
+  <text class="code" x="362" y="174" font-size="18" font-weight="600" text-anchor="middle" fill="#173651">files.f</text>
+  <text x="362" y="207" font-size="17" font-weight="400" text-anchor="middle" fill="#475f77">Expands to a.sv</text>
+  <path d="M469 166 H485 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="489" y="103" width="210" height="127" rx="10" fill="#ffffff" stroke="#a8c9eb" stroke-width="1.3"/>
+  <circle cx="513" cy="128" r="14" fill="#18558d"/>
+  <text x="513" y="134" font-size="17" font-weight="700" text-anchor="middle" fill="white">3</text>
+  <text x="536" y="134" font-size="18" font-weight="700" text-anchor="start" fill="#18558d">sources</text>
+  <text class="code" x="594" y="174" font-size="18" font-weight="600" text-anchor="middle" fill="#173651">["b.sv"]</text>
+  <text x="594" y="207" font-size="17" font-weight="400" text-anchor="middle" fill="#475f77">Append after list</text>
+  <path d="M701 166 H717 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="721" y="103" width="210" height="127" rx="10" fill="#ffffff" stroke="#97cfc6" stroke-width="1.3"/>
+  <circle cx="745" cy="128" r="14" fill="#046b61"/>
+  <text x="745" y="134" font-size="17" font-weight="700" text-anchor="middle" fill="white">4</text>
+  <text x="768" y="134" font-size="18" font-weight="700" text-anchor="start" fill="#046b61">CLI arguments</text>
+  <text class="code" x="826" y="174" font-size="18" font-weight="600" text-anchor="middle" fill="#173651">--top new_top</text>
+  <text class="code" x="826" y="207" font-size="17" font-weight="400" text-anchor="middle" fill="#475f77">+ c.sv</text>
+  <path d="M130 230 V246 H826 V230 M362 230 V246 M594 230 V246 M478 246 V263 m-5 -7 5 7 5 -7" fill="none" stroke="#475f77" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="25" y="272" width="414" height="83" rx="10" fill="#e0f5f0" stroke="#97cfc6" stroke-width="1.3"/>
+  <rect x="453" y="272" width="478" height="83" rx="10" fill="#e6f1fd" stroke="#a8c9eb" stroke-width="1.3"/>
+  <text x="42" y="301" font-size="17" font-weight="700" text-anchor="start" fill="#046b61">Override</text>
+  <text class="code" x="232" y="334" font-size="20" font-weight="600" text-anchor="middle" fill="#046b61">top = "new_top"</text>
+  <text x="471" y="301" font-size="17" font-weight="700" text-anchor="start" fill="#18558d">Append in order</text>
+  <text class="code" x="546" y="334" font-size="20" font-weight="600" text-anchor="middle" fill="#18558d">a.sv</text>
+  <text class="code" x="692" y="334" font-size="20" font-weight="600" text-anchor="middle" fill="#18558d">b.sv</text>
+  <text class="code" x="838" y="334" font-size="20" font-weight="600" text-anchor="middle" fill="#18558d">c.sv</text>
+  <path d="M592 327 H641 m-8 -5 8 5 -8 5" fill="none" stroke="#18558d" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M738 327 H787 m-8 -5 8 5 -8 5" fill="none" stroke="#18558d" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

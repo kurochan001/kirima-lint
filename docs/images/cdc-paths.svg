@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" role="img" aria-labelledby="title desc"
+     width="960" height="484" viewBox="0 0 960 484">
+  <title id="title">One bus crossing and two forms of reconvergence</title>
+  <desc id="desc">017 transfers an 8-bit bus directly. 019 merges two independent copies of req with XOR. 020 merges independently synchronized req and ok with AND.</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }
+    .code { font-family: Menlo, Consolas, "Liberation Mono", monospace }
+  </style>
+  <rect x="1" y="1" width="958" height="482" rx="15" fill="#f8fbfe" stroke="#cddce9" stroke-width="1.3"/>
+  <text x="28" y="40" font-size="24" font-weight="700" text-anchor="start" fill="#173651">One bus crossing and two forms of reconvergence</text>
+  <text class="code" x="932" y="38" font-size="16" font-weight="700" text-anchor="end" fill="#18558d">examples/cdc.sv</text>
+  <text x="29" y="71" font-size="18" font-weight="400" text-anchor="start" fill="#475f77">Count source registers and independent sampling paths at the destination.</text>
+  <rect x="216" y="94" width="189" height="332" rx="9" fill="#eaf2fd" stroke="none" stroke-width="1.3"/>
+  <rect x="422" y="94" width="512" height="332" rx="9" fill="#e9f6f4" stroke="none" stroke-width="1.3"/>
+  <path d="M413 96 V425" fill="none" stroke="#475f77" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 6"/>
+  <text class="code" x="308" y="121" font-size="18" font-weight="600" text-anchor="middle" fill="#18558d">src_clk</text>
+  <text class="code" x="663" y="121" font-size="18" font-weight="600" text-anchor="middle" fill="#046b61">dst_clk</text>
+  <path d="M28 203 H927" fill="none" stroke="#cddce9" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28 312 H927" fill="none" stroke="#cddce9" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="30" y="156" font-size="19" font-weight="700" text-anchor="start" fill="#18558d">KL-RTL-017</text>
+  <text x="30" y="182" font-size="17" font-weight="700" text-anchor="start" fill="#173651">Direct bus transfer</text>
+  <rect x="239.0" y="143" width="138" height="38" rx="6" fill="white" stroke="#18558d" stroke-width="1.6"/>
+  <path d="M239.0 165 l7 6 -7 6" fill="none" stroke="#18558d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="311" y="168" font-size="17" font-weight="600" text-anchor="middle" fill="#18558d">word_in</text>
+  <path d="M378 162 H701 m-9 -6 9 6 -9 6" fill="none" stroke="#18558d" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M522 173 L538 151" fill="none" stroke="#18558d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="565" y="151" font-size="16" font-weight="600" text-anchor="middle" fill="#18558d">8 bit</text>
+  <rect x="714.0" y="143" width="182" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M714.0 165 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="808" y="168" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">word_out</text>
+  <text class="code" x="30" y="251" font-size="19" font-weight="700" text-anchor="start" fill="#18558d">KL-RTL-019</text>
+  <text x="30" y="277" font-size="15.4" font-weight="700" text-anchor="start" fill="#173651">One source, two paths</text>
+  <rect x="245.5" y="238" width="99" height="38" rx="6" fill="white" stroke="#18558d" stroke-width="1.6"/>
+  <path d="M245.5 260 l7 6 -7 6" fill="none" stroke="#18558d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="298" y="263" font-size="17" font-weight="600" text-anchor="middle" fill="#18558d">req</text>
+  <path d="M345 257 H374 V233 M374 257 V281" fill="none" stroke="#475f77" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="374" cy="257" r="4.5" fill="#475f77"/>
+  <path d="M374 233 H452 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="459.0" y="214" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M459.0 236 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="503" y="239" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">a1</text>
+  <path d="M543 233 H580 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="587.0" y="214" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M587.0 236 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="631" y="239" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">a2</text>
+  <path d="M670 233 H711 V245 H736 m-7 -5 7 5 -7 5" fill="none" stroke="#475f77" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M374 281 H452 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="459.0" y="262" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M459.0 284 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="503" y="287" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">b1</text>
+  <path d="M543 281 H580 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="587.0" y="262" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M587.0 284 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="631" y="287" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">b2</text>
+  <path d="M670 281 H711 V269 H736 m-7 -5 7 5 -7 5" fill="none" stroke="#475f77" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="743" y="226" width="160" height="62" rx="10" fill="#fff1d8" stroke="#edc681" stroke-width="1.3"/>
+  <text class="code" x="823" y="253" font-size="18" font-weight="600" text-anchor="middle" fill="#8b4a0c">^   XOR</text>
+  <text class="code" x="823" y="276" font-size="16" font-weight="600" text-anchor="middle" fill="#8b4a0c">disagree</text>
+  <text class="code" x="30" y="361" font-size="19" font-weight="700" text-anchor="start" fill="#18558d">KL-RTL-020</text>
+  <text x="30" y="387" font-size="17" font-weight="700" text-anchor="start" fill="#173651">Two sources</text>
+  <rect x="245.5" y="324" width="99" height="38" rx="6" fill="white" stroke="#18558d" stroke-width="1.6"/>
+  <path d="M245.5 346 l7 6 -7 6" fill="none" stroke="#18558d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="298" y="349" font-size="17" font-weight="600" text-anchor="middle" fill="#18558d">req</text>
+  <path d="M346 343 H452 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="459.0" y="324" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M459.0 346 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="503" y="349" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">a1</text>
+  <path d="M543 343 H580 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="587.0" y="324" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M587.0 346 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="631" y="349" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">a2</text>
+  <path d="M670 343 H711 V355 H736 m-7 -5 7 5 -7 5" fill="none" stroke="#475f77" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="245.5" y="372" width="99" height="38" rx="6" fill="white" stroke="#18558d" stroke-width="1.6"/>
+  <path d="M245.5 394 l7 6 -7 6" fill="none" stroke="#18558d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="298" y="397" font-size="17" font-weight="600" text-anchor="middle" fill="#18558d">ok</text>
+  <path d="M346 391 H452 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="459.0" y="372" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M459.0 394 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="503" y="397" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">c1</text>
+  <path d="M543 391 H580 m-8 -5 8 5 -8 5" fill="none" stroke="#475f77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="587.0" y="372" width="82" height="38" rx="6" fill="white" stroke="#046b61" stroke-width="1.6"/>
+  <path d="M587.0 394 l7 6 -7 6" fill="none" stroke="#046b61" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="code" x="631" y="397" font-size="17" font-weight="600" text-anchor="middle" fill="#046b61">c2</text>
+  <path d="M670 391 H711 V379 H736 m-7 -5 7 5 -7 5" fill="none" stroke="#475f77" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="743" y="336" width="160" height="62" rx="10" fill="#fff1d8" stroke="#edc681" stroke-width="1.3"/>
+  <text class="code" x="823" y="363" font-size="18" font-weight="600" text-anchor="middle" fill="#8b4a0c">&amp;&amp;   AND</text>
+  <text class="code" x="823" y="386" font-size="16" font-weight="600" text-anchor="middle" fill="#8b4a0c">accept</text>
+  <text x="29" y="461" font-size="17" font-weight="400" text-anchor="start" fill="#475f77">Boxes with triangles are flip-flops. The dashed line marks the boundary between clocks.</text>
+</svg>

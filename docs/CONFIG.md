@@ -31,6 +31,10 @@ The `mixed` profile selects checks for each file. The example above reports `KL-
 
 Repeat directory options as needed. **External directories take precedence.** Otherwise the deepest matching physical directory wins. For example, if `rtl/shared` is shared, its headers keep that role when included from RTL. Macros use their invocation site. New external warnings also affect the gate.
 
+In the [mixed-profile test](../tests/test_mixed.py), each directory below contains an `m.sv` with the same `if (a != b) $fatal;` statement. Only `tb/m.sv` triggers `KL-TB-001`.
+
+![Within tb, sub is shared and sub/rtl is RTL. The deepest match wins unless an external directory applies. tb2 is outside tb.](images/mixed-roles.svg)
+
 Specifying an RTL or TB directory without any matching input makes the run incomplete. With neither role selected, `mixed` runs common checks only and sets `checks.rules` to `disabled` in JSON. In the standalone `rtl` and `tb` profiles, `--external-dir` separates counts while keeping profile checks enabled.
 
 ## Configuration keys and CLI equivalents
@@ -56,7 +60,50 @@ Specifying an RTL or TB directory without any matching input makes the run incom
 - Choose [rule IDs for the selected roles](rules/README.md#rule-index) in `optionalChecks`. For example, add `optionalChecks = ["KL-RTL-005", "KL-SVA-001"]` to the mixed configuration above.
 - Only `tb` supports `timeOrder`. Supply a [list of the same sources in a different order](rules/README.md#time-order) to enable `KL-TB-008`. The ID alone is insufficient.
 
+<a name="check-sets"></a>
+
+## 19 sample configurations by task
+
+Each TOML file in `examples/` selects a profile and additional checks. Supply sources on the command line. For example, combine the four design quality checks with the two reconvergence checks on the included CDC circuit.
+
+```sh
+build/kirima-lint --config examples/rtl-quality.toml \
+  --check KL-RTL-019 --check KL-RTL-020 --format json examples/cdc.sv
+```
+
+`configuration.optionalChecks` lists six IDs, `KL-RTL-015` through `020`. The circuit produces one advisory each for `017`, `019` and `020` and exits with 0. To combine configurations, put the desired IDs in a single `optionalChecks` array or add individual `--check` options as above.
+
+| Profile | Configuration | Use case | Enabled checks |
+|---|---|---|---|
+| `rtl` | [rtl-quality.toml](../examples/rtl-quality.toml) | Clock and reset, bus transfer, port order | `KL-RTL-015`–`018` |
+| `rtl` | [cdc.toml](../examples/cdc.toml) | Multi-bit transfers and reconvergence | `KL-RTL-017`, `019`, `020` |
+| `rtl` | [cdc-stages.toml](../examples/cdc-stages.toml) | First-stage synchronizers and surrounding logic | `KL-RTL-021`–`024` |
+| `rtl` | [rtl-behavior.toml](../examples/rtl-behavior.toml) | Write order, sensitivity lists, conditions, indices | `KL-RTL-025`–`030` |
+| `rtl` | [rtl-pitfalls.toml](../examples/rtl-pitfalls.toml) | Array order and carry loss | `KL-RTL-031`–`032` |
+| `rtl` | [rtl-unr.toml](../examples/rtl-unr.toml) | Uncovered RTL | `KL-RTL-033`–`038` |
+| `rtl` | [rtl-ddr.toml](../examples/rtl-ddr.toml) | Slices, priority and AXI | `KL-RTL-039`–`044` |
+| `rtl` | [rtl-template.toml](../examples/rtl-template.toml) | DMA, addresses and registers | `KL-RTL-045`–`050` |
+| `rtl` | [rtl-series.toml](../examples/rtl-series.toml) | Combinational loops and consecutive requests | `KL-RTL-051`–`052` |
+| `tb` | [tb-pitfalls.toml](../examples/tb-pitfalls.toml) | Processes, arrays, randomization, SVA and coverage | `KL-TB-010`–`012`, `KL-RAND-003`–`004`, `KL-SVA-003`–`004`, `KL-COV-002`–`003` |
+| `tb` | [uvm-contracts.toml](../examples/uvm-contracts.toml) | UVM calls and conditions | `KL-UVM-004`–`009`, `KL-TB-013` |
+| `tb` | [sva-formal.toml](../examples/sva-formal.toml) | Assumptions and sampling | `KL-SVA-005`–`011` |
+| `tb` | [tb-unr.toml](../examples/tb-unr.toml) | Named cover properties and sampling | `KL-COV-004`–`006` |
+| `tb` | [tb-ddr.toml](../examples/tb-ddr.toml) | Time arithmetic and verdicts | `KL-TB-014`–`017` |
+| `tb` | [tb-template.toml](../examples/tb-template.toml) | Coverage accounting | `KL-COV-007`–`008` |
+| `tb` | [tb-template-074.toml](../examples/tb-template-074.toml) | DPI-C slices (kirimasim 0.7.4) | `KL-TB-018` |
+| `tb` | [tb-kirima-uvm.toml](../examples/tb-kirima-uvm.toml) | UVM configuration, responses, registers and recording | `KL-UVM-010`–`021` |
+| `tb` | [tb-series.toml](../examples/tb-series.toml) | Test inputs and termination, sampling, assumptions and coverage | `KL-TB-019`–`020`, `KL-COV-009`–`010`, `KL-SVA-013`–`016` |
+| `tb` | [tb-ams.toml](../examples/tb-ams.toml) | AMS bridge name lookup | `KL-AMS-001` |
+
+- The files cover 92 distinct checks. Both the design quality and CDC sets include `KL-RTL-017`. Expand each inclusive range into separate IDs in your configuration.
+- Select the remaining 24 optional checks from the [rule index](rules/README.md#rule-index). [`KL-TB-008`](rules/README.md#time-order) requires `timeOrder`. [`KL-SVA-012`](rules/README.md#sva-formal) targets the `kirimasim-formal` fork at `38d1670` and is excluded from the general `sva-formal.toml` set.
+- Select [`KL-TB-018`](rules/README.md#template) for kirimasim 0.7.4 and [`KL-AMS-001`](rules/README.md#series-verification) for kirimasim-ams bridge lookup. The CLI does not detect these environments automatically.
+
 ## Combining settings
+
+Suppose `files.f` lists `a.sv` and `lint.toml` sets `fileLists = ["files.f"]`, `sources = ["b.sv"]` and `top = "old_top"`. Running with `--config lint.toml --top new_top c.sv` overrides the top and appends the source. Check `configuration.top` and `configuration.sources` in the JSON report.
+
+![Process flags, fileLists, sources and CLI arguments in that order. The resulting top is new_top and sources are a.sv, b.sv, c.sv.](images/config-order.svg)
 
 - Pass `--config` once. Only the listed keys are accepted. Defines accept `"NAME"` or `"NAME=VALUE"`. Parameters require `"NAME=VALUE"`. Unknown keys, type errors, duplicate keys and unsupported versions return 2.
 - Supply each `-G` name once across `parameters`, file lists and CLI flags. A duplicate produces `KL-INPUT`. A simple name such as `-GW=8` must reach a value parameter on at least one elaborated top. Misspelled names, matches to type parameters alone, conflicts with another top's `localparam` and competing hierarchical overrides that prevent application produce `KL-ELAB`. Both errors give exit code 2 and an incomplete gate.

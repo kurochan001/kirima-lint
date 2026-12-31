@@ -45,6 +45,10 @@ When a source spelling differs from the file read by the parser, `configuration.
 
 Each including file lists the expanded spelling `name` and resolved `path` in `inputs[].includes`. Pairs are unique per file, including references skipped by include guards. The reader searches the parent directory first, then `includeDirs` in order. A new earlier match invalidates the report even if the old header remains unchanged.
 
+The [header search test](../tests/test_saved.py) adds an identical copy of `lib/deps.svh` at `priority/deps.svh`. The resolved path changes even though the bytes match, so the report must be regenerated.
+
+![The saved run used lib/deps.svh. Adding priority/deps.svh changes the first match, so the saved report must be regenerated.](images/include-order.svg)
+
 Use workspace-relative header names and literal search directories with the reference tools. Verification declines absolute header names, system headers, wildcard searches and older reports whose inputs cannot be traced from the sources. Check the configuration and rerun lint.
 
 The [reader](../tools/verify_report.py) also checks `checks`, input roles, counts, [policy matches](POLICY.md), the gate and the exit code for consistency. Document versions, highlighting, hovers and lint on save belong to the [kirimasim-vscode plan](https://github.com/kurochan001/kirimasim-vscode/blob/a296db689e9060808015808275856f1d1411721a/docs/lint.md).
