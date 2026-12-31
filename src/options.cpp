@@ -40,7 +40,7 @@ void usage() {
                                 KL-RTL-021 through KL-RTL-024 check synchronizer stages
                                 KL-RTL-025 through KL-RTL-030 check updates and expressions
                                 KL-RTL-031 and KL-RTL-032 check array order and carry loss
-                           tb: KL-TB-004 through KL-TB-012, KL-UVM-001 through KL-UVM-003,
+                           tb: KL-TB-004 through KL-TB-013, KL-UVM-001 through KL-UVM-009,
                                KL-RAND-003, KL-RAND-004, KL-SVA-001 through KL-SVA-004,
                                KL-COV-001 through KL-COV-003
   --time-order FILE        Compare delay scales with the same files reordered
@@ -291,7 +291,8 @@ void parse(Options &o, const Strings &args) {
             "KL-TB-004",  "KL-TB-005",  "KL-TB-006",  "KL-TB-007",   "KL-TB-008",   "KL-TB-009",
             "KL-UVM-001", "KL-UVM-002", "KL-UVM-003", "KL-SVA-001",  "KL-SVA-002",  "KL-COV-001",
             "KL-TB-010",  "KL-TB-011",  "KL-TB-012",  "KL-RAND-003", "KL-RAND-004", "KL-SVA-003",
-            "KL-SVA-004", "KL-COV-002", "KL-COV-003"};
+            "KL-SVA-004", "KL-COV-002", "KL-COV-003", "KL-TB-013",   "KL-UVM-004",  "KL-UVM-005",
+            "KL-UVM-006", "KL-UVM-007", "KL-UVM-008", "KL-UVM-009"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

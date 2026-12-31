@@ -17,8 +17,10 @@
 | テストで刺激や検査が抜ける | [刺激生成](KL-RAND-001.md) · [制約](KL-RAND-002.md) · [比較の合否](KL-UVM-002.md) · [履歴](KL-SVA-001.md) · [乱数と cross](KL-COV-001.md) |
 | 期待した分布や合計にならない | [重み](KL-RAND-003.md) · [加算幅](KL-RAND-004.md) · [集約幅](KL-TB-012.md) |
 | カバレッジの値が想定と違う | [遷移ビン](KL-COV-002.md) · [測定範囲](KL-COV-003.md) |
+| UVM の刺激が始まらない | [アイテム](KL-UVM-006.md) · [既定のシーケンス](KL-UVM-007.md) · [直接生成](KL-UVM-009.md) |
+| UVM で値が欠ける、接続できない | [操作フラグ](KL-UVM-004.md) · [パック幅](KL-UVM-005.md) · [接続方向](KL-UVM-008.md) · [ビット AND](KL-TB-013.md) |
 
-## 全 61 規則
+## 全 68 規則
 
 [RTL の既定検査](#rtl) · [組み合わせ回路・型・ビット配置](#types) · [クロック・リセット・接続](#clocks) · [CDC と同期化経路](#cdc) · [更新順・条件・添字](#updates) · [合成方針](#synth) · [テストベンチ](#tb) · [乱数生成と制約](#rand) · [UVM](#uvm) · [アサーション（SVA）](#sva) · [機能カバレッジ](#cov)
 
@@ -130,6 +132,7 @@
 | [KL-TB-010](KL-TB-010.md) | **静的初期化で取得するプロセス**<br>どの時点のプロセスを記録するか | `--check` | 警告 |
 | [KL-TB-011](KL-TB-011.md) | **連想配列のキーが走査時に縮小**<br>戻り値の −1 を成功としていないか | `--check` | 助言 |
 | [KL-TB-012](KL-TB-012.md) | **配列の合計が集約中に桁落ち**<br>各項は何ビットで加算されるか | `--check` | 警告 |
+| [KL-TB-013](KL-TB-013.md) | **真偽値とのビット AND で上位ビットを無視**<br>非ゼロ判定のつもりで最下位だけを調べていないか | `--check` | 警告 |
 
 <a name="rand"></a>
 
@@ -153,6 +156,12 @@
 | [KL-UVM-001](KL-UVM-001.md) | **設定取得 get の成否を破棄**<br>必須設定が見つからないときに何を使うか | `--check` | 助言／警告 |
 | [KL-UVM-002](KL-UVM-002.md) | **compare の不一致を合否に反映しない**<br>不一致を数える責任はどこにあるか | `--check` | 助言／警告 |
 | [KL-UVM-003](KL-UVM-003.md) | **objection を残す早期 return**<br>開始した処理の完了を全経路で通知するか | `--check`（実験） | 助言 |
+| [KL-UVM-004](KL-UVM-004.md) | **一度に複数のフィールド操作を指定**<br>予約された操作を一つだけ選んでいるか | `--check` | 助言 |
+| [KL-UVM-005](KL-UVM-005.md) | **パッカーの入出力幅を超える指定**<br>指定したビット数をメソッドが運べるか | `--check` | 助言 |
+| [KL-UVM-006](KL-UVM-006.md) | **アイテムの代わりに null やシーケンスを渡す**<br>アイテムを送るのか子シーケンスを実行するのか | `--check` | 助言 |
+| [KL-UVM-007](KL-UVM-007.md) | **default_sequence にアイテム型を登録**<br>登録した型からシーケンスを生成できるか | `--check` | 助言 |
+| [KL-UVM-008](KL-UVM-008.md) | **終端ターゲットからの TLM-2 接続**<br>connect の呼び出し側が終端ターゲットになっていないか | `--check` | 助言 |
+| [KL-UVM-009](KL-UVM-009.md) | **仮想クラスであるレジスタシーケンスの直接生成**<br>直接 new しても別の UVM 実装に移せるか | `--check` | 助言 |
 
 <a name="sva"></a>
 
@@ -193,5 +202,6 @@
 ## 参照範囲と確認方法
 
 - [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) の節番号は SystemVerilog の言語上の背景です。設計上の推奨や検出範囲は kirima-lint 独自の判断です。UVM のメソッド名は [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) を参照しています。
+- [UVM の実測例](../../EVALUATION.ja.md#uvm-contracts)と [IEEE 1800.2-2020](https://www.accellera.org/downloads/standards/uvm) を KL-UVM-004〜009 の検出条件に使いました。
 - [実装 dd91bda](https://github.com/kurochan001/kirima-lint/tree/dd91bdac689e094d7e79822ead759abaf49c80fe) と [固定版 slang](https://github.com/kurochan001/slang/tree/9ab65473c609d8795d266ed3d085b7756dca42c5) を基準に、各検出例と対照例を独立に静的解析しました。信号の変化や実行順は説明のために構成した例です。回路の物理特性、実行時の到達性、合成結果は検証していません。
 - 同じファイルに複数の例をまとめるとモジュール名やパッケージ名が衝突します。各例を独立に試し、任意検査は必要な ID ごとに `--check` を指定します。`mixed` の分類は[設定ガイド](../../CONFIG.ja.md)を参照してください。

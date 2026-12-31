@@ -70,7 +70,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 61 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 68 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -110,6 +110,16 @@ Eleven [opt-in rules](docs/rules/README.md#suite-pitfalls) draw on SystemVerilog
 | [Nine testbench checks](examples/tb-pitfalls.toml) | Process initialization, associative keys, array sums, constraints, assertion conditions and actions, transition bins and toggle measurement |
 
 Use `--config examples/tb-pitfalls.toml` or `--config examples/rtl-pitfalls.toml` with your own source files. Both configurations leave the default rules enabled. To select individual checks, repeat `--check` with the appropriate profile.
+
+### Checks from kirimasim-uvm-tests
+
+Use the [seven optional checks](docs/rules/README.md#uvm-contracts) to find calls such as `start_item(null)` or a `default_sequence` wrapper registered for an item. The [sample configuration](examples/uvm-contracts.toml) expects your file list to include the UVM library and its compile options.
+
+```sh
+build/kirima-lint --config examples/uvm-contracts.toml -f tb.f
+```
+
+For one rule, use an option such as `--profile tb --check KL-UVM-006`. The [standalone example](docs/rules/guide/KL-UVM-006.md) needs no library download. See the [evaluation with two UVM libraries](docs/EVALUATION.md#uvm-contracts).
 
 ### Using the results
 

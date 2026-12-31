@@ -93,4 +93,4 @@ build/kirima-lint --profile tb --lang ja --check KL-UVM-003 demo.sv
 
 ---
 
-[← KL-UVM-002](KL-UVM-002.md) · [索引](README.md) · [KL-SVA-001 →](KL-SVA-001.md)
+[← KL-UVM-002](KL-UVM-002.md) · [索引](README.md) · [KL-UVM-004 →](KL-UVM-004.md)

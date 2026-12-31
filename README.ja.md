@@ -8,7 +8,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 61 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 68 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -111,11 +111,21 @@ posedge src_clk         posedge dst_clk
 | [RTL 2 規則](examples/rtl-pitfalls.toml) | `build/kirima-lint --config examples/rtl-pitfalls.toml rtl.sv` | 配列の添字の向き、連結内の加算で消える桁上がり |
 | [TB 9 規則](examples/tb-pitfalls.toml) | `build/kirima-lint --config examples/tb-pitfalls.toml tb.sv` | プロセス、連想配列、合計の幅、乱数制約、アサーション、遷移ビン、トグル測定 |
 
+### kirimasim-uvm-tests から得た 7 規則
+
+[UVM の呼び出しと条件式](docs/rules/README.ja.md#uvm-contracts)を検査します。たとえば `start_item(null)` や、シーケンスの代わりにアイテム型を `default_sequence` に登録した箇所を探せます。[7 規則の設定例](examples/uvm-contracts.toml)を使う場合も、実際のプロジェクトのファイルリストに UVM ライブラリと必要なマクロ定義を含めてください。
+
+```sh
+build/kirima-lint --config examples/uvm-contracts.toml --lang ja -f tb.f
+```
+
+1 規則だけなら `--profile tb --check KL-UVM-006` のように指定します。[図解](docs/rules/guide/KL-UVM-006.md)の最小例は UVM のダウンロード不要です。[2 種類の UVM による評価](docs/EVALUATION.ja.md#uvm-contracts)も参照できます。
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 61 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 68 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

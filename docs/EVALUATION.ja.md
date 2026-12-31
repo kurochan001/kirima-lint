@@ -175,3 +175,42 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-revi
 | [#120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` | [test_process_self_status_kill.sv](https://github.com/kurochan001/kirimasim-tests/blob/240091193208c0bbe5d44ea88bb5fd129d061d12/tests/ch9/test_process_self_status_kill.sv#L34) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_process_self_status_kill.sv) | 1 → 0 |
 | [#165](https://github.com/kurochan001/kirimasim-tests/issues/165) | `KL-SVA-004` | [test_deferred_assertion_flush.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch16/test_deferred_assertion_flush.sv#L58) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch16/test_deferred_assertion_flush.sv) | 2 → 0 |
 | [#176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-COV-003` | [test_coverage_save_merge.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch40/test_coverage_save_merge.sv#L42) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch40/test_coverage_save_merge.sv) | 1 → 0 |
+
+<a name="uvm-contracts"></a>
+
+## kirimasim-uvm-tests から得た 7 規則の評価
+
+### 夜間実行の結果と規則の選び方
+
+[2026-12-31 の Nightly](https://github.com/kurochan001/kirimasim-uvm-tests/actions/runs/52853362310) から、kirimasim 0.7.5（`6a1240968549`）で同一の [2,829 件](https://github.com/kurochan001/kirimasim-uvm-tests/tree/a1cd91d58c28a294c1d915afba10342993de9413/tests)を測定した [Accellera UVM 2020.3.2](https://github.com/kurochan001/kirimasim-uvm-tests/blob/4cd1bae742f2bff259d9475be61ac3ba2f4531a9/latest/kirimasim.json) と [Kirima UVM 修正版](https://github.com/kurochan001/kirimasim-uvm-tests/blob/4cd1bae742f2bff259d9475be61ac3ba2f4531a9/latest/kirimasim@2020.3.2-kirima-1-fix.json) の結果をテスト名で照合しました。前者の一致 2,376 件は後者でも一致し、不一致 392 件のうち 336 件が一致に変わりました。両方で不一致が 56 件、未対応が 61 件です。ここでは公開済みのシミュレーション結果を参照し、ローカルでは静的解析を行いました。
+
+不正な呼び出しでエラーを期待するテストは、期待どおり拒否されると合格します。たとえば [操作フラグを二つ渡すテスト](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u05/test_field_op_rejects_combined_pack_unpack_flags.sv#L39) は公式版で不一致、修正版で一致ですが、どちらの入力にも同じ呼び出しがあります。[選択式の規則](rules/README.ja.md#uvm-contracts)はこの呼び出しと、[ライブラリ側の条件式](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/docs/uvm-findings.ja.md)を別々に調べます。
+
+### ローカルの静的解析
+
+2,829 件をソース検索し、関連する API 名やキーを含む 293 件を両ライブラリで解析しました。各列は規則 ID、ファイル、行、列で重複を取り除いた位置の数です。ライブラリ側の同じ位置は何度読み込んでも 1 件とします。
+
+| 規則 | 公式版 | 修正版 | 代表例 |
+|---|---:|---:|---|
+| `KL-UVM-004` | 2 | 2 | [パックとアンパックの同時指定](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u05/test_field_op_rejects_combined_pack_unpack_flags.sv#L39) |
+| `KL-UVM-005` | 3 | 3 | [64 ビットの入力に 65 を指定](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u16/test_packer_integral_size_65_reports_error_before_independent_boundary_control.sv#L60) |
+| `KL-UVM-006` | 4 | 4 | [null のアイテム](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u14/test_sequence_start_item_null_argument_reports_error_and_returns.sv#L64) |
+| `KL-UVM-007` | 2 | 2 | [通常のオブジェクト型を既定のシーケンスに指定](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u15/test_default_sequence_rejects_object_wrapper_with_required_error.sv#L94) |
+| `KL-UVM-008` | 6 | 6 | [終端ターゲットからの接続](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u12/test_tlm2_blocking_target_socket_connect_reports_error_for_each_forbidden_call.sv#L53) |
+| `KL-UVM-009` | 1 | 0 | [仮想クラスを直接生成](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/uE/test_builtin_dispatcher_virtual_class_rejects_direct_construction.sv#L31) |
+| `KL-TB-013` | 1 | 0 | `uvm_field_op.svh:73` · `flag_check & !$onehot(flag_check)` |
+
+- 公式版はテスト 15 ファイルの 18 箇所とライブラリの 1 箇所、修正版はテスト 14 ファイルの 17 箇所を指摘しました。公式版の 15 ファイルのうち 11 件は Nightly で不一致から一致に変わり、3 件は両方で一致、1 件は両方で不一致でした。規則による指摘数をそのまま不具合数には換算できません。
+- 各ライブラリで解析完了は 292 件です。公式版は [列挙型の復元マクロ](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/uB/test_unpack_macro_enum_interoperates_with_an_independent_scalar_api.sv) が `slang/NotEnoughMacroArgs` で解析未完了です。修正版は直接生成を拒否する負例が `slang/NewVirtualClass` となり、`KL-UVM-009` を重ねません。
+- [97 ビットのパック](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/uB/test_pack_macro_intn_97_interoperates_with_an_independent_scalar_api.sv#L38)など 4 件では、マクロの 64 ビット経路が定数条件で選択されません。両ライブラリでその経路に `KL-UVM-005` が出ないことを確認しました。
+- 別に代表 21 件を両方で 1 ファイルずつ実行し、既定の `--profile tb` で追加前（`fa5c290`）と追加後を比較しました。42 回とも終了値と各指摘の ID、ファイル、行、重大度、識別子が一致しました。元からある警告や期待する拒否を含む比較です。
+
+### 再現方法
+
+[テストの固定版](https://github.com/kurochan001/kirimasim-uvm-tests/tree/a1cd91d58c28a294c1d915afba10342993de9413)を隣のディレクトリに配置し、[配布物の取得方法](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/docs/testing.ja.md)に従って `third_party/uvm.lock` と `third_party/kirima-uvm-fix.lock` の両ライブラリを準備します。ビルド後、kirima-lint のルートで次を実行します。
+
+```sh
+python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --jobs 4 > uvm-evaluation.json
+```
+
+[再現スクリプト](../tools/evaluate_uvm.py)はローカルのファイルだけを使います。`:files:` に記載された依存ファイルを先に渡し、[設定例](../examples/uvm-contracts.toml)と `UVM_NO_DPI` を使います。修正版では `KIRIMA_UVM_FIX_ALL` を追加します。通常は 24 件単位で解析し、未完了の組は分割します。各テストを独立に解析する場合は `--batch-size 1` を指定します。

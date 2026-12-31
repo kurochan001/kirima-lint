@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 61 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 68 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 61 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 68 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -24,6 +24,7 @@ Version `0.1.0-dev` defines 61 rule IDs. The CLI also reports slang diagnostics 
 | [UVM](#uvm), [SVA](#sva), [coverage](#coverage) | `KL-UVM-001`–`002`, `KL-SVA-001`–`002`, `KL-COV-001` | `--check` for TB |
 | [RTL cases from kirimasim-tests](#suite-pitfalls) | `KL-RTL-031`–`032` | `--check` for RTL or the [two-check configuration](../../examples/rtl-pitfalls.toml) |
 | [Testbench cases from kirimasim-tests](#suite-pitfalls) | `KL-TB-010`–`012`, `KL-RAND-003`–`004`, `KL-SVA-003`–`004`, `KL-COV-002`–`003` | `--check` for TB or the [nine-check configuration](../../examples/tb-pitfalls.toml) |
+| [UVM calls and conditions](#uvm-contracts) | `KL-UVM-004`–`009`, `KL-TB-013` | TB with `--check` or the [seven-check configuration](../../examples/uvm-contracts.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -363,6 +364,28 @@ For `KL-RTL-032` and `KL-TB-012`, a matching `slang/width-expand` at the same si
 | [`KL-COV-003`](guide/KL-COV-003.md) · advice | A toggle count and save status are stored inside the measured hierarchy before the next count. These writes can affect the comparison (§§40.3.2.3, 40.3.2.5). | Require consecutive blocking assignments from `$coverage_get`, `$coverage_save`, `$coverage_get` in a module's `initial` block and a subsequent comparison. Skip unresolved or different targets, measurements confined to a child, and maximum-count queries. |
 
 See the regression cases for [expressions](../../tests/test_expression_pitfalls.py), [arrays](../../tests/test_array_pitfalls.py), [assertions and processes](../../tests/test_assertion_pitfalls.py), [coverage](../../tests/test_cov_pitfalls.py) and the [illustrated examples](../../tests/test_pitfall_guides.py).
+
+<a name="uvm-contracts"></a>
+
+## UVM calls and conditions (opt-in)
+
+The [two-library evaluation](../EVALUATION.md#uvm-contracts) uses kirimasim-uvm-tests. Enable one rule with an option such as `--profile tb --check KL-UVM-005` or use the [sample configuration](../../examples/uvm-contracts.toml). Mixed mode checks TB sites only.
+
+The six UVM rules issue advice after resolving declarations and types in `uvm_pkg`. A constant if condition can select the correct packing method in a macro. The checks skip the inactive arm when the front end has proved the condition. UVM clause numbers refer to IEEE 1800.2-2020.
+
+| ID | What to review | Scope and controls |
+|---|---|---|
+| [`KL-UVM-004`](guide/KL-UVM-004.md) | `uvm_field_op::set` selects multiple reserved operations (§5.7.2.2). | Count distinct bits for COPY, COMPARE, PRINT, RECORD, PACK, UNPACK and SET using library constants. Skip unknown and dynamic flags. Extra user bits do not count. |
+| [`KL-UVM-005`](guide/KL-UVM-005.md) | A constant size exceeds a packer's input or return width (§§16.5.4.8–9, 16.5.4.16–17). | Inspect `pack_field`, `pack_field_int`, `unpack_field` and `unpack_field_int`. Use the declared width. Skip dynamic sizes. Remaining stream capacity is a runtime question. |
+| [`KL-UVM-006`](guide/KL-UVM-006.md) | `start_item` or `finish_item` receives a literal null or a sequence (§§14.2.6.2–3). | Check the type before implicit conversion. Skip ordinary item handles, even if they might hold a sequence at runtime, and calls to `start`. |
+| [`KL-UVM-007`](guide/KL-UVM-007.md) | A `default_sequence` wrapper registers a type outside the sequence hierarchy (§15.3.5). | Require a literal key in `uvm_config_db#(uvm_object_wrapper)::set` and a direct `get_type()` returning an object registry specialization. Check factory overrides separately. |
+| [`KL-UVM-008`](guide/KL-UVM-008.md) | A terminating TLM-2 target initiates `connect` (§§12.3.5.1.4, 12.3.5.3.4). | Match methods declared on blocking and nonblocking target sockets. Skip passthrough sockets, user overrides and targets passed as providers. |
+| [`KL-UVM-009`](guide/KL-UVM-009.md) | Direct construction of `uvm_reg_mem_built_in_seq`, a virtual class under §E.8.1. | Only when a library declares it concrete. Skip subclasses, `super.new`, macros and construction inside `uvm_pkg`. A front-end rejection takes precedence. |
+| [`KL-TB-013`](guide/KL-TB-013.md) | A bitwise AND with a one-bit predicate uses only the least significant bit (IEEE 1800-2023 §§11.4.7–8, 11.6.1). | A direct if or loop condition combines an unsigned multibit name with negation, a comparison, `$onehot`, `$onehot0` or `$isunknown`. Skip explicit masks, selects, signed vectors and casts. |
+
+`KL-TB-013` works without UVM. It issues advice unless a matching `slang/bitwise-op-mismatch` exists at the same operator in the same instance body. A merged finding retains the warning severity and the source diagnostic in `originalDiagnostics`.
+
+[Flags and widths](../../tests/test_uvm_values.py) · [Sequences](../../tests/test_uvm_sequences.py) · [TLM-2 and construction](../../tests/test_uvm_contracts.py) · [Conditions](../../tests/test_boolean_guard.py) · [Illustrated examples](../../tests/test_uvm_guides.py)
 
 <a name="experiments"></a>
 

@@ -175,3 +175,42 @@ For five files we also checked revisions before test fixes. Counts below include
 | [#120](https://github.com/kurochan001/kirimasim-tests/issues/120) | `KL-TB-010` | [test_process_self_status_kill.sv](https://github.com/kurochan001/kirimasim-tests/blob/240091193208c0bbe5d44ea88bb5fd129d061d12/tests/ch9/test_process_self_status_kill.sv#L34) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch9/test_process_self_status_kill.sv) | 1 → 0 |
 | [#165](https://github.com/kurochan001/kirimasim-tests/issues/165) | `KL-SVA-004` | [test_deferred_assertion_flush.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch16/test_deferred_assertion_flush.sv#L58) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch16/test_deferred_assertion_flush.sv) | 2 → 0 |
 | [#176](https://github.com/kurochan001/kirimasim-tests/issues/176) | `KL-COV-003` | [test_coverage_save_merge.sv](https://github.com/kurochan001/kirimasim-tests/blob/6a8100fdf499f8b5441535460c67f4edb0ff0054/tests/ch40/test_coverage_save_merge.sv#L42) | [0544588](https://github.com/kurochan001/kirimasim-tests/blob/05445883cd0c6ef02ee66180a11a4d256b7835b1/tests/ch40/test_coverage_save_merge.sv) | 1 → 0 |
+
+<a name="uvm-contracts"></a>
+
+## Seven rules from kirimasim-uvm-tests
+
+### Nightly results and rule selection
+
+We joined the [December 31, 2026 Nightly](https://github.com/kurochan001/kirimasim-uvm-tests/actions/runs/52853362310) records by test name. The [2,829 tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/a1cd91d58c28a294c1d915afba10342993de9413/tests) ran with kirimasim 0.7.5 (`6a1240968549`) on [Accellera UVM 2020.3.2](https://github.com/kurochan001/kirimasim-uvm-tests/blob/4cd1bae742f2bff259d9475be61ac3ba2f4531a9/latest/kirimasim.json) and the [Kirima UVM fix build](https://github.com/kurochan001/kirimasim-uvm-tests/blob/4cd1bae742f2bff259d9475be61ac3ba2f4531a9/latest/kirimasim@2020.3.2-kirima-1-fix.json). All 2,376 matches on Accellera also matched on Kirima UVM, as did 336 of the 392 failures. Both runs had 56 failures in common and 61 unsupported cases. We used the published simulation results and performed static analysis locally.
+
+A negative test passes when the expected rejection occurs. The [combined-operation case](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u05/test_field_op_rejects_combined_pack_unpack_flags.sv#L39) failed with Accellera and passed with the fix build. Both sources contain the same call. The [optional rules](rules/README.md#uvm-contracts) distinguish that call from the [library condition](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/docs/uvm-findings.md) that checks it.
+
+### Local lint measurements
+
+A text search of all 2,829 tests selected 293 files containing relevant API names or keys. We linted them against both libraries. Each column counts unique sites by rule, file, line and column. Repeating a library finding across batches counts once.
+
+| Rule | Accellera | Kirima fix | Example |
+|---|---:|---:|---|
+| `KL-UVM-004` | 2 | 2 | [Pack and unpack together](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u05/test_field_op_rejects_combined_pack_unpack_flags.sv#L39) |
+| `KL-UVM-005` | 3 | 3 | [65 bits requested for a 64-bit input](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u16/test_packer_integral_size_65_reports_error_before_independent_boundary_control.sv#L60) |
+| `KL-UVM-006` | 4 | 4 | [Null item](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u14/test_sequence_start_item_null_argument_reports_error_and_returns.sv#L64) |
+| `KL-UVM-007` | 2 | 2 | [Ordinary object as a default sequence](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u15/test_default_sequence_rejects_object_wrapper_with_required_error.sv#L94) |
+| `KL-UVM-008` | 6 | 6 | [Connection from a target](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/u12/test_tlm2_blocking_target_socket_connect_reports_error_for_each_forbidden_call.sv#L53) |
+| `KL-UVM-009` | 1 | 0 | [Direct construction of a virtual class](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/uE/test_builtin_dispatcher_virtual_class_rejects_direct_construction.sv#L31) |
+| `KL-TB-013` | 1 | 0 | `uvm_field_op.svh:73` · `flag_check & !$onehot(flag_check)` |
+
+- Accellera had 18 test sites across 15 files plus one library site. Kirima UVM had 17 test sites across 14 files. Of the 15 files flagged with Accellera, 11 went from failure to match, three matched on both and one failed on both. A count of findings cannot determine the number of defects.
+- Each library completed analysis on 292 files. With Accellera, the [enum unpack macro](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/uB/test_unpack_macro_enum_interoperates_with_an_independent_scalar_api.sv) triggered `slang/NotEnoughMacroArgs`. With Kirima UVM, the negative construction test triggered `slang/NewVirtualClass` without a redundant `KL-UVM-009`.
+- The 64-bit path is inactive in four macro tests including [97-bit packing](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/tests/uB/test_pack_macro_intn_97_interoperates_with_an_independent_scalar_api.sv#L38). Neither library produced `KL-UVM-005` on the inactive path.
+- We also ran 21 representative files individually with each library using the default `--profile tb`. All 42 runs matched `fa5c290` on exit code, ID, file, line, severity and fingerprint, including existing warnings and the expected rejection.
+
+### Reproduction
+
+Use a sibling [checkout of the pinned suite](https://github.com/kurochan001/kirimasim-uvm-tests/tree/a1cd91d58c28a294c1d915afba10342993de9413). Follow its [library setup](https://github.com/kurochan001/kirimasim-uvm-tests/blob/a1cd91d58c28a294c1d915afba10342993de9413/docs/testing.md) with both `third_party/uvm.lock` and `third_party/kirima-uvm-fix.lock`. After building kirima-lint, run this from its root.
+
+```sh
+python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --jobs 4 > uvm-evaluation.json
+```
+
+The [offline script](../tools/evaluate_uvm.py) loads `:files:` dependencies first, uses the [sample configuration](../examples/uvm-contracts.toml) with `UVM_NO_DPI` and adds `KIRIMA_UVM_FIX_ALL` for the fix build. It groups up to 24 files and splits incomplete batches. To lint each test separately, add `--batch-size 1`.

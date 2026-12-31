@@ -4,6 +4,7 @@
 #include "cov_pitfalls.h"
 #include "expression_pitfalls.h"
 #include "optional.h"
+#include "uvm_contracts.h"
 #include <concepts>
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
@@ -17,6 +18,7 @@
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/LoopStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
+#include <slang/ast/symbols/CompilationUnitSymbols.h>
 #include <slang/ast/symbols/CoverSymbols.h>
 #include <slang/ast/symbols/PortSymbols.h>
 #include <slang/ast/symbols/SubroutineSymbols.h>
@@ -146,12 +148,17 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
 
     const bool rtl, tb;
+    bool uvmContracts;
+    bool inUvmPackage = false;
     CoverageFindings coverage;
 
   public:
     Rules(Context &c, const analysis::AnalysisManager &m)
         : ctx(c), report(c.report), manager(m), rtl(report.opts.selects("rtl")),
-          tb(report.opts.selects("tb")) {}
+          tb(report.opts.selects("tb")),
+          uvmContracts(report.opts.enabled("KL-UVM-004") || report.opts.enabled("KL-UVM-005") ||
+                       report.opts.enabled("KL-UVM-006") || report.opts.enabled("KL-UVM-007") ||
+                       report.opts.enabled("KL-UVM-008") || report.opts.enabled("KL-UVM-009")) {}
 
     void run(const RootSymbol &root) {
         if (report.opts.enabled("KL-COV-001"))
@@ -270,7 +277,20 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const PackageSymbol &pkg) {
+        const bool saved = inUvmPackage;
+        inUvmPackage = pkg.name == "uvm_pkg";
+        visitDefault(pkg);
+        inUvmPackage = saved;
+    }
+
     void handle(const NewClassExpression &expr) {
+        // Factory implementations instantiate generic types inside the library.
+        if (uvmContracts && !inUvmPackage && report.opts.enabled("KL-UVM-009") &&
+            !ctx.sm.isMacroLoc(expr.sourceRange.start())) {
+            if (auto item = inspectUvmConstruction(expr, report))
+                emitAdvice(*item);
+        }
         synthesisCheck("KL-SYNTH-002", expr.sourceRange.start(), "class",
                        report.local("Class allocations", "クラスの生成"));
         visitDefault(expr);
@@ -311,6 +331,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const CallExpression &call) {
+        if (uvmContracts) {
+            if (auto item = inspectUvmCall(call, report))
+                emitAdvice(*item);
+        }
         if (report.opts.enabled("KL-TB-005"))
             addAdvice(inspectDispatch(call, report));
         if (call.thisClass() && report.opts.enabled("KL-TB-006"))
@@ -452,24 +476,24 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const WhileLoopStatement &stmt) {
-        checkTraversal(stmt.cond);
+        checkCondition(stmt.cond);
         visitDefault(stmt);
     }
 
     void handle(const DoWhileLoopStatement &stmt) {
-        checkTraversal(stmt.cond);
+        checkCondition(stmt.cond);
         visitDefault(stmt);
     }
 
     void handle(const ForLoopStatement &stmt) {
         if (stmt.stopExpr)
-            checkTraversal(*stmt.stopExpr);
+            checkCondition(*stmt.stopExpr);
         visitDefault(stmt);
     }
 
     void handle(const ConditionalStatement &stmt) {
         if (stmt.conditions.size() == 1 && !stmt.conditions[0].pattern)
-            checkTraversal(*stmt.conditions[0].expr);
+            checkCondition(*stmt.conditions[0].expr);
         if (process && !assertion && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&
             (report.opts.enabled("KL-RTL-028") || report.opts.enabled("KL-RTL-029"))) {
             if (auto item = inspectGuard(*stmt.conditions[0].expr, report)) {
@@ -487,25 +511,51 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         auto previous = parentIf;
         parentIf = &stmt;
-        visitDefault(stmt);
+        // UVM packing macros use a constant width test to select a method.
+        // Keep walking both arms for existing rules, but check API contracts
+        // only on the selected arm if slang has proved the condition.
+        const auto *value =
+            uvmContracts && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern
+                ? stmt.conditions[0].expr->getConstant()
+                : nullptr;
+        if (value && value->isInteger() && !value->hasUnknown()) {
+            stmt.visitExprs(*this);
+            uvmContracts = value->isTrue();
+            stmt.ifTrue.visit(*this);
+            uvmContracts = !value->isTrue();
+            if (stmt.ifFalse)
+                stmt.ifFalse->visit(*this);
+            uvmContracts = true;
+        } else {
+            visitDefault(stmt);
+        }
         parentIf = previous;
     }
 
   private:
-    void checkTraversal(const Expression &cond) {
+    void checkCondition(const Expression &cond) {
+        if (report.opts.enabled("KL-TB-013")) {
+            if (auto item = inspectBooleanGuard(cond, report))
+                emitAdvice(*item);
+        }
         if (report.opts.enabled("KL-TB-011"))
             addAdvice(inspectTraversal(cond, report));
     }
 
     // Specializations can share a source location but use different widths.
-    // Only merge an expansion with the exact conversion we are explaining.
-    const Diagnostic *matchingExpansion(const Advice &item) const {
+    // Match a bitwise mismatch by operator, an expansion by conversion and widths.
+    const Diagnostic *matchingDiagnostic(const Advice &item) const {
+        const bool bitwise = item.id == "KL-TB-013";
+        const auto option = bitwise ? "bitwise-op-mismatch" : "width-expand";
         auto [begin, end] = ctx.byLocation.equal_range(item.site);
         for (auto it = begin; it != end; ++it) {
             auto &d = *it->second;
-            if (d.isError() || ctx.engine.getOptionName(d.code) != "width-expand" ||
-                d.args.size() < 2 || ctx.merged.contains(&d) ||
-                Context::diagnosticBody(d) != currentBody)
+            if (d.isError() || ctx.engine.getOptionName(d.code) != option ||
+                ctx.merged.contains(&d) || Context::diagnosticBody(d) != currentBody)
+                continue;
+            if (bitwise)
+                return &d;
+            if (d.args.size() < 2)
                 continue;
             auto matches = [&](size_t i, const char *field) {
                 if (auto w = std::get_if<uint64_t>(&d.args[i]))
@@ -523,8 +573,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void emitAdvice(Advice &item, const Diagnostic *existing = nullptr) {
         if (!first(item.site, item.id, item.evidence))
             return;
-        if (item.id == "KL-RTL-032" || item.id == "KL-TB-012")
-            existing = matchingExpansion(item);
+        if (item.id == "KL-RTL-032" || item.id == "KL-TB-012" || item.id == "KL-TB-013")
+            existing = matchingDiagnostic(item);
         const bool warning = existing || item.id == "KL-SVA-004" || item.id == "KL-TB-010";
         auto &f = report.add(item.id, std::move(item.message),
                              ctx.location(SourceRange(item.site, item.end)),

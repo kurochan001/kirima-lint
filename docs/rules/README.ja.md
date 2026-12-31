@@ -2,13 +2,13 @@
 
 [English](README.md) · [計画](../PLAN.ja.md) · [入力と期待値](../../tests/cases/) · [JSON 定義](../../schemas/report.schema.json)
 
-[全 61 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 68 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 61 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 68 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -24,6 +24,7 @@
 | [UVM](#uvm)・[SVA](#sva)・[カバレッジ](#coverage) | `KL-UVM-001`〜`002`、`KL-SVA-001`〜`002`、`KL-COV-001` | TB で `--check` |
 | [kirimasim-tests 由来の RTL 検査](#suite-pitfalls) | `KL-RTL-031`〜`032` | RTL で `--check` または [2 規則の設定例](../../examples/rtl-pitfalls.toml) |
 | [kirimasim-tests 由来の TB 検査](#suite-pitfalls) | `KL-TB-010`〜`012`、`KL-RAND-003`〜`004`、`KL-SVA-003`〜`004`、`KL-COV-002`〜`003` | TB で `--check` または [9 規則の設定例](../../examples/tb-pitfalls.toml) |
+| [UVM の呼び出しと条件式](#uvm-contracts) | `KL-UVM-004`〜`009`、`KL-TB-013` | TB で `--check` または [7 規則の設定例](../../examples/uvm-contracts.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -371,6 +372,28 @@ build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alte
 | [`KL-COV-003`](guide/KL-COV-003.md) · 助言 | 保存前後のトグル数を比べるとき、最初の照会結果や保存ステータスの変化が測定対象に含まれることがあります。（§40.3.2.3、40.3.2.5） | モジュールの initial で照会、保存、再照会を連続して別々のモジュール変数へ代入し、後で直接比較する形を扱います。同じ自階層または祖先を対象とする場合に限り、子だけの測定、未解決の名前、最大値の照会は除きます。 |
 
 回帰テストには[式と制約](../../tests/test_expression_pitfalls.py)、[配列](../../tests/test_array_pitfalls.py)、[プロセスとアサーション](../../tests/test_assertion_pitfalls.py)、[カバレッジ](../../tests/test_cov_pitfalls.py)、[図解の実行例](../../tests/test_pitfall_guides.py)があります。
+
+<a name="uvm-contracts"></a>
+
+## UVM の呼び出しと条件式（選択式）
+
+[kirimasim-uvm-tests の 2 種類の UVM による検証](../EVALUATION.ja.md#uvm-contracts)で確認した事例です。すべて既定で無効です。例として `--profile tb --check KL-UVM-005` を指定するか、[設定例](../../examples/uvm-contracts.toml)を使います。混在構成では TB と分類した箇所だけを検査します。
+
+UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出します。たとえばパッカーのマクロが `$bits` で転送幅を切り替える場合、定数条件で選ばれない if の分岐は検査から外します。下表の UVM の節番号は IEEE 1800.2-2020 に対応します。
+
+| ID | 検出する内容 | 判定の範囲と注意点 |
+|---|---|---|
+| [`KL-UVM-004`](guide/KL-UVM-004.md) | `uvm_field_op::set` で `UVM_PACK` と `UVM_UNPACK` を同時に指定すると、パックとアンパックのどちらを実行するのか決まりません。ライブラリがエラーを出さない場合もあります。（§5.7.2.2） | 第 1 引数の定数値を、読み込んだ `uvm_pkg` の COPY、COMPARE、PRINT、RECORD、PACK、UNPACK、SET の各操作ビットと照合します。同じビットの別名、ユーザー定義のビット、実行時にしか分からない値は数に加えません。 |
+| [`KL-UVM-005`](guide/KL-UVM-005.md) | `pack_field_int` の入力が 64 ビットなら、サイズに 65 を渡しても 65 ビット目は渡せません。アンパック時はメソッドの戻り値の型が上限です。（§16.5.4.8–9、16.5.4.16–17） | 対象は `pack_field_int`、`pack_field`、`unpack_field_int`、`unpack_field` です。サイズが正の定数で宣言幅を超えるときに報告します。動的な幅や定数条件で選ばれない経路は除きます。パッカー全体の残容量は調べません。 |
+| [`KL-UVM-006`](guide/KL-UVM-006.md) | `start_item` と `finish_item` はシーケンスアイテムを受け取ります。シーケンス自身も型の上ではアイテムを継承しているため、誤った引数がコンパイルを通ることがあります。（§14.2.6.2–3） | 第 1 引数の `null` リテラルと、暗黙変換前の型が `uvm_sequence_base` またはその派生型の値を調べます。通常のアイテムハンドルの実行時の中身や `start(null)` は対象外です。 |
+| [`KL-UVM-007`](guide/KL-UVM-007.md) | `default_sequence` に要求データの型を渡すと、シーケンスを起動できない場合があります。ラッパーの型が合っていても、登録先のクラスがシーケンスかどうかを確認します。（§15.3.5） | `uvm_config_db#(uvm_object_wrapper)::set` でキーが文字列リテラル `"default_sequence"`、値が標準のオブジェクト登録型を返す直接の `get_type()` の場合を調べます。動的なキー、変数経由のラッパー、実行時のファクトリ置換は判定しません。 |
+| [`KL-UVM-008`](guide/KL-UVM-008.md) | TLM-2 の終端ターゲットソケットは接続先です。`target.connect(initiator)` のように終端側を呼び出し元にすると、メソッドが存在しても接続方向が不正です。（§12.3.5.1.4、12.3.5.3.4） | `uvm_tlm_b_target_socket` と `uvm_tlm_nb_target_socket` が宣言した `connect` を調べます。引数として渡すターゲット、パススルー型、利用者が別に定義したメソッドは除きます。 |
+| [`KL-UVM-009`](guide/KL-UVM-009.md) | IEEE 1800.2 では `uvm_reg_mem_built_in_seq` は仮想クラスです。具象クラスとして宣言したライブラリで直接生成できても、別の実装ではコンパイルが止まることがあります。（§E.8.1） | `uvm_pkg` の対象クラスを直接生成する式を調べます。具象派生クラス、`super.new`、マクロ展開やライブラリ内の生成は対象外です。仮想宣言に対するコンパイラエラーがある場合はそれを優先します。 |
+| [`KL-TB-013`](guide/KL-TB-013.md) | `flags` が `4'b0110` のとき、`!$onehot(flags)` は真です。それでも `flags & !$onehot(flags)` は 0 です。右辺の 1 ビットがゼロ拡張され、左辺の最下位しか判定に効きません。（IEEE 1800-2023 §11.4.7、11.4.8、11.6.1） | if、while、do while、for の条件全体が、符号なしの多ビット信号名と 1 ビットの否定・比較・対象のシステム関数とのビット AND のときに検出します。左右の順は問いません。数値マスク、ビット選択、符号付きベクタ、明示キャストは除きます。 |
+
+`KL-TB-013` は UVM を使わないコードにも適用できます。対象のシステム関数は `$onehot`、`$onehot0`、`$isunknown` です。原則は助言で、同じインスタンス本体・演算子の `slang/bitwise-op-mismatch` があるときは元の警告を統合し、重大度と `originalDiagnostics` を保持します。
+
+[フラグと幅](../../tests/test_uvm_values.py) · [シーケンス](../../tests/test_uvm_sequences.py) · [TLM-2 と生成](../../tests/test_uvm_contracts.py) · [条件式](../../tests/test_boolean_guard.py) · [図解の実行例](../../tests/test_uvm_guides.py)
 
 <a name="experiments"></a>
 
