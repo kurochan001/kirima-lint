@@ -2,7 +2,7 @@
 
 [日本語](EDITOR.ja.md) · [Development plan](PLAN.md#vscode-plan) · [JSON schema](../schemas/report.schema.json)
 
-Use [the fixtures](../tests/editor/) as the workspace. The read-only check works without building kirima-lint. Run these commands at the repository root with Python 3.9 or newer and the CI dependency `jsonschema==4.25.1`.
+Use [the fixtures](../tests/editor/) as the workspace. The read-only check works without building kirima-lint. Run these commands at the repository root with Python 3.12 or newer and the CI dependency `jsonschema==4.25.1`.
 
 ```sh
 python3 tools/verify_report.py --root tests/editor \

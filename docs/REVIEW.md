@@ -2,7 +2,7 @@
 
 [日本語](REVIEW.ja.md) · [Verify a report](EDITOR.md) · [Save a run](GATE.md)
 
-`tools/review_report.py` verifies a local report against its inputs and projects one finding into `kirima-lint.review/1` JSON. It uses Python 3.9 or newer with `jsonschema==4.25.1`. It invokes no model or external service.
+`tools/review_report.py` verifies a local report against its inputs and projects one finding into `kirima-lint.review/1` JSON. It uses Python 3.12 or newer with `jsonschema==4.25.1`. It invokes no model or external service.
 
 ```sh
 python3 tools/review_report.py --root tests/editor \

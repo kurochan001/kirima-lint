@@ -2,7 +2,7 @@
 
 [English](EDITOR.md) · [開発計画](PLAN.ja.md#vscode-plan) · [JSON 定義](../schemas/report.schema.json)
 
-[共有例](../tests/editor/)をワークスペースのルートとします。報告を読むだけなら kirima-lint のビルドは不要です。次のコマンドは読取り専用で、Python 3.9 以降と CI と同じ `jsonschema==4.25.1` を使います。リポジトリのルートから実行します。
+[共有例](../tests/editor/)をワークスペースのルートとします。報告を読むだけなら kirima-lint のビルドは不要です。次のコマンドは読取り専用で、Python 3.12 以降と CI と同じ `jsonschema==4.25.1` を使います。リポジトリのルートから実行します。
 
 ```sh
 python3 tools/verify_report.py --root tests/editor \

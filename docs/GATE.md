@@ -2,7 +2,7 @@
 
 [日本語](GATE.ja.md) · [Configuration](CONFIG.md) · [Verify a report](EDITOR.md)
 
-`tools/lint_gate.py` launches an explicitly selected local CLI once and emits a JSON object with a single `lint` field. It never starts DUT tests. Use Python 3.9 or newer with `jsonschema==4.25.1`.
+`tools/lint_gate.py` launches an explicitly selected local CLI once and emits a JSON object with a single `lint` field. It never starts DUT tests. Use Python 3.12 or newer with `jsonschema==4.25.1`.
 
 ```sh
 python3 tools/lint_gate.py run --root . --cli build/kirima-lint \

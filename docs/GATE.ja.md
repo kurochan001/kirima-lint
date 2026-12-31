@@ -2,7 +2,7 @@
 
 [English](GATE.md) · [設定ファイル](CONFIG.ja.md) · [報告の照合](EDITOR.ja.md)
 
-`tools/lint_gate.py` は指定されたローカルの CLI を 1 回起動し、標準出力に `lint` だけの JSON を返します。DUT のテストは起動しません。Python 3.9 以降と `jsonschema==4.25.1` を使います。
+`tools/lint_gate.py` は指定されたローカルの CLI を 1 回起動し、標準出力に `lint` だけの JSON を返します。DUT のテストは起動しません。Python 3.12 以降と `jsonschema==4.25.1` を使います。
 
 ```sh
 python3 tools/lint_gate.py run --root . --cli build/kirima-lint \

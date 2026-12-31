@@ -75,7 +75,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 if(BUILD_TESTING)
-    find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
     foreach(suite IN ITEMS cli rtl tb policy optional uvm objection sva editor saved project remedies
                            coverage mixed sarif config gate review sequential paths quality cdc rtl_behavior
                            rtl_review array_pitfalls expression_pitfalls assertion_pitfalls cov_pitfalls

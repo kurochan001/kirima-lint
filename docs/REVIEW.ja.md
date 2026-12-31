@@ -2,7 +2,7 @@
 
 [English](REVIEW.md) · [報告の照合](EDITOR.ja.md) · [実行の保存](GATE.ja.md)
 
-`tools/review_report.py` は手元の報告と入力を照合し、選択した 1 件を `kirima-lint.review/1` の JSON にまとめます。Python 3.9 以降と `jsonschema==4.25.1` が必要です。モデルや外部サービスは呼び出しません。
+`tools/review_report.py` は手元の報告と入力を照合し、選択した 1 件を `kirima-lint.review/1` の JSON にまとめます。Python 3.12 以降と `jsonschema==4.25.1` が必要です。モデルや外部サービスは呼び出しません。
 
 ```sh
 python3 tools/review_report.py --root tests/editor \
