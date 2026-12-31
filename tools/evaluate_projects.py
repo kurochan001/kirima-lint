@@ -17,6 +17,7 @@ import tempfile
 import time
 import tomllib
 
+import rtl_review
 from verify_report import IDENTITY, parse_report, sha256, verify
 
 
@@ -83,8 +84,7 @@ def measure(cli, root, extra=()):
 
 def signature(report):
     """Compare stable observables and count policy identity changes separately."""
-    sites = Counter((f['ruleId'], f['severity'], f['scope'],
-                     json.dumps(f['location'], sort_keys=True)) for f in report['findings'])
+    sites = rtl_review.finding_sites(report)
     fingerprints = Counter((f['ruleId'], json.dumps(f['location'], sort_keys=True),
                             f['evidence'].get('outcome'), f.get('fingerprint'))
                            for f in report['findings'])
@@ -276,7 +276,8 @@ def check_experiments(cli, root, report):
     return {'detected': sorted(EXPERIMENTS), 'controlFindings': 0}
 
 
-def evaluate(name, repo, uvm, cli, count, experimental, policy_control, format_control):
+def evaluate(name, repo, uvm, cli, count, experimental, policy_control, format_control,
+             review_rtl=False):
     revision = REVISIONS[name]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -301,6 +302,9 @@ def evaluate(name, repo, uvm, cli, count, experimental, policy_control, format_c
                                     if f['ruleId'].startswith('KL-')),
                       changedFingerprints=changed_keys,
                       medianSeconds=round(statistics.median(elapsed), 3), maxRssBytes=peak)
+        if review_rtl:
+            result['rtlReview'] = rtl_review.review(cli, root, report, measure)
+            result['rtlReview'].update(cliSha256=sha256(cli.read_bytes()), uvmInputs=UVM_INPUTS)
         if format_control:
             result['formatControl'] = check_format_control(name, cli, root, report)
         if policy_control:
@@ -319,6 +323,8 @@ def main():
     parser.add_argument('--ddr', required=True, type=Path)
     parser.add_argument('--uvm-src', required=True, type=Path)
     parser.add_argument('--repeat', type=int, default=3)
+    parser.add_argument('--rtl-review', action='store_true',
+                        help='compare KL-RTL-015 through 030 and review separate labelled RTL cases')
     parser.add_argument('--format-control', action='store_true',
                         help='verify format links and explicit string casts in temporary copies')
     parser.add_argument('--policy-control', action='store_true',
@@ -331,7 +337,8 @@ def main():
     try:
         cli = args.cli.resolve(strict=True)
         result = {key: evaluate(key, getattr(args, key), args.uvm_src, cli, args.repeat,
-                                args.experimental, args.policy_control, args.format_control)
+                                args.experimental, args.policy_control, args.format_control,
+                                args.rtl_review)
                   for key in REVISIONS}
     except (KeyError, ValueError, RuntimeError, ImportError, OSError, tarfile.TarError,
             subprocess.SubprocessError) as exc:
