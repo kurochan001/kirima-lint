@@ -3,6 +3,7 @@
 #include <slang/ast/expressions/AssignmentExpressions.h>
 #include <slang/ast/expressions/LiteralExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
+#include <slang/ast/symbols/InstanceSymbols.h>
 #include <slang/ast/symbols/PortSymbols.h>
 #include <slang/ast/symbols/VariableSymbols.h>
 #include <slang/ast/types/AllTypes.h>
@@ -11,6 +12,69 @@
 namespace kl {
 using namespace slang;
 using namespace slang::ast;
+
+AdviceList inspectPortSwaps(const InstanceSymbol &instance, const Report &report) {
+    if (!instance.isModule() || !instance.arrayPath.empty() || !instance.getSyntax())
+        return {};
+    auto decl = instance.getSyntax()->as_if<syntax::HierarchicalInstanceSyntax>();
+    if (!decl || decl->connections.empty())
+        return {};
+
+    // Only a reciprocal pair of names is evidence of a possible transposition.
+    // Unrelated signal names and explicit named-port remappings are intentional
+    // enough that this check leaves them alone.
+    struct Input {
+        const PortSymbol &port;
+        const Expression &expr;
+        std::string_view name;
+    };
+    std::map<std::string_view, Input> inputs;
+    AdviceList result;
+    auto connections = instance.getPortConnections();
+    if (connections.size() != instance.body.getPortList().size())
+        return {}; // Expanded multiports do not have a one-to-one syntax mapping.
+    for (size_t i = 0; i < connections.size() && i < decl->connections.size(); ++i) {
+        if (decl->connections[i]->kind != syntax::SyntaxKind::OrderedPortConnection)
+            continue;
+        auto connection = connections[i];
+        auto port = connection->port.as_if<PortSymbol>();
+        if (!port || port->direction != ArgumentDirection::In || port->name.empty() ||
+            !port->getType().isSimpleBitVector())
+            continue;
+        auto expr = connection->getExpression();
+        if (!expr || expr->kind != ExpressionKind::NamedValue ||
+            !expr->type->isMatching(port->getType()))
+            continue;
+        auto actual = expr->getSymbolReference();
+        if (!actual || (actual->kind != SymbolKind::Net && actual->kind != SymbolKind::Variable) ||
+            actual->name == port->name)
+            continue;
+        auto it = inputs.find(actual->name);
+        inputs.emplace(port->name, Input{*port, *expr, actual->name});
+        if (it == inputs.end() || it->second.name != port->name ||
+            !it->second.port.getType().isMatching(port->getType()))
+            continue;
+        const auto &first = it->second;
+        auto site = first.expr.sourceRange;
+        result.push_back(
+            {"KL-RTL-018",
+             site.start(),
+             report.local("Two positional inputs connect to signals named for each other's port. "
+                          "Check the order or make the mapping explicit with named connections.",
+                          "位置指定の入力 2 本が互いのポート名と同じ名前の信号につながっています。"
+                          "接続順を確認し、意図した対応なら名前指定で明示してください。"),
+             {{"firstPort", first.port.name},
+              {"firstSignal", first.name},
+              {"secondPort", port->name},
+              {"secondSignal", actual->name},
+              {"width", port->getType().getBitWidth()}},
+             {{expr->sourceRange.start(), report.local("other connection", "もう一方の接続")},
+              {first.port.location, report.local("first input port", "先の入力ポート")},
+              {port->location, report.local("second input port", "後の入力ポート")}},
+             site.end()});
+    }
+    return result;
+}
 
 AdviceList inspectPortKind(const PortSymbol &port, const Report &report) {
     if (!port.isAnsiPort || port.direction != ArgumentDirection::In || !port.internalSymbol)

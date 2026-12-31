@@ -30,6 +30,101 @@ void printLocation(const Json &loc) {
         std::cout << loc.at("path").get_ref<const std::string &>() << ':' << loc.at("line") << ':'
                   << loc.at("column") << ": ";
 }
+
+// Render only in text mode. Keep source names and stage counts in structured
+// evidence for consumers that provide their own view.
+void printCdc(const Json &finding) {
+    const auto &id = finding.at("ruleId");
+    bool stage =
+        id == "KL-RTL-021" || id == "KL-RTL-022" || id == "KL-RTL-023" || id == "KL-RTL-024";
+    if (!stage && id != "KL-RTL-017" && id != "KL-RTL-019" && id != "KL-RTL-020")
+        return;
+    auto &e = finding.at("evidence");
+    auto ff = [](const std::string &name) { return "[FF " + name + "]"; };
+    auto clock = [&](const char *edge, const char *signal) {
+        return e.at(edge).get<std::string>() + " " + e.at(signal).get<std::string>();
+    };
+    if (id == "KL-RTL-017") {
+        auto src = clock("writerEdge", "writerClock");
+        auto path = ff(e.at("signal")) + " -- " + e.at("width").dump() + " bit ";
+        auto column = std::max(src.size() + 3, path.size() + 4);
+        std::cout << "    " << src << std::string(column - src.size(), ' ')
+                  << clock("readerEdge", "readerClock") << '\n'
+                  << "    " << path << std::string(column - path.size() - 2, '-') << "> "
+                  << ff(e.at("readerTarget")) << '\n';
+        return;
+    }
+
+    auto source = [&](const Json &path) {
+        auto name = path.at("source").get<std::string>();
+        if (path.contains("bit"))
+            name += "[" + path.at("bit").dump() + "]";
+        return ff(name);
+    };
+    if (stage) {
+        auto src = clock("sourceEdge", "sourceClock");
+        auto dst = clock("destinationEdge", "destinationClock");
+        std::cout << "    " << src << " -> " << dst;
+        if (id == "KL-RTL-023")
+            std::cout << " -> " << clock("outputEdge", "destinationClock");
+        std::cout << '\n';
+        auto line = source(e);
+        if (id == "KL-RTL-024") {
+            line += " " + e.at("operator").get<std::string>() + " " + ff(e.at("inputs").at(1));
+            line = "(" + line + ")";
+        }
+        line += " -> " + ff(e.at("firstStage"));
+        if (id == "KL-RTL-022") {
+            auto inputs = e.at("inputs").get<Strings>();
+            auto op = e.at("operator").get<std::string>();
+            auto logic = inputs.size() == 1 ? op + inputs.front()
+                                            : inputs.front() + " " + op + " " + inputs.back();
+            line += " -> [" + logic + "]";
+        }
+        auto outputs = e.at("outputs").get<Strings>();
+        std::cout << "    " << line;
+        for (size_t i = 0; i < outputs.size(); ++i) {
+            if (i)
+                std::cout << '\n' << std::string(line.size() + 7, ' ');
+            std::cout << (outputs.size() == 1 ? " -> "
+                          : i == 0            ? " --+-> "
+                                              : "+-> ")
+                      << ff(outputs[i]);
+        }
+        std::cout << '\n';
+        return;
+    }
+    auto stages = [&](const Json &path) {
+        auto count = path.at("stages").get<size_t>();
+        auto line = ff(path.at("firstStage")) + " -> ";
+        if (count > 2)
+            line += "[+" + std::to_string(count - 2) + " FF] -> ";
+        line += ff(path.at("output"));
+        if (path.contains("inversion"))
+            line += " -> [" + path.at("inversion").get<std::string>() + "]";
+        return line;
+    };
+    auto src = clock("sourceEdge", "sourceClock");
+    auto a = source(e.at("left")), b = source(e.at("right"));
+    auto x = stages(e.at("left")), y = stages(e.at("right"));
+    const bool shared = id == "KL-RTL-019";
+    const size_t fork = std::max({src.size(), a.size(), b.size()}) + 3;
+    const size_t join = std::max(x.size(), y.size()) + 3;
+    auto row = [&](const std::string &label, const std::string &chain, bool lower) {
+        std::string prefix = label + " " + std::string(fork - label.size() - 1, '-');
+        if (shared && lower)
+            prefix = std::string(fork, ' ');
+        std::cout << "    " << prefix << (shared ? "+---> " : "----> ") << chain << " "
+                  << std::string(join - chain.size() - 1, '-') << "+\n";
+    };
+    std::cout << "    " << src << std::string(fork + 6 - src.size(), ' ')
+              << clock("destinationEdge", "destinationClock") << '\n';
+    row(a, x, false);
+    std::cout << "    " << std::string(fork, ' ') << (shared ? '|' : ' ')
+              << std::string(join + 5, ' ') << "+-> [" << e.at("operator").get<std::string>()
+              << "]\n";
+    row(b, y, true);
+}
 auto sortKey(const Json &finding) {
     const auto &loc = finding.at("location");
     return std::tuple(loc.is_null() ? "" : loc.at("path").get<std::string>(),
@@ -142,6 +237,7 @@ int Report::output() {
             if (f.at("status") != "new")
                 std::cout << '(' << f.at("status").get<std::string>() << ") ";
             std::cout << f.at("message").get<std::string>() << '\n';
+            printCdc(f);
             for (const auto &r : f.at("relatedLocations")) {
                 std::cout << "  ";
                 printLocation(r);

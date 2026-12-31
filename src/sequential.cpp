@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-#include "optional.h"
+#include "cdc.h"
 #include <algorithm>
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
 #include <slang/ast/TimingControl.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
+#include <slang/ast/expressions/LiteralExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/statements/ConditionalStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
 #include <slang/ast/symbols/BlockSymbols.h>
 #include <slang/ast/symbols/CompilationUnitSymbols.h>
 #include <slang/ast/symbols/InstanceSymbols.h>
+#include <slang/ast/symbols/MemberSymbols.h>
 #include <slang/ast/symbols/VariableSymbols.h>
 #include <slang/ast/types/Type.h>
 
@@ -60,24 +62,218 @@ struct Transfer {
     const Symbol *source;
     const VariableSymbol *dest;
     const AssignmentExpression *assignment;
+    bool hasReset;
 };
+
+const char *edgeName(EdgeKind edge) { return edge == EdgeKind::PosEdge ? "posedge" : "negedge"; }
+
+// A fill literal such as '0 may not have a folded value on its own node.
+// Read the literal before conversion so a two-state target cannot hide X/Z.
+std::optional<bool> constantTruth(const Expression &expr) {
+    auto &value = expr.unwrapImplicitConversions();
+    if (auto fill = value.as_if<UnbasedUnsizedIntegerLiteral>()) {
+        auto bit = fill->getLiteralValue();
+        if (bit.isUnknown())
+            return {};
+        return bool(bit);
+    }
+    auto constant = value.getConstant();
+    if (!constant || !constant->isInteger() || constant->hasUnknown())
+        return {};
+    return constant->isTrue();
+}
+
+// Recognize the control signal by its resolved symbol, never by a suffix
+// such as "_n". Ignore compound guards and unknown or wider comparison values.
+struct ResetGuard {
+    const Symbol *signal;
+    SourceLocation site;
+    bool activeLow;
+};
+
+std::optional<ResetGuard> resetGuard(const ConditionalStatement &branch,
+                                     const InstanceBodySymbol &body) {
+    if (branch.conditions.size() != 1 || branch.conditions.front().pattern)
+        return {};
+    auto condition = &branch.conditions.front().expr->unwrapImplicitConversions();
+    bool activeLow = false;
+    if (auto unary = condition->as_if<UnaryExpression>()) {
+        if (unary->op != UnaryOperator::LogicalNot && unary->op != UnaryOperator::BitwiseNot)
+            return {};
+        activeLow = true;
+        condition = &unary->operand().unwrapImplicitConversions();
+    } else if (auto cmp = condition->as_if<BinaryExpression>()) {
+        if (cmp->op != BinaryOperator::Equality && cmp->op != BinaryOperator::Inequality)
+            return {};
+        auto value = &cmp->right();
+        condition = &cmp->left();
+        if (!localSignal(condition->unwrapImplicitConversions(), body))
+            std::swap(condition, value);
+        auto bit = constantTruth(*value);
+        if (!bit || value->type->getBitWidth() != 1)
+            return {};
+        activeLow = cmp->op == BinaryOperator::Equality ? !*bit : *bit;
+        condition = &condition->unwrapImplicitConversions();
+    }
+    auto signal = localSignal(*condition, body);
+    if (!signal || condition->type->getBitWidth() != 1)
+        return {};
+    return ResetGuard{signal, condition->sourceRange.start(), activeLow};
+}
+
+} // namespace
+
+// Follow at most one continuous driver. A variable initializer is a one-time
+// assignment, unlike a net declaration assignment.
+const Expression *continuousDriver(const Symbol &signal, const analysis::AnalysisManager &manager) {
+    auto drivers = manager.getDrivers(signal.as<ValueSymbol>());
+    if (auto net = signal.as_if<NetSymbol>()) {
+        if (net->getDelay())
+            return nullptr;
+        if (auto init = net->getInitializer()) {
+            if (drivers.empty() || (drivers.size() == 1 &&
+                                    drivers.front()->flags == analysis::DriverFlags::Initializer))
+                return init;
+            return nullptr;
+        }
+    }
+    if (drivers.size() != 1 || drivers.front()->flags != analysis::DriverFlags::None)
+        return nullptr;
+    auto driver = drivers.front()->containingSymbol->as_if<ContinuousAssignSymbol>();
+    if (!driver || driver->getDelay())
+        return nullptr;
+    auto assign = driver->getAssignment().as_if<AssignmentExpression>();
+    if (!assign || assign->left().kind != ExpressionKind::NamedValue ||
+        assign->left().getSymbolReference() != &signal)
+        return nullptr;
+    return &assign->right();
+}
+
+namespace {
+struct ClockedUpdate {
+    const SignalEventControl &event;
+    const Statement &data;
+    const Statement *reset;
+    std::optional<ResetGuard> guard;
+};
+
+// With two events, require a matching reset guard to distinguish the clock
+// from the other edge. Do not infer clocks from the order of the event list.
+std::optional<ClockedUpdate> clockedUpdate(const ProceduralBlockSymbol &proc,
+                                           const InstanceBodySymbol &body) {
+    if (proc.isFromAssertion || (proc.procedureKind != ProceduralBlockKind::AlwaysFF &&
+                                 proc.procedureKind != ProceduralBlockKind::Always))
+        return {};
+    auto timed = sequenceBody(proc.getBody()).as_if<TimedStatement>();
+    if (!timed)
+        return {};
+    auto event = timed->timing.as_if<SignalEventControl>();
+    auto update = &timed->stmt;
+    const Statement *reset = nullptr;
+    std::optional<ResetGuard> guard;
+    if (auto events = timed->timing.as_if<EventListControl>()) {
+        auto branch = sequenceBody(timed->stmt).as_if<ConditionalStatement>();
+        if (events->events.size() != 2 || !branch || !branch->ifFalse)
+            return {};
+        guard = resetGuard(*branch, body);
+        if (!guard)
+            return {};
+        for (size_t i = 0; i < 2; ++i) {
+            auto trigger = edgeOf(*events->events[i], body);
+            if (trigger && trigger->clock == guard->signal &&
+                (trigger->edge == EdgeKind::NegEdge) == guard->activeLow) {
+                event = events->events[1 - i]->as_if<SignalEventControl>();
+                if (event &&
+                    localSignal(event->expr.unwrapImplicitConversions(), body) == guard->signal)
+                    return {};
+            }
+        }
+        update = branch->ifFalse;
+        reset = &branch->ifTrue;
+    }
+    if (!event || event->iffCondition ||
+        (event->edge != EdgeKind::PosEdge && event->edge != EdgeKind::NegEdge))
+        return {};
+    return ClockedUpdate{*event, *update, reset, guard};
+}
+
+void inspectClockLogic(AdviceList &result, const InstanceBodySymbol &body, const Context &ctx,
+                       const analysis::AnalysisManager &manager,
+                       const ProceduralBlockSymbol &proc) {
+    auto update = clockedUpdate(proc, body);
+    if (!update)
+        return;
+    if (proc.procedureKind == ProceduralBlockKind::Always) {
+        auto assign = directAssignment(update->data);
+        if (!assign || !assign->isNonBlocking())
+            return;
+    }
+
+    auto &edge = update->event.expr.unwrapImplicitConversions();
+    if (!edge.type->isSimpleBitVector() || edge.type->getBitWidth() != 1)
+        return;
+    auto signal = localSignal(edge, body);
+    auto driver = signal ? continuousDriver(*signal, manager) : &edge;
+    if (!driver || !ctx.matchesRole(driver->sourceRange.start(), "rtl"))
+        return;
+    auto &logic = driver->unwrapImplicitConversions();
+    std::string_view op;
+    SourceLocation opSite;
+    std::vector<const Expression *> operands;
+    if (auto binary = logic.as_if<BinaryExpression>()) {
+        if (!OpInfo::isBitwise(binary->op) && binary->op != BinaryOperator::LogicalAnd &&
+            binary->op != BinaryOperator::LogicalOr)
+            return;
+        op = OpInfo::getText(binary->op);
+        opSite = binary->opRange.start();
+        operands = {&binary->left(), &binary->right()};
+    } else if (auto mux = logic.as_if<ConditionalExpression>()) {
+        if (mux->conditions.size() != 1 || mux->conditions.front().pattern)
+            return;
+        op = "?:";
+        opSite = mux->opLoc;
+        operands = {&*mux->conditions.front().expr, &mux->left(), &mux->right()};
+    } else
+        return;
+
+    const auto &report = ctx.report;
+    Advice item{"KL-RTL-015",
+                edge.sourceRange.start(),
+                report.local(
+                    "Combinational logic drives this clock edge. Check whether changing an "
+                    "input can create an extra edge. Consider an enable or a dedicated clock cell.",
+                    "組み合わせ論理の出力でクロックエッジを検出します。入力の変化で余分な"
+                    "エッジが生じないか確認し、イネーブルや専用セルの利用を検討してください。"),
+                {{"edge", edgeName(update->event.edge)}, {"operator", op}},
+                {{opSite, report.local("clock logic", "クロックの生成箇所")}},
+                edge.sourceRange.end()};
+    if (signal)
+        item.evidence["clock"] = signal->name;
+    std::set<const Symbol *> inputs;
+    for (auto operand : operands) {
+        auto &expr = operand->unwrapImplicitConversions();
+        auto input = localSignal(expr, body);
+        if (!input || expr.type->getBitWidth() != 1 || input == signal ||
+            !inputs.insert(input).second)
+            return;
+        item.evidence["inputs"].push_back(input->name);
+        item.related.emplace_back(input->location, report.local("logic input", "論理入力の宣言"));
+    }
+    result.push_back(std::move(item));
+}
 
 void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const Context &ctx,
                       const analysis::AnalysisManager &manager) {
     std::vector<Transfer> readers;
     std::map<const Symbol *, Transfer> writers;
-    // Only unconditional whole-variable transfers. A second statement can
-    // introduce ordering or guards that this deliberately small model lacks.
+    // Only whole-variable transfers, optionally with a constant async reset.
     for (const auto &proc : body.membersOfType<ProceduralBlockSymbol>()) {
-        if (proc.isFromAssertion || (proc.procedureKind != ProceduralBlockKind::Always &&
-                                     proc.procedureKind != ProceduralBlockKind::AlwaysFF))
+        auto update = clockedUpdate(proc, body);
+        if (!update || (update->reset && !ctx.report.opts.enabled("KL-RTL-017")))
             continue;
-        auto timed = sequenceBody(proc.getBody()).as_if<TimedStatement>();
-        if (!timed)
-            continue;
-        auto event = edgeOf(timed->timing, body);
-        auto assign = directAssignment(timed->stmt);
-        if (!event || !assign || !ctx.applies(assign->sourceRange.start(), "KL-RTL-012"))
+        auto event = edgeOf(update->event, body);
+        auto assign = directAssignment(update->data);
+        if (!event || !assign || !ctx.matchesRole(assign->sourceRange.start(), "rtl"))
             continue;
         auto &right = assign->right().unwrapImplicitConversions();
         auto src = localSignal(right, body), dest = localSignal(assign->left(), body);
@@ -87,14 +283,22 @@ void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const 
             continue;
         auto &var = dest->as<VariableSymbol>();
         auto drivers = manager.getDrivers(var);
-        if (drivers.size() != 1 || drivers.front()->containingSymbol != &proc ||
-            drivers.front()->path.lsp != &assign->left() ||
-            drivers.front()->flags != analysis::DriverFlags::None)
+        if (drivers.empty() || std::any_of(drivers.begin(), drivers.end(), [&](const auto *d) {
+                return d->containingSymbol != &proc || d->flags != analysis::DriverFlags::None;
+            }))
             continue;
-        Transfer transfer{*event, src, &var, assign};
+        if (update->reset) {
+            auto clear = directAssignment(*update->reset);
+            if (!clear || !clear->isNonBlocking() || !assign->isNonBlocking() ||
+                clear->left().getSymbolReference() != dest)
+                continue;
+            if (!constantTruth(clear->right()).has_value())
+                continue;
+        } else if (drivers.size() != 1 || drivers.front()->path.lsp != &assign->left())
+            continue;
+        Transfer transfer{*event, src, &var, assign, update->reset != nullptr};
         readers.push_back(transfer);
-        if (assign->isBlocking())
-            writers.emplace(dest, transfer);
+        writers.emplace(dest, transfer);
     }
     const auto &report = ctx.report;
     for (const auto &read : readers) {
@@ -102,10 +306,39 @@ void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const 
         if (entry == writers.end())
             continue;
         const auto &write = entry->second;
-        if (write.event.clock != read.event.clock || write.event.edge != read.event.edge)
-            continue;
         auto site = read.assignment->right().unwrapImplicitConversions().sourceRange;
-        auto edge = write.event.edge == EdgeKind::PosEdge ? "posedge" : "negedge";
+        if (write.event.clock != read.event.clock) {
+            const auto width = read.assignment->left().type->getBitWidth();
+            if (!report.opts.enabled("KL-RTL-017") || width < 2 ||
+                !write.assignment->isNonBlocking() || !read.assignment->isNonBlocking())
+                continue;
+            result.push_back(
+                {"KL-RTL-017",
+                 site.start(),
+                 report.local("Possible multi-bit CDC. A register directly samples a bus written "
+                              "under a different clock signal. Check the clock relationship and "
+                              "how the receiver gets a coherent word.",
+                              "マルチビット CDC の候補です。別のクロック信号で更新したバスを"
+                              "直接取り込んでいます。クロックの関係と、全ビットを一緒に"
+                              "受け取れる条件を確認してください。"),
+                 {{"signal", read.source->name},
+                  {"width", width},
+                  {"writerClock", write.event.clock->name},
+                  {"writerEdge", edgeName(write.event.edge)},
+                  {"readerClock", read.event.clock->name},
+                  {"readerEdge", edgeName(read.event.edge)},
+                  {"readerTarget", read.dest->name}},
+                 {{write.assignment->left().sourceRange.start(),
+                   report.local("bus update", "バスの更新")},
+                  {write.event.site, report.local("writer clock", "書き手のクロック")},
+                  {read.event.site, report.local("reader clock", "読み手のクロック")}},
+                 site.end()});
+            continue;
+        }
+        if (!report.opts.enabled("KL-RTL-012") || read.hasReset ||
+            !write.assignment->isBlocking() || write.event.edge != read.event.edge)
+            continue;
+        auto edge = edgeName(write.event.edge);
         result.push_back(
             {"KL-RTL-012",
              site.start(),
@@ -132,6 +365,7 @@ void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const 
 struct Write {
     const VariableSymbol *var;
     SourceRange site;
+    bool data;
 };
 
 // Reject the entire branch if any statement can affect control flow, write
@@ -153,11 +387,8 @@ std::optional<std::vector<Write>> branchWrites(const Statement &statement, bool 
         if (var.getInitializer() || !seen.insert(&var).second)
             return false;
         auto &rhs = assign->right().unwrapImplicitConversions();
-        auto constant = rhs.getConstant();
-        if (constant && !constant->bad()) {
-            if (!constant->isInteger() || constant->hasUnknown())
-                return false;
-        } else if (reset || !localSignal(rhs, body) || rhs.getSymbolReference() == sym)
+        bool data = !constantTruth(rhs).has_value();
+        if (data && (reset || !localSignal(rhs, body) || rhs.getSymbolReference() == sym))
             return false;
 
         auto drivers = manager.getDrivers(var);
@@ -165,7 +396,7 @@ std::optional<std::vector<Write>> branchWrites(const Statement &statement, bool 
                 return d->containingSymbol != &proc || d->flags != analysis::DriverFlags::None;
             }))
             return false;
-        writes.push_back({&var, assign->left().sourceRange});
+        writes.push_back({&var, assign->left().sourceRange, data});
         return true;
     };
     auto &s = sequenceBody(statement);
@@ -178,38 +409,161 @@ std::optional<std::vector<Write>> branchWrites(const Statement &statement, bool 
     return writes;
 }
 
+// A synchronizer is often written as several assignments in a single block.
+// Keep the wider collection separate from the single-transfer rules 012/017.
+void collectClockedWrites(ClockedWrites &writes, const InstanceBodySymbol &body, const Context &ctx,
+                          const analysis::AnalysisManager &manager,
+                          const ProceduralBlockSymbol &proc) {
+    auto update = clockedUpdate(proc, body);
+    if (!update)
+        return;
+    auto event = edgeOf(update->event, body);
+    if (!event || !ctx.matchesRole(event->site, "rtl"))
+        return;
+    if (update->reset && !branchWrites(*update->reset, true, body, proc, manager))
+        return;
+
+    ClockedWrites pending;
+    auto collect = [&](const Statement &stmt) {
+        auto assign = directAssignment(stmt);
+        if (!assign || !assign->isNonBlocking() ||
+            !ctx.matchesRole(assign->sourceRange.start(), "rtl"))
+            return false;
+        auto dest = localSignal(assign->left(), body);
+        if (!dest || dest == event->clock || dest->kind != SymbolKind::Variable)
+            return false;
+        auto &var = dest->as<VariableSymbol>();
+        auto drivers = manager.getDrivers(var);
+        if (var.getInitializer() || drivers.empty() ||
+            std::any_of(drivers.begin(), drivers.end(), [&](const auto *d) {
+                return d->containingSymbol != &proc || d->flags != analysis::DriverFlags::None;
+            }))
+            return false;
+        return pending.emplace(dest, ClockedWrite{event->clock, edgeName(event->edge), assign})
+            .second;
+    };
+    const auto &data = sequenceBody(update->data);
+    if (auto list = data.as_if<StatementList>()) {
+        for (auto stmt : list->list)
+            if (!collect(*stmt))
+                return;
+    } else if (!collect(data))
+        return;
+    writes.merge(pending);
+}
+
+void inspectUpdates(AdviceList &result, const InstanceBodySymbol &body, const Context &ctx,
+                    const ProceduralBlockSymbol &proc) {
+    auto update = clockedUpdate(proc, body);
+    if (!update)
+        return;
+    auto event = edgeOf(update->event, body);
+    if (!event || !ctx.matchesRole(event->site, "rtl"))
+        return;
+    const auto &report = ctx.report;
+    if (report.opts.enabled("KL-RTL-025")) {
+        auto list = sequenceBody(update->data).as_if<StatementList>();
+        std::map<const Symbol *, SourceRange> previous;
+        if (list) {
+            for (auto stmt : list->list) {
+                auto assign = directAssignment(*stmt);
+                auto dest = assign ? localSignal(assign->left(), body) : nullptr;
+                // A branch or delay ends the run of unconditional writes.
+                if (!dest || dest->kind != SymbolKind::Variable || !assign->isNonBlocking() ||
+                    !ctx.matchesRole(assign->sourceRange.start(), "rtl")) {
+                    previous.clear();
+                    continue;
+                }
+                auto site = assign->left().sourceRange;
+                if (auto it = previous.find(dest); it != previous.end()) {
+                    result.push_back(
+                        {"KL-RTL-025",
+                         it->second.start(),
+                         report.local("A later nonblocking assignment to this entire register "
+                                      "overwrites this update in the same clocked block. Check the "
+                                      "intended priority.",
+                                      "同じブロック内で、この後にもう一度レジスタ全体に"
+                                      "ノンブロッキング代入しています。後の値が残るため、"
+                                      "代入の優先順位を確認してください。"),
+                         {{"register", dest->name}, {"clock", event->clock->name}},
+                         {{site.start(), report.local("later write", "後続の代入")},
+                          {event->site, report.local("clock", "クロック")}},
+                         it->second.end()});
+                }
+                previous.insert_or_assign(dest, site);
+            }
+        }
+    }
+    if (!update->reset || !report.opts.enabled("KL-RTL-026"))
+        return;
+    auto clear = directAssignment(*update->reset);
+    auto normal = directAssignment(update->data);
+    if (!clear || !normal || !clear->isNonBlocking() || !normal->isNonBlocking() ||
+        !ctx.matchesRole(normal->sourceRange.start(), "rtl"))
+        return;
+    auto dest = localSignal(clear->left(), body);
+    auto &load = clear->right().unwrapImplicitConversions();
+    auto incoming = localSignal(load, body);
+    auto data = localSignal(normal->right().unwrapImplicitConversions(), body);
+    if (!dest || dest->kind != SymbolKind::Variable || dest != localSignal(normal->left(), body) ||
+        !incoming || !data || data == incoming || data == dest || incoming == dest ||
+        incoming == event->clock)
+        return;
+    auto &guard = update->guard;
+    if (!guard || incoming == guard->signal)
+        return;
+    result.push_back(
+        {"KL-RTL-026",
+         load.sourceRange.start(),
+         report.local("The asynchronous branch loads a signal into this register. "
+                      "Check whether asynchronous data loading or a fixed reset value is intended.",
+                      "非同期分岐で信号の値をレジスタに取り込んでいます。非同期ロードを意図したか、"
+                      "固定のリセット値が必要か確認してください。"),
+         {{"register", dest->name},
+          {"clock", event->clock->name},
+          {"control", guard->signal->name},
+          {"asyncInput", incoming->name},
+          {"dataInput", data->name}},
+         {{guard->site, report.local("asynchronous control", "非同期制御")},
+          {normal->left().sourceRange.start(), report.local("normal write", "通常時の代入")}},
+         load.sourceRange.end()});
+}
+
 void inspectReset(AdviceList &result, const InstanceBodySymbol &body, const Context &ctx,
                   const analysis::AnalysisManager &manager, const ProceduralBlockSymbol &proc) {
-    if (proc.procedureKind != ProceduralBlockKind::AlwaysFF || proc.isFromAssertion)
+    const bool ff = proc.procedureKind == ProceduralBlockKind::AlwaysFF;
+    if (proc.isFromAssertion || (!ff && proc.procedureKind != ProceduralBlockKind::Always))
         return;
     auto timed = sequenceBody(proc.getBody()).as_if<TimedStatement>();
     if (!timed)
         return;
     auto events = timed->timing.as_if<EventListControl>();
     auto branch = sequenceBody(timed->stmt).as_if<ConditionalStatement>();
-    if (!events || events->events.size() != 2 || !branch || !branch->ifFalse ||
-        branch->conditions.size() != 1 || branch->conditions.front().pattern)
+    if (!events || events->events.size() != 2 || !branch || !branch->ifFalse)
         return;
     auto reset = edgeOf(*events->events[0], body);
     auto clock = edgeOf(*events->events[1], body);
     if (!reset || !clock || reset->clock == clock->clock)
         return;
-    auto condition = &branch->conditions.front().expr->unwrapImplicitConversions();
-    bool activeLow = false;
-    if (auto unary = condition->as_if<UnaryExpression>()) {
-        if (unary->op != UnaryOperator::LogicalNot && unary->op != UnaryOperator::BitwiseNot)
-            return;
-        activeLow = true;
-        condition = &unary->operand().unwrapImplicitConversions();
-    }
-    auto signal = localSignal(*condition, body);
+    auto guard = resetGuard(*branch, body);
+    if (!guard)
+        return;
+    const auto &[signal, site, activeLow] = *guard;
     if (signal == clock->clock)
         std::swap(clock, reset);
-    if (signal != reset->clock || activeLow != (reset->edge == EdgeKind::NegEdge))
+    if (signal != reset->clock)
+        return;
+    const auto &report = ctx.report;
+    const bool mismatch = activeLow != (reset->edge == EdgeKind::NegEdge);
+    // Preserve the original scope of the partial-reset experiment.
+    if (!mismatch && (!ff || branch->conditions.front().expr->unwrapImplicitConversions().kind ==
+                                 ExpressionKind::BinaryOp))
+        return;
+    if (!report.opts.enabled(mismatch ? "KL-RTL-016" : "KL-RTL-013"))
         return;
     auto cleared = branchWrites(branch->ifTrue, true, body, proc, manager);
     auto normal = branchWrites(*branch->ifFalse, false, body, proc, manager);
-    if (!cleared || !normal || cleared->empty() || cleared->size() >= normal->size())
+    if (!cleared || !normal || cleared->empty() || cleared->size() > normal->size())
         return;
 
     std::set<const Symbol *> targets;
@@ -221,7 +575,32 @@ void inspectReset(AdviceList &result, const InstanceBodySymbol &body, const Cont
             return;
         assigned.emplace_back(write.var->name);
     }
-    const auto &report = ctx.report;
+    if (mismatch) {
+        // Require an actual data transfer to a register cleared by the guard.
+        // Two constant branches alone do not identify the intended reset.
+        bool data = false;
+        for (const auto &write : *normal)
+            if (write.data && !targets.contains(write.var))
+                data = true;
+        if (!data)
+            return;
+        result.push_back(
+            {"KL-RTL-016",
+             reset->site,
+             report.local("The asynchronous edge selects the opposite level from the constant "
+                          "reset branch for a 0/1 transition. Check the edge and guard polarity.",
+                          "0 と 1 の間で変化するとき、非同期エッジの後の値では定数を代入する"
+                          "リセット分岐に入りません。エッジと条件の極性を確認してください。"),
+             {{"clock", clock->clock->name},
+              {"reset", signal->name},
+              {"resetEdge", edgeName(reset->edge)},
+              {"activeLow", activeLow},
+              {"assignedInReset", assigned}},
+             {{site, report.local("reset condition", "リセット条件")},
+              {clock->site, report.local("clock", "クロック")},
+              {signal->location, report.local("reset declaration", "リセットの宣言")}}});
+        return;
+    }
     for (const auto &write : *normal) {
         if (!targets.contains(write.var))
             continue;
@@ -239,7 +618,7 @@ void inspectReset(AdviceList &result, const InstanceBodySymbol &body, const Cont
               {"activeLow", activeLow},
               {"variable", write.var->name},
               {"assignedInReset", assigned}},
-             {{condition->sourceRange.start(), report.local("reset condition", "リセット条件")},
+             {{site, report.local("reset condition", "リセット条件")},
               {reset->site, report.local("asynchronous edge", "非同期エッジ")},
               {write.var->location, report.local("register declaration", "レジスタの宣言")}},
              write.site.end()});
@@ -252,11 +631,30 @@ AdviceList inspectSequential(const InstanceBodySymbol &body, const Context &ctx,
     AdviceList result;
     if (body.getDefinition().definitionKind != DefinitionKind::Module)
         return result;
-    if (ctx.report.opts.enabled("KL-RTL-012"))
+    if (ctx.report.opts.enabled("KL-RTL-012") || ctx.report.opts.enabled("KL-RTL-017"))
         inspectTransfers(result, body, ctx, manager);
-    if (ctx.report.opts.enabled("KL-RTL-013"))
-        for (const auto &proc : body.membersOfType<ProceduralBlockSymbol>())
-            inspectReset(result, body, ctx, manager, proc);
+    bool reset = ctx.report.opts.enabled("KL-RTL-013") || ctx.report.opts.enabled("KL-RTL-016");
+    bool clock = ctx.report.opts.enabled("KL-RTL-015");
+    const auto &opts = ctx.report.opts;
+    bool cdc = opts.enabled("KL-RTL-019") || opts.enabled("KL-RTL-020") ||
+               opts.enabled("KL-RTL-021") || opts.enabled("KL-RTL-022") ||
+               opts.enabled("KL-RTL-023") || opts.enabled("KL-RTL-024");
+    bool updates = opts.enabled("KL-RTL-025") || opts.enabled("KL-RTL-026");
+    if (reset || clock || cdc || updates) {
+        ClockedWrites writes;
+        for (const auto &proc : body.membersOfType<ProceduralBlockSymbol>()) {
+            if (reset)
+                inspectReset(result, body, ctx, manager, proc);
+            if (clock)
+                inspectClockLogic(result, body, ctx, manager, proc);
+            if (updates)
+                inspectUpdates(result, body, ctx, proc);
+            if (cdc)
+                collectClockedWrites(writes, body, ctx, manager, proc);
+        }
+        if (cdc)
+            inspectCdc(result, body, ctx, writes, manager);
+    }
     return result;
 }
 } // namespace kl

@@ -12,9 +12,11 @@ class ExpressionStatement;
 class ConcurrentAssertionStatement;
 class BlockStatement;
 class BinaryExpression;
+class ElementSelectExpression;
 class ProceduralAssignStatement;
 class AssignmentExpression;
 class PortSymbol;
+class InstanceSymbol;
 class StreamingConcatenationExpression;
 } // namespace slang::ast
 
@@ -30,6 +32,9 @@ struct Advice {
 slang::SourceRange invocationRange(const slang::ast::CallExpression &call);
 const slang::ast::Statement &sequenceBody(const slang::ast::Statement &statement);
 using AdviceList = std::vector<Advice>;
+AdviceList inspectSensitivity(const slang::ast::ProceduralBlockSymbol &block, const Report &report);
+std::optional<Advice> inspectGuard(const slang::ast::Expression &expr, const Report &report);
+AdviceList inspectIndex(const slang::ast::ElementSelectExpression &expr, const Report &report);
 AdviceList inspectDrivers(const slang::ast::VariableSymbol &var, const slang::ast::Expression *init,
                           const Context &ctx, const slang::analysis::AnalysisManager &manager);
 AdviceList inspectSequential(const slang::ast::InstanceBodySymbol &body, const Context &ctx,
@@ -37,6 +42,7 @@ AdviceList inspectSequential(const slang::ast::InstanceBodySymbol &body, const C
 AdviceList inspectCombinational(const slang::ast::ProceduralBlockSymbol &block, const Context &ctx,
                                 const slang::analysis::AnalysisManager &manager);
 AdviceList inspectPortKind(const slang::ast::PortSymbol &port, const Report &report);
+AdviceList inspectPortSwaps(const slang::ast::InstanceSymbol &instance, const Report &report);
 AdviceList inspectAssignment(const slang::ast::AssignmentExpression &expr, const Report &report);
 AdviceList inspectStream(const slang::ast::StreamingConcatenationExpression &expr,
                          const Context &ctx);

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Pass source files on the command line. Select individual checks by removing IDs.
+version = 1
+profile = "rtl"
+optionalChecks = [
+  "KL-RTL-015", # Logic on a clock path
+  "KL-RTL-016", # Asynchronous reset polarity
+  "KL-RTL-017", # Multi-bit CDC, direct bus transfer
+  "KL-RTL-018", # Positional input swap
+]

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+version = 1
+profile = "rtl"
+optionalChecks = [
+  "KL-RTL-021", # Fanout from the first receiving flip-flop
+  "KL-RTL-022", # Logic between first and second stages
+  "KL-RTL-023", # Opposite sampling edges
+  "KL-RTL-024", # Logic before the first stage
+]

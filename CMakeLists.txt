@@ -40,7 +40,7 @@ add_executable(kirima-lint
     src/main.cpp src/config.cpp src/options.cpp
     src/report.cpp src/sarif.cpp src/policy.cpp src/identity.cpp src/locations.cpp
     src/analysis.cpp src/casts.cpp src/flow.cpp src/format.cpp src/rules.cpp
-    src/optional.cpp src/sequential.cpp src/structure.cpp src/tb_optional.cpp
+    src/optional.cpp src/sequential.cpp src/cdc.cpp src/structure.cpp src/rtl_behavior.cpp src/tb_optional.cpp
     src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
@@ -67,7 +67,7 @@ endif()
 if(BUILD_TESTING)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
     foreach(suite IN ITEMS cli rtl tb policy optional uvm objection sva editor saved project remedies
-                           coverage mixed sarif config gate review sequential paths)
+                           coverage mixed sarif config gate review sequential paths quality cdc rtl_behavior)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

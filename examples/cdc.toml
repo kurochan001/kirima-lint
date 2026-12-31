@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Clock domain crossing (CDC) review. Pass source files on the command line.
+version = 1
+profile = "rtl"
+optionalChecks = [
+  "KL-RTL-017", # Multi-bit CDC, direct bus transfer
+  "KL-RTL-019", # Single-source CDC reconvergence
+  "KL-RTL-020", # Multi-source CDC reconvergence
+]

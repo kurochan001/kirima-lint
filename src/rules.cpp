@@ -181,7 +181,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 }
             }
         }
-        if (report.opts.enabled("KL-RTL-012") || report.opts.enabled("KL-RTL-013"))
+        if (report.opts.enabled("KL-RTL-018"))
+            addAdvice(inspectPortSwaps(symbol, report));
+        if (rtl && !report.opts.optionalChecks.empty())
             addAdvice(inspectSequential(body, ctx, manager));
         if (auto it = coverage.find(&body); it != coverage.end())
             addAdvice(it->second);
@@ -204,6 +206,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ProceduralBlockSymbol &block) {
+        if (report.opts.enabled("KL-RTL-027"))
+            addAdvice(inspectSensitivity(block, report));
         if (!report.opts.optionalChecks.empty())
             addAdvice(inspectCombinational(block, ctx, manager));
         if (auto pos = ctx.partial.find(&block); pos != ctx.partial.end()) {
@@ -357,6 +361,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(variable);
     }
 
+    void handle(const ElementSelectExpression &expr) {
+        if (report.opts.enabled("KL-RTL-030") && !assertion)
+            addAdvice(inspectIndex(expr, report));
+        visitDefault(expr);
+    }
+
     void handle(const BinaryExpression &expr) {
         if (report.opts.enabled("KL-RTL-011"))
             addAdvice(inspectLiteralWidth(expr, report));
@@ -384,6 +394,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ConditionalStatement &stmt) {
+        if (process && !assertion && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&
+            (report.opts.enabled("KL-RTL-028") || report.opts.enabled("KL-RTL-029"))) {
+            if (auto item = inspectGuard(*stmt.conditions[0].expr, report)) {
+                auto existing =
+                    item->id == "KL-RTL-028" ? ctx.find("int-bool-conv", item->site) : nullptr;
+                emitAdvice(*item, existing);
+            }
+        }
         if (tb && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern &&
             reportsError(stmt.ifTrue)) {
             const auto &cond = stmt.conditions[0].expr->unwrapImplicitConversions();

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+version = 1
+profile = "rtl"
+optionalChecks = [
+  "KL-RTL-025", # Overwritten nonblocking assignment
+  "KL-RTL-026", # Asynchronous data load
+  "KL-RTL-027", # Omitted sensitivity list input
+  "KL-RTL-028", # Bitwise complement in a condition
+  "KL-RTL-029", # Logical comparison against X/Z
+  "KL-RTL-030", # Index too narrow to reach all bits
+]
