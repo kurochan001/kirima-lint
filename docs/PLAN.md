@@ -130,7 +130,7 @@ We reran the four examples individually with the CLI using slang `9ab65473`. The
 
 ## 4. Scope and candidate extensions
 
-The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 116 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 127 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
 
 Eleven [checks from kirimasim-tests](rules/README.md#suite-pitfalls) are available individually or in two configurations. The [RTL set](../examples/rtl-pitfalls.toml) covers unpacked array order and carry loss in a concatenation. The [testbench set](../examples/tb-pitfalls.toml) covers process handles, associative array traversal, reduction widths, distribution weights, constraint arithmetic, one-hot checks, deferred assertion actions, transition bins and toggle measurement. Review intentional uses on real projects before enabling these checks by default.
 
@@ -145,6 +145,10 @@ The [seven checks from kirimasim-uvm-tests](rules/README.md#uvm-contracts) use b
 Added [nine checks from the UVM template](rules/README.md#template) and extended `KL-RTL-042` to enabled counter increments. The [evaluation](EVALUATION.md#template) separates address and readback mutations, coverage accounting and DPI-C compatibility.
 
 Added [twelve checks from Kirima UVM](rules/README.md#kirima-uvm) covering configuration names, responses, register accesses and recording. The [evaluation](EVALUATION.md#kirima-uvm) separates the upstream simulation results from static analysis with two libraries.
+
+Added [eleven checks from six projects](rules/README.md#series-verification). The [evaluation](EVALUATION.md#series-verification) includes W2 before and after its fix and controls that vary one condition at a time.
+
+For future candidates, compare [closed kirimasim bugs](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) with their regression tests. Separate simulator defects from source patterns a designer can review. Check existing slang and kirima-lint diagnostics and provide a minimal example and a closely matched control for each new candidate.
 
 Four [CDC synchronizer checks](rules/README.md#cdc-stages) and six [RTL update and condition checks](rules/README.md#rtl-behavior) are available as opt-ins. Defaults are unchanged. Regression tests cover diagnostic locations, controls and merging with existing warnings.
 

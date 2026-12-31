@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 116 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 127 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 116 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 127 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -30,6 +30,9 @@ Version `0.1.0-dev` defines 116 rule IDs. The CLI also reports slang diagnostics
 | [DDR mutation tests](#ddr) | `KL-RTL-039`–`044`, `KL-TB-014`–`017` | [RTL](../../examples/rtl-ddr.toml) · [TB](../../examples/tb-ddr.toml) |
 | [UVM template](#template) | `KL-RTL-045`–`050`, `KL-COV-007`–`008`, `KL-TB-018` | [RTL](../../examples/rtl-template.toml) · [Accounting](../../examples/tb-template.toml) · [0.7.4 only](../../examples/tb-template-074.toml) |
 | [Kirima UVM](#kirima-uvm) | `KL-UVM-010`–`021` | TB `--check` or [twelve-check configuration](../../examples/tb-kirima-uvm.toml) |
+| [Bit dependencies and consecutive requests](#series-verification) | `KL-RTL-051`–`052` | [RTL](../../examples/rtl-series.toml) |
+| [Verification and run control](#series-verification) | `KL-COV-009`–`010`, `KL-SVA-013`–`016`, `KL-TB-019`–`020` | [TB](../../examples/tb-series.toml) |
+| [AMS bridge](#series-verification) | `KL-AMS-001` | [TB for AMS](../../examples/tb-ams.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -514,6 +517,32 @@ All twelve checks are opt-in advice for `tb`. They inspect calls and types bound
 | [`KL-UVM-021`](guide/KL-UVM-021.md) | Enabling or disabling recording immediately after `accept_tr` or `begin_tr` on the same transaction. | [tr-state](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr-state.md) |
 
 `011` and `012` inspect the pattern in `uvm_is_match` and `inst_name` in `uvm_config_db::set`, excluding `/.../`. Checks `010`–`015` require constants. Checks `019` and `021` require adjacent operations on the same variable. Check `020` stops tracking an empty queue at other uses or changes of control flow.
+
+<a name="series-verification"></a>
+
+## Verification cases from six kirimasim projects
+
+[Evaluation and reproduction](../EVALUATION.md#series-verification) · [Two RTL checks](../../examples/rtl-series.toml) · [Eight TB checks](../../examples/tb-series.toml) · [One AMS check](../../examples/tb-ams.toml)
+
+All checks are opt-in advice. For example, use `--profile tb --check KL-SVA-014` to select the vector edge check alone. The upstream sources include deliberate tests and examples that already use guards.
+
+| Guide (Japanese) | What to review | Upstream case |
+|---|---|---|
+| [`KL-RTL-051`](guide/KL-RTL-051.md) | A bit feeds its own driver through continuous assignments without delays. Tracks fixed slices and concatenations by bit. | [bit_cycles.py](https://github.com/kurochan001/kirimasim-formal-native/blob/179ed5d0b443d22682fdeb1bf351408bf21f216a/tests/bit_cycles.py#L520-L580) |
+| [`KL-RTL-052`](guide/KL-RTL-052.md) | Grant stays high or follows request while the busy branch only clears the pending flag and response. Check consecutive accepted requests. | [W2](https://github.com/kurochan001/kirimasim-bench/commit/048abfd43ec572791c135497813d77bb7af35802) |
+| [`KL-COV-009`](guide/KL-COV-009.md) | An instance operation such as `sample()` immediately uses an embedded covergroup after a shallow copy without a guard. | [#432](https://github.com/kurochan001/kirimasim/issues/432) |
+| [`KL-COV-010`](guide/KL-COV-010.md) | The constructor assigns an instance constant used in a bin definition after constructing its covergroup. Excludes uses only at sampling or in `iff`. | [#467](https://github.com/kurochan001/kirimasim/issues/467) |
+| [`KL-SVA-013`](guide/KL-SVA-013.md) | A clocked concurrent property compares a current value read via `const'` with a sampled signal, or uses that cast as the first argument of `$sampled` or `$past`. | [#435](https://github.com/kurochan001/kirimasim/issues/435) |
+| [`KL-SVA-014`](guide/KL-SVA-014.md) | A nonconstant multi-bit integral argument to `$rose` or `$fell` tests only its least significant bit, index 3 for `[0:3]`. | [sampled.py](https://github.com/kurochan001/kirimasim-formal-native/blob/179ed5d0b443d22682fdeb1bf351408bf21f216a/tests/sampled.py#L103-L113) |
+| [`KL-SVA-015`](guide/KL-SVA-015.md) | A parent forwards an input directly or through one alias to the antecedent of a child's same-sample assumption about its output. Check who guarantees that assumption. | [contracts.sv](https://github.com/kurochan001/kirimasim-formal-native/blob/179ed5d0b443d22682fdeb1bf351408bf21f216a/examples/contracts.sv#L3-L17) |
+| [`KL-SVA-016`](guide/KL-SVA-016.md) | An `assert` repeats an `assume` in the same module, matching clock, edge, simple disable condition and expression including temporal operators. | [boundaries.py](https://github.com/kurochan001/kirimasim-formal/blob/5869a35d344e6f073806e178faa0c42323472db1/kirima/boundaries.py#L57-L73) |
+| [`KL-TB-019`](guide/KL-TB-019.md) | A discarded `$value$plusargs` result precedes `$readmemh`, `$readmemb` or `$fopen` using the same filename in a straight-line block. Excludes initialized or previously referenced variables. | [REGFILE](https://github.com/kurochan001/kirimasim-regress/blob/837de5d7484428d59c7f60409ca7bbbbd56b0d8c/docs/PLAN.ja.md#L235-L246) |
+| [`KL-TB-020`](guide/KL-TB-020.md) | `$finish` immediately follows `$error`. A runner checking only the exit code can count a failing test as a pass. | [m1c](https://github.com/kurochan001/kirimasim-regress/blob/837de5d7484428d59c7f60409ca7bbbbd56b0d8c/docs/notes/m1c-proposal.ja.md#L31-L44) |
+| [`KL-AMS-001`](guide/KL-AMS-001.md) | One-bit nets or variables in one module have names that collide under the bridge's ASCII case folding. | [ambiguous.sv](https://github.com/kurochan001/kirimasim-ams/blob/21c351a15f5821734bab2e35362e0c6b9c181777/tests/ambiguous.sv#L3-L7) |
+
+`KL-RTL-051` bounds bit expansion at module scope and skips dynamic indexing and cross-hierarchy paths. `052` expects W2-style request, grant and response-valid names and branches. Use it where consecutive requests can be accepted and each acceptance requires a response.
+
+`KL-SVA-015` cannot establish the environment's constraints. `016` compares bound expression trees and can miss logically equivalent forms. `KL-TB-019` does not follow initialization through other processes or tasks. `KL-AMS-001` does not read the netlist or `+ams_scope`.
 
 <a name="experiments"></a>
 

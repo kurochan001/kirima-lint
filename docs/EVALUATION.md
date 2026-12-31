@@ -452,3 +452,39 @@ python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --kirima-uvm ../kirima-uvm 
 Both libraries use `UVM_NO_DPI`. Only the fix build adds `KIRIMA_UVM_FIX_ALL`. Text search only selects suite candidates. It includes comments and can miss names introduced by macros. The driver analyzes batches of 24 and splits incomplete batches. The `controls` and `suite` groups record sites deduplicated by rule, scope, path, line and column. `officialVariants` records the retry macros and results separately.
 
 We also compared the [existing 2,040 files in 2,976 configurations](#suite-pitfalls) against the [previous revision](https://github.com/kurochan001/kirima-lint/tree/47733f3f7b5aab0840350ccb3a5a478e37955272) with both defaults and the existing `*-pitfalls.toml` settings. Exit codes, IDs, lines, severity and fingerprints were identical, including the six previously incomplete default runs.
+
+<a name="series-verification"></a>
+
+## Eleven checks from six kirimasim projects
+
+[Rule details and upstream links](rules/README.md#series-verification) · [Reproduction script](../tools/evaluate_series.py)
+
+On 2026-12-31 we linted SystemVerilog sources on Linux. Each count covers only the specified rule ID. W2 uses both sides of an upstream fix. Other inputs include excerpts and controlled edits. We did not run a CPU, simulator, formal engine or AMS bridge.
+
+| Project | Rule | Inputs and findings |
+|---|---|---|
+| [kirimasim-bench W2 fix](https://github.com/kurochan001/kirimasim-bench/commit/048abfd43ec572791c135497813d77bb7af35802) | `KL-RTL-052` | Two grants in `workloads/w2/tb.sv` before the fix (instruction and data, lines 57 and 63), zero afterwards. A stub supplies only the parameters and ports of `ibex_core`. |
+| kirimasim-formal-native | `KL-RTL-051` | A comparison driving `y[0]` gave one finding when reading `y[2:0]` and zero with `y[3:1]`. |
+| kirimasim-formal-native | `KL-SVA-014`, `015` | Two calls on a `[0:1]` vector, `$rose` and `$fell`. Directly forwarding `request` to the child gave one finding, gating it with `request && full` gave zero. |
+| kirimasim-formal | `KL-SVA-016` | Identical `cnt < 3` bounds in the assumption and assertion gave one finding. Changing just the assertion to `cnt < 2` gave zero. |
+| kirimasim-regress | `KL-TB-019` | The original guard on `REGFILE` gave zero findings. Discarding the result before the file read gave one. |
+| kirimasim-ams | `KL-AMS-001` | One finding in `ambiguous.sv` and zero after renaming one signal to `auxSense`. |
+
+**Additional cases.** Separately from these 13 inputs, [kirimasim #432](https://github.com/kurochan001/kirimasim/issues/432) gave zero `KL-COV-009` findings with its guarded method and one with `b.cg.sample()` directly after the copy. Moving the constant assignment before construction in [#467](https://github.com/kurochan001/kirimasim/issues/467) reduced `KL-COV-010` from one to zero. The `const'(k) == k` comparison in [#435](https://github.com/kurochan001/kirimasim/issues/435) gave one `KL-SVA-013` finding. These checks highlight source semantics and do not diagnose simulator defects.
+
+`KL-TB-020` draws on [kirimasim-regress observations](https://github.com/kurochan001/kirimasim-regress/blob/837de5d7484428d59c7f60409ca7bbbbd56b0d8c/docs/notes/m1c-proposal.ja.md#L31-L44). The recorded `vvp -n` version returned zero for `$error` followed by `$finish`, so the adapter also checks the log. [Regression tests](../tests/test_series_tb.py) detect adjacent calls and exclude `$fatal` and separate branches.
+
+**Reproduction.** After building, run the first command for seven suites including examples and controls for all eleven rules. Only the 13 inputs in the table require five upstream histories in sibling directories. Skip cloning if these are already available. The script reads pinned sources with `git show`, verifies analysis completion and counts, and prints locations as JSON.
+
+```sh
+ctest --test-dir build -R '^series_' --output-on-failure
+for repo in kirimasim-bench kirimasim-formal-native kirimasim-formal kirimasim-regress kirimasim-ams
+do
+  git clone "https://github.com/kurochan001/$repo.git" "../$repo"
+done
+python3 tools/evaluate_series.py --binary build/kirima-lint
+```
+
+Use `--repos` to specify another parent directory. Include both the W2 fix and its parent.
+
+**Compatibility.** Across the [same 2,040 files in 2,976 configurations](#suite-pitfalls), defaults and existing `*-pitfalls.toml` configurations matched the [previous revision](https://github.com/kurochan001/kirima-lint/tree/7d4b4c7406985994576f34e43f5a161a82e8b7ec) on exit status, rule ID, line, severity and `fingerprint`. Six configurations remained incomplete. With `rtl-series.toml` or `tb-series.toml` the new rules reported 15 sites in nine files (one `KL-SVA-013`, nine `014` and five `016`), with no exit status changes. These include deliberate boundary tests, so the counts do not measure defects. The separate AMS configuration was outside this sweep.

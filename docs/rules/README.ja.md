@@ -2,13 +2,13 @@
 
 [English](README.md) · [計画](../PLAN.ja.md) · [入力と期待値](../../tests/cases/) · [JSON 定義](../../schemas/report.schema.json)
 
-[全 116 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 127 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 116 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 127 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -30,6 +30,9 @@
 | [DDR の変異試験](#ddr) | `KL-RTL-039`〜`044`、`KL-TB-014`〜`017` | [RTL 用](../../examples/rtl-ddr.toml) · [TB 用](../../examples/tb-ddr.toml) |
 | [UVM テンプレート](#template) | `KL-RTL-045`〜`050`、`KL-COV-007`〜`008`、`KL-TB-018` | [RTL](../../examples/rtl-template.toml) · [集計](../../examples/tb-template.toml) · [0.7.4 専用](../../examples/tb-template-074.toml) |
 | [Kirima UVM](#kirima-uvm) | `KL-UVM-010`〜`021` | TB の `--check` または [12 規則の設定](../../examples/tb-kirima-uvm.toml) |
+| [ビット依存と連続要求](#series-verification) | `KL-RTL-051`〜`052` | [RTL 用](../../examples/rtl-series.toml) |
+| [検証条件と実行制御](#series-verification) | `KL-COV-009`〜`010`、`KL-SVA-013`〜`016`、`KL-TB-019`〜`020` | [TB 用](../../examples/tb-series.toml) |
+| [AMS ブリッジ](#series-verification) | `KL-AMS-001` | [TB 用、AMS 連携時](../../examples/tb-ams.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -522,6 +525,32 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-UVM-021`](guide/KL-UVM-021.md) | 同じトランザクションの `accept_tr` または `begin_tr` の直後に記録を有効化・無効化しています。 | [tr-state](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr-state.ja.md) |
 
 `011` と `012` は `uvm_is_match` のパターンと `uvm_config_db::set` の `inst_name` を調べ、`/.../` は除外します。`010`〜`015` は定数だけを対象にします。`019` と `021` は同じ変数に対する連続した操作に限定します。`020` は他の用途で参照された時点や制御の分岐で空の追跡を打ち切ります。
+
+<a name="series-verification"></a>
+
+## kirimasim シリーズ 6 リポジトリの検証例
+
+[評価と再現手順](../EVALUATION.ja.md#series-verification) · [RTL 2 規則](../../examples/rtl-series.toml) · [TB 8 規則](../../examples/tb-series.toml) · [AMS 1 規則](../../examples/tb-ams.toml)
+
+すべて選択式の助言です。例として、ベクトルの変化だけを調べるには `--profile tb --check KL-SVA-014` を指定します。表の検証例は規則の着想元です。意図的な試験や、既に対策を含むコードもあります。
+
+| 図解 | 確認する記述 | 検証例 |
+|---|---|---|
+| [`KL-RTL-051`](guide/KL-RTL-051.md) | 遅延のない連続代入をたどると、書き込むビット自身に戻ります。固定範囲や連結をビットごとに区別します。 | [bit_cycles.py](https://github.com/kurochan001/kirimasim-formal-native/blob/179ed5d0b443d22682fdeb1bf351408bf21f216a/tests/bit_cycles.py#L520-L580) |
+| [`KL-RTL-052`](guide/KL-RTL-052.md) | 常時許可または要求直結の許可信号に対し、処理中の分岐がフラグと応答を下げるだけです。連続受理時に応答が抜けないか確認します。 | [W2](https://github.com/kurochan001/kirimasim-bench/commit/048abfd43ec572791c135497813d77bb7af35802) |
+| [`KL-COV-009`](guide/KL-COV-009.md) | クラスの浅いコピー直後、コピー先の埋め込み covergroup に対してガードなしで `sample()` などを呼びます。 | [#432](https://github.com/kurochan001/kirimasim/issues/432) |
+| [`KL-COV-010`](guide/KL-COV-010.md) | ビンの定義に使うインスタンス定数の代入が、コンストラクタ内で covergroup 生成より後です。`iff` やサンプル時だけの参照を除きます。 | [#467](https://github.com/kurochan001/kirimasim/issues/467) |
+| [`KL-SVA-013`](guide/KL-SVA-013.md) | クロック付き並行プロパティで `const'` の現在値とサンプル値を比較するか、`$sampled` または `$past` の第 1 引数にこのキャストを使います。 | [#435](https://github.com/kurochan001/kirimasim/issues/435) |
+| [`KL-SVA-014`](guide/KL-SVA-014.md) | `$rose` または `$fell` に複数ビットの非定数整数式を渡します。見るのは最下位ビットで、`[0:3]` では添字 3 です。 | [sampled.py](https://github.com/kurochan001/kirimasim-formal-native/blob/179ed5d0b443d22682fdeb1bf351408bf21f216a/tests/sampled.py#L103-L113) |
+| [`KL-SVA-015`](guide/KL-SVA-015.md) | 子の同一サンプルの含意で前件となる入力を、親入力から直接または 1 本の配線経由で渡しています。前提を誰が保証するか確認します。 | [contracts.sv](https://github.com/kurochan001/kirimasim-formal-native/blob/179ed5d0b443d22682fdeb1bf351408bf21f216a/examples/contracts.sv#L3-L17) |
+| [`KL-SVA-016`](guide/KL-SVA-016.md) | 同一モジュールの `assume` と `assert` で、クロック、エッジ、単純な無効化条件、時間演算子を含む式が一致します。 | [boundaries.py](https://github.com/kurochan001/kirimasim-formal/blob/5869a35d344e6f073806e178faa0c42323472db1/kirima/boundaries.py#L57-L73) |
+| [`KL-TB-019`](guide/KL-TB-019.md) | `$value$plusargs` の成否を捨て、初期値や先行参照のないファイル名を同じ直列ブロックで `$readmemh`、`$readmemb`、`$fopen` のいずれかに渡します。 | [REGFILE](https://github.com/kurochan001/kirimasim-regress/blob/837de5d7484428d59c7f60409ca7bbbbd56b0d8c/docs/PLAN.ja.md#L235-L246) |
+| [`KL-TB-020`](guide/KL-TB-020.md) | `$error` の直後に `$finish` があります。終了値だけで判定する環境ではエラーが合格扱いになり得ます。 | [m1c](https://github.com/kurochan001/kirimasim-regress/blob/837de5d7484428d59c7f60409ca7bbbbd56b0d8c/docs/notes/m1c-proposal.ja.md#L31-L44) |
+| [`KL-AMS-001`](guide/KL-AMS-001.md) | 同一モジュール内の 1 ビットのネットや変数が、ASCII の大文字と小文字を区別しないブリッジで同じ名前になります。 | [ambiguous.sv](https://github.com/kurochan001/kirimasim-ams/blob/21c351a15f5821734bab2e35362e0c6b9c181777/tests/ambiguous.sv#L3-L7) |
+
+`KL-RTL-051` はモジュール直下でビット展開量を制限し、動的な添字や階層をまたぐ経路は追いません。`052` は W2 と同じ要求・許可・応答有効の命名と分岐を想定します。連続受理が可能で、受理ごとに応答が必要な場合に使います。
+
+`KL-SVA-015` は上位環境の制約を証明しません。`016` は構文木と参照先を比べます。論理的に等価な式を網羅しません。`KL-TB-019` は別プロセスやタスクを通じた初期化を、`KL-AMS-001` はネットリストや `+ams_scope` を調べません。
 
 <a name="experiments"></a>
 

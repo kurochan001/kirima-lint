@@ -33,7 +33,7 @@ void usage() {
   --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
-                           rtl: KL-RTL-004 through KL-RTL-050
+                           rtl: KL-RTL-004 through KL-RTL-052
                                 KL-RTL-015 through KL-RTL-018 cover design quality
                                 CDC: KL-RTL-017 (multi-bit), KL-RTL-019 (single-source
                                 reconvergence), KL-RTL-020 (multi-source reconvergence)
@@ -43,9 +43,14 @@ void usage() {
                                 KL-RTL-033 through KL-RTL-038 review code coverage
                                 KL-RTL-039 through KL-RTL-044 check slices, priority and AXI signals
                                 KL-RTL-045 through KL-RTL-050 check masks, addresses and registers
-                           tb: KL-TB-004 through KL-TB-018, KL-UVM-001 through KL-UVM-021,
-                               KL-RAND-003, KL-RAND-004, KL-SVA-001 through KL-SVA-012,
-                               KL-COV-001 through KL-COV-008
+                                KL-RTL-051 and KL-RTL-052 review loops and request handling
+                           tb: KL-TB-004 through KL-TB-020, KL-UVM-001 through KL-UVM-021,
+                               KL-RAND-003, KL-RAND-004, KL-SVA-001 through KL-SVA-016,
+                               KL-COV-001 through KL-COV-010, KL-AMS-001
+                               KL-TB-019 and KL-TB-020 review test inputs and termination
+                               KL-SVA-013 through KL-SVA-016 review sampling and assumptions
+                               KL-COV-009 and KL-COV-010 review embedded covergroups
+                               KL-AMS-001 checks names for kirimasim-ams bridges
                                KL-COV-007 and KL-COV-008 review coverage accounting
                                KL-TB-018 targets DPI-C array slices on kirimasim 0.7.4
                                KL-TB-014 through KL-TB-017 check time calculations and decisions
@@ -299,7 +304,8 @@ void parse(Options &o, const Strings &args) {
             "KL-RTL-028", "KL-RTL-029", "KL-RTL-030", "KL-RTL-031", "KL-RTL-032", "KL-RTL-033",
             "KL-RTL-034", "KL-RTL-035", "KL-RTL-036", "KL-RTL-037", "KL-RTL-038", "KL-RTL-039",
             "KL-RTL-040", "KL-RTL-041", "KL-RTL-042", "KL-RTL-043", "KL-RTL-044", "KL-RTL-045",
-            "KL-RTL-046", "KL-RTL-047", "KL-RTL-048", "KL-RTL-049", "KL-RTL-050"};
+            "KL-RTL-046", "KL-RTL-047", "KL-RTL-048", "KL-RTL-049", "KL-RTL-050", "KL-RTL-051",
+            "KL-RTL-052"};
         static const std::set<std::string> tb = {
             "KL-TB-004",  "KL-TB-005",  "KL-TB-006",  "KL-TB-007",   "KL-TB-008",   "KL-TB-009",
             "KL-UVM-001", "KL-UVM-002", "KL-UVM-003", "KL-SVA-001",  "KL-SVA-002",  "KL-COV-001",
@@ -310,7 +316,9 @@ void parse(Options &o, const Strings &args) {
             "KL-COV-004", "KL-COV-005", "KL-COV-006", "KL-TB-014",   "KL-TB-015",   "KL-TB-016",
             "KL-TB-017",  "KL-TB-018",  "KL-COV-007", "KL-COV-008",  "KL-UVM-010",  "KL-UVM-011",
             "KL-UVM-012", "KL-UVM-013", "KL-UVM-014", "KL-UVM-015",  "KL-UVM-016",  "KL-UVM-017",
-            "KL-UVM-018", "KL-UVM-019", "KL-UVM-020", "KL-UVM-021"};
+            "KL-UVM-018", "KL-UVM-019", "KL-UVM-020", "KL-UVM-021",  "KL-TB-019",   "KL-TB-020",
+            "KL-SVA-013", "KL-SVA-014", "KL-SVA-015", "KL-SVA-016",  "KL-COV-009",  "KL-COV-010",
+            "KL-AMS-001"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

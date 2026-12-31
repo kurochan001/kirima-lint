@@ -130,7 +130,7 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 
 ## 4. 検査の対象と今後の候補
 
-この表には今後の拡張候補も含みます。現在の 116 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
+この表には今後の拡張候補も含みます。現在の 127 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
 
 [kirimasim-tests 由来の 11 規則](rules/README.ja.md#suite-pitfalls)は個別に選択できます。[RTL の設定例](../examples/rtl-pitfalls.toml)は配列代入と連結内の加算、[TB の設定例](../examples/tb-pitfalls.toml)はプロセス、配列の走査と集約、乱数制約、アサーション、カバレッジを対象とします。[修正前後の比較](EVALUATION.ja.md#suite-pitfalls)に加え、実案件で意図的な記述への指摘を確認してから、既定で有効にするか判断します。
 
@@ -145,6 +145,10 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 [UVM テンプレート由来の 9 規則](rules/README.ja.md#template)を追加し、既存の `KL-RTL-042` をイネーブル付きの自己加算に拡張しました。[検証結果](EVALUATION.ja.md#template)にはアドレス、レジスタ読み出し、カバレッジの集計、DPI-C の互換性を分けて記載しています。
 
 [Kirima UVM の検証由来の 12 規則](rules/README.ja.md#kirima-uvm)を追加しました。設定名、応答、レジスタ操作と記録を検査します。[評価](EVALUATION.ja.md#kirima-uvm)ではライブラリの実行結果と、2 版での静的解析結果を分けました。
+
+[6 リポジトリから得た 11 規則](rules/README.ja.md#series-verification)を追加しました。[評価](EVALUATION.ja.md#series-verification)には修正前後の W2 と、検出条件を一つずつ変えた対照例を収録しています。
+
+今後の規則候補を探すときは、[本体で解決済みの Bug](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) と修正時の回帰テストを照合します。シミュレータ側の不具合を切り分け、記述者が見直せる箇所について既存の slang と kirima-lint の診断を確認します。新しい候補には最小の検出例と、似ていても指摘しない対照例を用意します。
 
 [CDC の同期化経路](rules/README.ja.md#cdc-stages)の 4 検査と、[RTL の更新と条件式](rules/README.ja.md#rtl-behavior)の 6 検査を追加しました。既定の検査項目は変わりません。回帰試験では指摘箇所、対照例、既存警告の統合を検証しています。
 

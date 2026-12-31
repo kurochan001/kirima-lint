@@ -82,7 +82,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 116 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 127 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -185,6 +185,18 @@ build/kirima-lint --config examples/tb-kirima-uvm.toml -f tb.f
 ```
 
 Include the UVM package, include paths and project sources in `tb.f`. All twelve checks are opt-in advice. Use `--profile tb --check KL-UVM-013` to select just one. [Configuration](examples/tb-kirima-uvm.toml) · [Evaluation with both libraries](docs/EVALUATION.md#kirima-uvm)
+
+### Eleven checks from six kirimasim projects
+
+[Rule details](docs/rules/README.md#series-verification) · [Cases and reproduction](docs/EVALUATION.md#series-verification)
+
+Check for dropped responses to consecutive requests, assertions that repeat their assumptions and missing test inputs. All eleven checks are opt-in advice. Select the separate AMS configuration only for designs that use bridge lookup.
+
+```sh
+build/kirima-lint --config examples/rtl-series.toml design.sv
+build/kirima-lint --config examples/tb-series.toml tb.sv
+build/kirima-lint --config examples/tb-ams.toml bridge.sv
+```
 
 ### Using the results
 

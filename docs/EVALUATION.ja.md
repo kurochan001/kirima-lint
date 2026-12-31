@@ -452,3 +452,39 @@ python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --kirima-uvm ../kirima-uvm 
 両版に `UVM_NO_DPI`、修正版だけに `KIRIMA_UVM_FIX_ALL` を指定します。試験集での文字列検索は候補選びに限ります。コメントを含み、マクロ展開後に現れる名前などを見落とし得ます。24 本ずつ解析し、未完了の組を分割します。`controls` と `suite` には規則・スコープ・パス・行・列で重複を除いた箇所を記録し、`officialVariants` に再試行のマクロと結果を分けて保存します。
 
 [既存の 2,040 ファイル・2,976 構成](#suite-pitfalls)でも、[変更前](https://github.com/kurochan001/kirima-lint/tree/47733f3f7b5aab0840350ccb3a5a478e37955272)と既定および従来の `*-pitfalls.toml` 設定を比較しました。終了値、規則 ID、行、重大度、`fingerprint` はすべて一致し、既定での未完了 6 構成も変わりませんでした。
+
+<a name="series-verification"></a>
+
+## kirimasim シリーズ 6 リポジトリから得た 11 規則
+
+[規則ごとの着想元、検出条件と図解](rules/README.ja.md#series-verification) · [再現スクリプト](../tools/evaluate_series.py)
+
+2026-12-31 に Linux で SystemVerilog のソースを静的に検査しました。表の数値は対象の規則 ID に限った指摘件数です。対照例のうち W2 は実際の修正前後を使用し、ほかは検証例の抜粋や、その一部を変えたコードを含みます。CPU、シミュレータ、フォーマルエンジンや AMS 連携は実行していません。
+
+| 出典 | 規則 | 比較した記述と件数 |
+|---|---|---|
+| [kirimasim-bench の W2 修正](https://github.com/kurochan001/kirimasim-bench/commit/048abfd43ec572791c135497813d77bb7af35802) | `KL-RTL-052` | `workloads/w2/tb.sv` の命令側とデータ側の許可信号で修正前 2 件（57 行、63 行）、修正後 0 件。`ibex_core` はパラメータとポートだけを宣言しました。 |
+| kirimasim-formal-native | `KL-RTL-051` | 比較結果が `y[0]` を駆動する式で `y[2:0]` を読むと 1 件、`y[3:1]` では 0 件。 |
+| kirimasim-formal-native | `KL-SVA-014`、`015` | `[0:1]` のベクトルに対する `$rose` と `$fell` で計 2 件。子への `request` 直結で 1 件、`request && full` で 0 件。 |
+| kirimasim-formal | `KL-SVA-016` | カウンタの前提と検査がともに `cnt < 3` で 1 件。検査だけ `cnt < 2` にすると 0 件。 |
+| kirimasim-regress | `KL-TB-019` | `REGFILE` の取得に失敗したら停止する原例は 0 件。戻り値を捨てて読み込むと 1 件。 |
+| kirimasim-ams | `KL-AMS-001` | `ambiguous.sv` で 1 件。片方を `auxSense` に改名すると 0 件。 |
+
+**追加の確認**　上の 13 入力とは別に、本体の [#432](https://github.com/kurochan001/kirimasim/issues/432) はガード付きメソッド呼び出しで `KL-COV-009` が 0 件、コピー直後の `b.cg.sample()` で 1 件になりました。[#467](https://github.com/kurochan001/kirimasim/issues/467) は定数代入を生成前に移すと `KL-COV-010` が 1 件から 0 件になりました。[#435](https://github.com/kurochan001/kirimasim/issues/435) の `const'(k) == k` では `KL-SVA-013` が 1 件でした。これらはソースの読み方を示す例です。シミュレータの不具合の有無は判定しません。
+
+`KL-TB-020` の着想元は [kirimasim-regress の実行記録](https://github.com/kurochan001/kirimasim-regress/blob/837de5d7484428d59c7f60409ca7bbbbd56b0d8c/docs/notes/m1c-proposal.ja.md#L31-L44)です。記録された版の `vvp -n` では `$error` の後に `$finish` を実行しても終了値は 0 で、アダプターはログも確認します。[回帰試験](../tests/test_series_tb.py)では直後の `$finish` を検出し、`$fatal` や別分岐は除外しました。
+
+**再現手順**　ビルド後、最初のコマンドで 11 規則の検出例と対照例を含む 7 スイートを実行できます。続いて表の 13 入力を検査する場合だけ、隣のディレクトリに 5 リポジトリの履歴を用意します。既に取得済みなら clone を省けます。スクリプトは固定したコミットを `git show` で読み、解析完了と各件数を検証して、該当箇所を JSON で表示します。
+
+```sh
+ctest --test-dir build -R '^series_' --output-on-failure
+for repo in kirimasim-bench kirimasim-formal-native kirimasim-formal kirimasim-regress kirimasim-ams
+do
+  git clone "https://github.com/kurochan001/$repo.git" "../$repo"
+done
+python3 tools/evaluate_series.py --binary build/kirima-lint
+```
+
+履歴を別の場所に置く場合は `--repos` で親ディレクトリを指定します。W2 の修正とその親の両方が必要です。
+
+**既存入力への影響**　[同じ 2,040 ファイル・2,976 構成](#suite-pitfalls)で[変更前](https://github.com/kurochan001/kirima-lint/tree/7d4b4c7406985994576f34e43f5a161a82e8b7ec)と比べ、既定と従来の `*-pitfalls.toml` の終了値、規則 ID、行、重大度、`fingerprint` がすべて一致しました。未完了は従来どおり 6 構成です。`rtl-series.toml` または `tb-series.toml` を適用すると、新規則は 9 ファイルで計 15 件（`KL-SVA-013` が 1 件、`014` が 9 件、`016` が 5 件）を報告し、終了値は変わりませんでした。意図的に境界を試す入力を含むため、15 件を不具合数には換算しません。AMS 設定はこの一括評価の対象外です。

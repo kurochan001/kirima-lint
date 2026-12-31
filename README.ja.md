@@ -20,7 +20,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 116 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 127 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -186,11 +186,23 @@ build/kirima-lint --config examples/tb-kirima-uvm.toml --lang ja -f tb.f
 
 `tb.f` に UVM のパッケージ、インクルード検索先と検査対象を含めます。全件が選択式の助言です。1 件ずつ調べるには `--profile tb --check KL-UVM-013` のように指定します。[設定例](examples/tb-kirima-uvm.toml) · [両ライブラリでの評価](docs/EVALUATION.ja.md#kirima-uvm)
 
+### kirimasim シリーズ 6 リポジトリから得た 11 規則
+
+[検出条件と図解](docs/rules/README.ja.md#series-verification) · [事例と再現手順](docs/EVALUATION.ja.md#series-verification)
+
+連続した要求への応答漏れ、検査したい条件をそのまま前提にした SVA、実行引数の指定漏れなどを調べます。すべて選択式の助言です。AMS 連携用の名前検査は、ブリッジを使う設計だけに指定できます。
+
+```sh
+build/kirima-lint --config examples/rtl-series.toml design.sv
+build/kirima-lint --config examples/tb-series.toml tb.sv
+build/kirima-lint --config examples/tb-ams.toml bridge.sv
+```
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 116 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 127 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

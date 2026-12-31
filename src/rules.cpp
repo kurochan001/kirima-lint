@@ -6,6 +6,7 @@
 #include "expression_pitfalls.h"
 #include "kirima_checks.h"
 #include "optional.h"
+#include "series_checks.h"
 #include "sva_formal.h"
 #include "template_checks.h"
 #include "unr.h"
@@ -156,6 +157,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     bool uvmContracts;
     const bool kirimaPatterns, kirimaReporting, kirimaBus, kirimaState;
     const Statement *parallelList = nullptr;
+    FirstUses *fileUses = nullptr;
     bool inUvmPackage = false;
     CoverageFindings coverage, toggles, states;
 
@@ -227,6 +229,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 }
             }
         }
+        if (report.opts.enabled("KL-SVA-013") || report.opts.enabled("KL-SVA-016"))
+            addAdvice(inspectSeriesSva(body, report));
+        if (report.opts.enabled("KL-SVA-015"))
+            addAdvice(inspectChildAssumptions(symbol, report));
+        if (report.opts.enabled("KL-RTL-051") || report.opts.enabled("KL-RTL-052"))
+            addAdvice(inspectSeriesRtl(body, report));
+        if (report.opts.enabled("KL-AMS-001"))
+            addAdvice(inspectBridgeNames(body, report));
         if (svaConstraints)
             addAdvice(inspectSvaConstraints(body, report));
         if (report.opts.enabled("KL-RTL-018"))
@@ -418,6 +428,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             if (report.opts.enabled("KL-UVM-016"))
                 addAdvice(inspectKirimaFrontdoor(call, report));
         }
+        if (report.opts.enabled("KL-SVA-014") && call.isSystemCall())
+            addAdvice(inspectSeriesEdge(call, report));
         if (report.opts.enabled("KL-TB-018"))
             addAdvice(inspectDpiSlice(call, report));
         if (uvmContracts) {
@@ -578,13 +590,28 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const NamedValueExpression &expr) {
+        if (fileUses && expr.symbol.kind == SymbolKind::Variable)
+            fileUses->try_emplace(&expr.symbol, &expr);
+        visitDefault(expr);
+    }
+
     void handle(const StatementList &list) {
         if (!tb) {
             visitDefault(list);
             return;
         }
-        if (!inUvmPackage && kirimaState && parallelList != &list)
-            addAdvice(inspectKirimaState(list, report));
+        if (parallelList != &list) {
+            if (!inUvmPackage && kirimaState)
+                addAdvice(inspectKirimaState(list, report));
+            if (report.opts.enabled("KL-COV-009") || report.opts.enabled("KL-COV-010"))
+                addAdvice(inspectSeriesCoverage(list, report));
+        }
+        // A default path may be assigned before entering a nested block.
+        // Record the first reference once across the enclosing statement list.
+        FirstUses localUses;
+        if (!fileUses && report.opts.enabled("KL-TB-019"))
+            fileUses = &localUses;
         auto saved = adjacent;
         adjacent = {};
         for (auto item : list.list) {
@@ -592,6 +619,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             item->visit(*this);
         }
         adjacent = saved;
+        if (parallelList != &list && (fileUses || report.opts.enabled("KL-TB-020")))
+            addAdvice(inspectRunControl(list, report, fileUses ? *fileUses : localUses));
+        if (fileUses == &localUses)
+            fileUses = nullptr;
     }
 
     void handle(const WhileLoopStatement &stmt) {
