@@ -70,6 +70,34 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 
 See the [rule index](docs/rules/README.md#rule-index) for default, optional and experimental checks. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
+Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
+
+```sh
+build/kirima-lint --config examples/rtl-quality.toml examples/rtl-quality.sv
+```
+
+To review [clock domain crossings (CDC)](docs/rules/README.md#cdc), use the [CDC configuration](examples/cdc.toml) with the [example design](examples/cdc.sv). Expect one advisory each for multi-bit CDC (`017`), single-source reconvergence (`019`) and multi-source reconvergence (`020`). The two configurations share `017`.
+
+```sh
+build/kirima-lint --config examples/cdc.toml examples/cdc.sv
+```
+
+Text output draws the paths using the design's signal names. In this `KL-RTL-019` example, two independent two-stage synchronizers sample `req`. Their outputs meet at an XOR (`^`).
+
+```text
+posedge src_clk         posedge dst_clk
+[FF req] ---------+---> [FF a1] -> [FF a2] --+
+                  |                          +-> [^]
+                  +---> [FF b1] -> [FF b2] --+
+```
+
+You can select any check in these two groups individually. For example, `--check KL-RTL-021` adds only the first-stage fanout check.
+
+| Checks | Run the example | Expected result |
+|---|---|---|
+| [CDC synchronizer stages](docs/rules/README.md#cdc-stages) (`021`–`024`) | `build/kirima-lint --config examples/cdc-stages.toml examples/cdc-stages.sv` | Four advisories with diagrams, exit 0 |
+| [RTL updates and conditions](docs/rules/README.md#rtl-behavior) (`025`–`030`) | `build/kirima-lint --config examples/rtl-behavior.toml examples/rtl-behavior.sv` | Five advisories and one existing conversion warning, exit 1 |
+
 ### Using the results
 
 | Goal | Guide |

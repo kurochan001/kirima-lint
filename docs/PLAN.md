@@ -2,7 +2,7 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Development build `0.1.0-dev` · 2026-12-30 · [Implementation checked at `0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626)**
+**Development build `0.1.0-dev` · 2026-12-31 · [Project measurements at `0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626)**
 
 kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and SystemVerilog verification code. It flags code that compiles but may behave differently from what the author intended. See the [build instructions](../README.md) and [rule specifications](rules/README.md).
 
@@ -30,7 +30,7 @@ The exit criteria in §6 guide future decisions. Track prototype tests and confi
 
 **Synthesizability.** Distinguish language violations, constructs excluded by the selected synthesis policy, legal code that warrants attention and style issues. Support varies across ASIC and FPGA targets and tools, so each finding should identify the applicable policy and its basis. A clean report guarantees neither successful synthesis nor functional correctness.
 
-**Out of scope.** The initial version will not implement synthesis, simulation, CDC/RDC analysis, timing analysis or formal proof. Actual comparison counts, assertion antecedent activations and the unreachability of missed coverage points require execution or proof. Automatic rewrites, blanket suppression without justification and sending source code to external AI services are also outside the initial scope.
+**Out of scope.** The initial version will not implement synthesis, simulation, exhaustive CDC/RDC analysis, timing analysis or formal proof. Actual comparison counts, assertion antecedent activations and the unreachability of missed coverage points require execution or proof. Automatic rewrites, blanket suppression without justification and sending source code to external AI services are also outside the initial scope.
 
 ## 2. Four diagnostics to try first
 
@@ -130,7 +130,11 @@ We reran the four examples individually with the CLI using slang `9ab65473`. The
 
 ## 4. Scope and candidate extensions
 
-The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 34 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 50 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+
+Four [CDC synchronizer checks](rules/README.md#cdc-stages) and six [RTL update and condition checks](rules/README.md#rtl-behavior) are available as opt-ins. Defaults are unchanged. Regression tests cover diagnostic locations, controls and merging with existing warnings.
+
+P2 now includes [four opt-in RTL design quality checks](rules/README.md#rtl-quality) and [two CDC reconvergence checks](rules/README.md#cdc). The diagrams show a direct multi-bit CDC transfer (`017`) or the join after independent synchronization of one source (`019`) or two sources (`020`). Evaluate how useful the advice is on designs with known clock relationships and intentional port permutations.
 
 | Area | Checks to try first | Implementation and safeguards against false positives |
 |---|---|---|

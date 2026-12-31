@@ -70,6 +70,34 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
 
 [規則一覧](docs/rules/README.ja.md#rule-index)で、既定の検査と選択式・実験中の検査を確認できます。助言だけなら合格です。slang と slang-tidy の原文は英語で保持します。slang-tidy を省くにはビルド構成時に `-DKL_WITH_TIDY=OFF` を指定します。
 
+[RTL 設計品質の 4 検査](docs/rules/README.ja.md#rtl-quality)をまとめて試すには、[設定例](examples/rtl-quality.toml)と[入力例](examples/rtl-quality.sv)を使います。クロックの生成、リセットの極性、クロック間のバス転送、入力ポートの接続順に各 1 件の助言が出ます。終了値は 0 です。
+
+```sh
+build/kirima-lint --config examples/rtl-quality.toml --lang ja examples/rtl-quality.sv
+```
+
+[CDC（Clock Domain Crossing、クロックドメイン間の信号転送）](docs/rules/README.ja.md#cdc)を確認するには、[CDC 用の設定](examples/cdc.toml)と[入力例](examples/cdc.sv)を使います。マルチビット CDC（`017`）と、同期化後のリコンバージェンス（再収束、`019`・`020`）に各 1 件の助言が出ます。`017` は上の 4 検査と共通です。
+
+```sh
+build/kirima-lint --config examples/cdc.toml --lang ja examples/cdc.sv
+```
+
+テキスト表示では実際の信号名で経路を図示します。`KL-RTL-019` の例では、同じ `req` を別々の 2 段 FF で同期化し、出力を XOR（`^`）で再び組み合わせています。
+
+```text
+posedge src_clk         posedge dst_clk
+[FF req] ---------+---> [FF a1] -> [FF a2] --+
+                  |                          +-> [^]
+                  +---> [FF b1] -> [FF b2] --+
+```
+
+次の 2 組は個別に選択することもできます。`--check KL-RTL-021` なら受信初段の分岐だけを追加します。
+
+| 検査 | 実行例 | サンプルの結果 |
+|---|---|---|
+| [CDC の同期化経路](docs/rules/README.ja.md#cdc-stages)（`021`〜`024`） | `build/kirima-lint --config examples/cdc-stages.toml --lang ja examples/cdc-stages.sv` | 回路図付きの助言 4 件、終了値 0 |
+| [RTL の更新と条件式](docs/rules/README.ja.md#rtl-behavior)（`025`〜`030`） | `build/kirima-lint --config examples/rtl-behavior.toml --lang ja examples/rtl-behavior.sv` | 助言 5 件と既存の型変換警告を含む 1 件、終了値 1 |
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |

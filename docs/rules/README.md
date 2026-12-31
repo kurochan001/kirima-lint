@@ -6,7 +6,7 @@
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 34 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 50 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -14,6 +14,10 @@ Version `0.1.0-dev` defines 34 rule IDs. The CLI also reports slang diagnostics 
 | [Comparisons and formats](#formats), [randomization](#kl-rand-001) | `KL-TB-001`–`003`, `KL-RAND-001`–`002` | Default in `tb` |
 | [Synthesis policy](#rtl-defaults) | `KL-SYNTH-001`–`003` | `--synthesis portable` for RTL |
 | [Additional RTL checks](#rtl-options) | `KL-RTL-004`–`011` | `--check` for RTL |
+| [RTL design quality](#rtl-quality) | `KL-RTL-015`–`018` | `--check` for RTL or the [four-check configuration](../../examples/rtl-quality.toml) |
+| [CDC and reconvergence](#cdc) | `KL-RTL-017` (also above), `019`, `020` | `--check` for RTL or the [CDC configuration](../../examples/cdc.toml) |
+| [CDC synchronizer stages](#cdc-stages) | `KL-RTL-021`–`024` | `--check` for RTL or the [synchronizer configuration](../../examples/cdc-stages.toml) |
+| [RTL updates and conditions](#rtl-behavior) | `KL-RTL-025`–`030` | `--check` for RTL or the [updates and conditions configuration](../../examples/rtl-behavior.toml) |
 | [Additional testbench checks](#tb-options) | `KL-TB-004`–`009` | `--check` for TB. `008` requires [`--time-order`](#time-order) |
 | [UVM](#uvm), [SVA](#sva), [coverage](#coverage) | `KL-UVM-001`–`002`, `KL-SVA-001`–`002`, `KL-COV-001` | `--check` for TB |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
@@ -102,6 +106,159 @@ For example, use `--profile rtl --check KL-RTL-004 --check KL-RTL-005`. These ch
 | 18 | `--check KL-RTL-010` | Direct unsized integer literals in streaming concatenations. Ordinary concatenations use the default `unsized-concat` diagnostic. Exclude sized literals and `'0` |
 
 **KL-RTL-011 (optional comparison widths)**  Use `--check KL-RTL-011` for an explicitly sized unsigned literal implicitly extended to match the other operand in an equality, inequality or relational comparison. Exclude signed, unknown, unsized and explicitly cast values. A width difference alone does not establish a functional bug. See the [DDR control experiment](../EVALUATION.md).
+
+<a name="rtl-quality"></a>
+
+## RTL design quality (opt-in)
+
+[STARC's public guide overview](https://www.starc.jp/bookstore/rtldsg/) highlights clock design, transfers across clocks and IP reuse. These topics informed four independent kirima-lint checks. The IDs, conditions, messages and examples are original to this project. These checks do not establish STARC compliance.
+
+Each rule produces one advisory on the [example design](../../examples/rtl-quality.sv). Add the desired IDs to `optionalChecks` in an existing configuration. Set `rtlDirs` in `mixed` mode.
+
+| Rule | Highlight in the example | Review question |
+|---|---|---|
+| `KL-RTL-015` | `gated` in `posedge gated` | A rising `enable` while `clk` is high creates a rising edge without a clock transition. Would a clock enable or dedicated cell be appropriate? |
+| `KL-RTL-016` | `rst_n` in `posedge rst_n` | After a transition from 0 to 1, `if (!rst_n)` is false. Does the event match the intended reset polarity? |
+| [`KL-RTL-017` (multi-bit CDC)](#cdc) | `stage` in `result <= stage` | What guarantees that `other_clk` captures all eight bits of the word written on `clk` together? |
+| `KL-RTL-018` | `stop` in `u_rx(stop, start, accept)` | The first two names reverse the formal order. If intentional, would `.start(stop), .stop(start)` make the wiring clearer? |
+
+### Detection boundaries and controls
+
+The first three rules inspect `always_ff` or `always` processes directly inside a module and signals local to that module. They work independently of clock and reset naming conventions.
+
+- **015** checks a one-bit edge expression or a single continuous driver of the edge signal, including a net declaration assignment. It recognizes bitwise operators, logical AND/OR and ternary selection on distinct one-bit signals. For `always`, the data path must be a single nonblocking assignment. Simple wires, inversion, operations with constants and the internals of clock cells are outside the check. The rule cannot establish whether a glitch occurs.
+- **016** compares two edge events with a leading `if/else`. The guard can be a signal, its inversion with `!` or `~`, or a comparison with a known one-bit constant using `==` or `!=`. The true branch assigns known constants. The false branch must assign another signal to at least one of those same variables. Both branches must use simple whole-variable nonblocking assignments. Synchronous resets, compound guards and X/Z reset values are excluded.
+- **017** checks two processes on distinct clock signals that directly transfer whole values of equal width (at least two bits) using nonblocking assignments. Each process must contain a single transfer with an optional asynchronous reset assigning a known constant to the same target. Single-bit synchronizers, conditional data transfers and part-selects are excluded. Distinct signals may share a clock source. The rule cannot prove clock independence or CDC safety.
+- **018** reports one finding per pair of matching input types where each positional signal has the other port's name. It excludes named connections, expressions, instance arrays and unrelated naming differences.
+
+See the [regression tests](../../tests/test_quality.py) for triggers and controls. Relevant [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) clauses are 9.2.2.4 and 9.4.2 (sequential processes and event controls), 10.4.2 (nonblocking assignments) and 23.3.2.1 (ordered port connections). Review each advisory against the design intent.
+
+<a name="cdc"></a>
+
+## CDC and reconvergence (opt-in)
+
+A **clock domain crossing (CDC)** carries a signal from a circuit clocked by one clock into a circuit clocked by another. If their relative timing is unconstrained, the receiving flip-flop (FF) may sample during a transition. Its output can briefly remain unstable (**metastability**). A **synchronizer** uses successive FFs to give the first stage time to settle. Separate synchronizers may deliver updates on different cycles.
+
+| Rule | Structure | Review question |
+|---|---|---|
+| `KL-RTL-017` | Multi-bit CDC, direct bus transfer | Do all bits belong to the same word? |
+| `KL-RTL-019` | Single-source reconvergence | Can one synchronized output feed both uses? |
+| `KL-RTL-020` | Multi-source reconvergence | Is the condition still correct if one update arrives a cycle late? |
+
+Run the [CDC configuration](../../examples/cdc.toml) on the [example design](../../examples/cdc.sv) to see all three. Select a rule individually with an option such as `--check KL-RTL-019`.
+
+```sh
+build/kirima-lint --config examples/cdc.toml examples/cdc.sv
+```
+
+### 017 · Directly sampling a bus
+
+```text
+posedge src_clk           posedge dst_clk
+[FF word_in] -- 8 bit --> [FF word_out]
+```
+
+When `word_in` changes from `8'h03` to `8'h04`, three low bits change together. The receiver could see a mixture such as `8'h07`. This is a data **coherency** risk. Check how long the sender holds the data stable and when the receiver consumes it. The [direct transfer criteria](#rtl-quality) describe the assignments this rule covers.
+
+### 019 · Two paths from one source
+
+```text
+posedge src_clk         posedge dst_clk
+[FF req] ---------+---> [FF a1] -> [FF a2] --+
+                  |                          +-> [^]
+                  +---> [FF b1] -> [FF b2] --+
+```
+
+**Reconvergence** occurs when receiving logic combines independently synchronized signals. If `a1` and `b1` capture a change of `req` on different clock edges, `a2 ^ b2` can briefly become 1. Fanout after one synchronizer has a shared first stage and produces no `019` advisory.
+
+### 020 · Paths from distinct sources
+
+```text
+posedge src_clk         posedge dst_clk
+[FF req] -------------> [FF a1] -> [FF a2] --+
+                                             +-> [&&]
+[FF ok] --------------> [FF c1] -> [FF c2] --+
+```
+
+Suppose `(req, ok)` changes from `(0, 1)` to `(1, 0)` at the sender. If the new `req` arrives first, the receiver may temporarily see `(1, 1)` and assert `a2 && c2`. The rule also covers distinct bits of one bus synchronized separately and then combined. Consider whether the sender can encode the condition in one bit or the receiver can identify valid combinations.
+
+### Reading the diagrams and interpreting findings
+
+- In text output, `[FF name]` denotes a register and `[+1 FF]` represents one omitted intermediate stage. The final `[^]` or `[&&]` identifies the actual operator. The primary location is the sampled signal for `017` and the join operator for `019` and `020`. JSON and SARIF carry clock and path information in `evidence`.
+- `019` and `020` follow whole-variable nonblocking assignments, including the source registers, in module-level `always_ff` and `always` blocks. They accept straight-line assignment lists and simple asynchronous resets to known constants. A fixed bit of a source register can also feed the first stage.
+- The sources must share a clock and edge. Both receiving paths must use the same edge of a common, distinct clock. Each path needs at least two one-bit FFs with independent first stages. The rules check outputs combined directly by bitwise operators, `&&`, `||` or comparisons. Each operand may have one `!` or `~` inversion.
+- The trace stops at module boundaries, input ports with unknown launch clocks, packed shift registers and intervening logic beyond those inversions. Different clock signals can have a common origin. The rules cannot establish phase relationships, the occurrence of metastability or protocol safety.
+
+See the [regression tests](../../tests/test_cdc.py) for triggers and controls. The language constructs follow [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) clauses 9.2.2.4, 9.4.2 and 10.4.2. Background reading includes [the University of Washington lecture on synchronization and data incoherence](https://courses.cs.washington.edu/courses/cse371/24sp/lectures/13/EECSE371-Sp24-13-CDC.pdf#page=20) and [Clock Domain Crossing, Figure 10 on reconvergence](https://www.eecg.utoronto.ca/~pc/courses/532/2015/handouts/cdc_wp.pdf#page=8).
+
+<a name="cdc-stages"></a>
+
+## CDC synchronizer stages (opt-in)
+
+These checks follow source and destination clocks as in [CDC and reconvergence](#cdc), then examine the logic around the first receiving FF. Run the [configuration](../../examples/cdc-stages.toml) with the [example design](../../examples/cdc-stages.sv) for one advisory per rule.
+
+```sh
+build/kirima-lint --config examples/cdc-stages.toml examples/cdc-stages.sv
+```
+
+| Rule | Structure | Review question |
+|---|---|---|
+| `KL-RTL-021` | First-stage fanout | Could multiple FFs sample the first stage before it settles? Can the signal branch after a shared second stage? |
+| `KL-RTL-022` | Logic between stages | Can the operation move after synchronization to leave more time for the first stage to settle? |
+| `KL-RTL-023` | Opposite sampling edges | Is there enough time between the two edges given the clock duty cycle? |
+| `KL-RTL-024` | Logic just before the first stage | Could unequal arrival times produce a pulse? Can the source register the result? |
+
+**021** has a single receiving first stage. In the `019` diagram, the signal branches earlier and feeds two first stages. Here the rule reports once per first stage driving multiple registers directly on the same edge, regardless of whether those outputs reconverge.
+
+```text
+posedge src_clk -> posedge dst_clk
+[FF req] -> [FF shared_ff] --+-> [FF copy_a]
+                             +-> [FF copy_b]
+```
+
+**022** covers an operation on a first-stage output sampled by the next register on the same clock edge. The example flags `raw & en`. Applying the enable after the second stage stays silent.
+
+```text
+posedge src_clk -> posedge dst_clk
+[FF req] -> [FF raw] -> [raw & en] -> [FF filtered]
+```
+
+**023** flags a direct copy from the first stage on the opposite edge of the same receiving clock. Some designs use both edges intentionally. The rule cannot establish a timing violation.
+
+```text
+posedge src_clk -> posedge dst_clk -> negedge dst_clk
+[FF ok] -> [FF rising] -> [FF half_cycle]
+```
+
+**024** follows two distinct registers on the same source clock and edge through logic into at least two destination stages. Registering the result at the source removes this pattern.
+
+```text
+posedge src_clk -> posedge dst_clk
+([FF req] && [FF ok]) -> [FF first] -> [FF combined]
+```
+
+These checks follow one-bit FFs and simple nonblocking assignments in module-level blocks. A fixed bit of a source register can also feed `021` through `023`. Both `022` and `024` recognize bitwise operators, `&&` and `||` on distinct one-bit signals inline or through one continuous driver. Rule `022` also handles `!` and `~`. The checks cannot infer an external input's launch clock, physical routing, actual settling time or the occurrence of glitches.
+
+<a name="rtl-behavior"></a>
+
+## RTL updates and conditions (opt-in)
+
+The [configuration](../../examples/rtl-behavior.toml) and [example design](../../examples/rtl-behavior.sv) produce five advisories and one warning. When `028` and `slang/int-bool-conv` identify the same location, one warning retains the original diagnostic in the JSON field `originalDiagnostics`. The example exits with 1 with or without these options.
+
+```sh
+build/kirima-lint --config examples/rtl-behavior.toml examples/rtl-behavior.sv
+```
+
+| Rule | What to check in the example | Detection and controls |
+|---|---|---|
+| `KL-RTL-025` | `q <= e;` follows `q <= d;`, so the last value comes from `e` | Repeated whole-variable nonblocking writes in a straight-line clocked block. Stops at a branch, partial write or delay. |
+| `KL-RTL-026` | The asynchronous branch loads a potentially changing value with `r <= seed;` | A matching asynchronous edge and guard load a distinct signal into the same target as the normal branch. Excludes constant resets, synchronous resets and self-holds. |
+| `KL-RTL-027` | A change in `e` alone cannot wake `always @(sel or d)` | Compares a level-sensitive list against a blocking assignment or an `if/else` writing the same target. Skips edges, `@*`, calls and triggers unrelated to all reads. |
+| `KL-RTL-028` | For `flags = 8'h01`, `if (~flags)` is true and `if (!flags)` is false | The entire `if` condition is a bitwise complement of a multi-bit signal. Excludes one-bit inputs, logical negation and explicit comparisons. |
+| `KL-RTL-029` | `if (d == 1'bx)` cannot confirm that `d` is X | The entire `if` condition compares a signal against an X/Z literal with `==` or `!=`. Consider `===` for an exact match or `$isunknown` to detect any unknown bit. |
+| `KL-RTL-030` | The two-bit index in `flags[index]` cannot select positions 4 through 7 | Checks a packed vector with lowest index 0 and a simple unsigned index signal. Excludes constants, signed indices, computed expressions and sufficient widths. Partial use may be deliberate. |
+
+See the [regression tests](../../tests/test_rtl_behavior.py) for triggers and controls. Relevant [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) clauses are 4.6 and 10.4.2 (update order), 9.2.2.4 and 9.4.2 (sequential logic and events), 11.4, 11.5.1 and 12.4 (operators, bit selection and conditions). For synchronizer design background see [Clock Domain Crossings in the FPGA World](https://research.ssl.berkeley.edu/~teq/research/Clock%20Domain%20Crossings%20in%20the%20FPGA%20World.pdf#page=6).
 
 <a name="tb-options"></a>
 
