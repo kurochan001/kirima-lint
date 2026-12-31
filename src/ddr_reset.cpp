@@ -47,12 +47,40 @@ struct Clear {
     int32_t index = 0;
     std::set<const Symbol *> gates;
 
-    bool collect(const Expression &expr) {
+    const UnaryExpression *reduction = nullptr;
+    int32_t last = 0;
+
+    bool collect(const Expression &expr, bool allowRange = false) {
         const auto &e = expr.unwrapImplicitConversions();
         if (auto op = e.as_if<BinaryExpression>(); op && op->op == BinaryOperator::LogicalAnd)
-            return collect(op->left()) && collect(op->right());
+            return collect(op->left(), allowRange) && collect(op->right(), allowRange);
         if (auto s = scalar(e))
             return gates.insert(s).second;
+        if (allowRange && !data) {
+            auto op = e.as_if<UnaryExpression>();
+            if (op && op->op == UnaryOperator::BitwiseOr) {
+                auto range =
+                    op->operand().unwrapImplicitConversions().as_if<RangeSelectExpression>();
+                if (!range || range->getSelectionKind() != RangeSelectionKind::Simple ||
+                    !(data = signal(range->value())) || !range->type->isSimpleBitVector())
+                    return false;
+                EvalContext ctx(*data);
+                auto a = range->left().eval(ctx);
+                auto b = range->right().eval(ctx);
+                if (!a.isInteger() || !b.isInteger() || a.hasUnknown() || b.hasUnknown())
+                    return false;
+                auto first = a.integer().as<int32_t>();
+                auto end = b.integer().as<int32_t>();
+                auto bounds = range->value().type->getFixedRange();
+                if (!first || !end || *first == *end || !bounds.containsPoint(*first) ||
+                    !bounds.containsPoint(*end))
+                    return false;
+                index = *first;
+                last = *end;
+                reduction = op;
+                return true;
+            }
+        }
         auto bit = e.as_if<ElementSelectExpression>();
         if (!bit || data || !(data = signal(bit->value())) || bit->value().type->getBitWidth() < 2)
             return false;
@@ -107,6 +135,76 @@ void checkPriority(AdviceList &result, const Statement &statement, const Report 
          site.end()});
 }
 
+// A multi-bit clear is suspicious only where neighbouring flags are
+// individually cleared by bits of the same bus under the same enables.
+void checkClearGroup(AdviceList &result, const StatementList &list, const Report &report) {
+    struct Entry {
+        const Symbol *flag;
+        Clear terms;
+        SourceLocation location;
+    };
+    std::vector<Entry> entries;
+    for (auto stmt : list.list) {
+        auto set = sequenceBody(*stmt).as_if<ConditionalStatement>();
+        if (!set || !set->ifFalse)
+            continue;
+        auto clear = sequenceBody(*set->ifFalse).as_if<ConditionalStatement>();
+        if (!clear || clear->ifFalse)
+            continue;
+        auto high = write(set->ifTrue), low = write(clear->ifTrue);
+        auto flag = high ? scalar(high->left()) : nullptr;
+        auto onSet = condition(*set), onClear = condition(*clear);
+        auto event = onSet ? scalar(*onSet) : nullptr;
+        if (!flag || !event || flag == event || !onClear || !low || scalar(low->left()) != flag ||
+            !constant(high->right(), *flag, true) || !constant(low->right(), *flag, false))
+            continue;
+        Clear terms;
+        if (!terms.collect(*onClear, true) || !terms.data || terms.gates.empty() ||
+            terms.gates.contains(event) || terms.gates.contains(flag))
+            continue;
+        entries.push_back({flag, std::move(terms), onClear->sourceRange.start()});
+    }
+    for (auto &entry : entries) {
+        auto &terms = entry.terms;
+        if (!terms.reduction)
+            continue;
+        ConstantRange range(terms.index, terms.last);
+        std::set<int32_t> bits;
+        std::set<const Symbol *> peers;
+        SourceLocation peer;
+        for (auto &other : entries) {
+            auto &single = other.terms;
+            if (single.reduction || other.flag == entry.flag || terms.data != single.data ||
+                terms.gates != single.gates || !range.containsPoint(single.index))
+                continue;
+            if (bits.contains(single.index) || peers.contains(other.flag))
+                continue;
+            bits.insert(single.index);
+            peers.insert(other.flag);
+            if (!peer)
+                peer = other.location;
+        }
+        if (peers.size() < 2)
+            continue;
+        auto site = terms.reduction->sourceRange;
+        result.push_back(
+            {"KL-RTL-050",
+             site.start(),
+             report.local("This flag can be cleared by writes to several peer bits. Check whether "
+                          "the write-one-to-clear condition should select a single bit.",
+                          "ほかのフラグのビットに 1 を書いても、クリア条件が成立します。"
+                          "書き込みクリアの対象を 1 ビットに限定するか確認してください。"),
+             {{"flag", entry.flag->name},
+              {"dataSignal", terms.data->name},
+              {"left", terms.index},
+              {"right", terms.last},
+              {"overlappingFlags", peers.size()}},
+             {{peer, report.local("individual clear", "個別のクリア条件")},
+              {entry.flag->location, report.local("flag declaration", "フラグの宣言")}},
+             site.end()});
+    }
+}
+
 struct ReadsSignal : ASTVisitor<ReadsSignal, VisitFlags::Expressions> {
     bool found = false;
     void handle(const ValueExpressionBase &expr) {
@@ -140,7 +238,11 @@ void checkCounters(AdviceList &result, const ConditionalStatement &branch, const
     std::map<const Symbol *, const AssignmentExpression *> increments;
     unsigned width = 0;
     for (auto stmt : updates->list) {
-        auto update = write(*stmt);
+        // A counter may be enabled by an event rather than adding zero.
+        auto enabled = sequenceBody(*stmt).as_if<ConditionalStatement>();
+        if (enabled && (enabled->ifFalse || !condition(*enabled)))
+            return;
+        auto update = write(enabled ? enabled->ifTrue : *stmt);
         if (!update)
             return;
         auto var = signal(update->left());
@@ -207,7 +309,8 @@ AdviceList inspectDdrReset(const ProceduralBlockSymbol &block, const Report &rep
     AdviceList result;
     if (guard && report.opts.enabled("KL-RTL-042"))
         checkCounters(result, *branch, *guard, report);
-    if (report.opts.enabled("KL-RTL-041")) {
+    const bool priority = report.opts.enabled("KL-RTL-041");
+    if (priority || report.opts.enabled("KL-RTL-050")) {
         // Look at direct updates or the normal arm after a synchronous reset.
         const Statement *updates = &body;
         if (guard && branch->ifFalse) {
@@ -217,9 +320,13 @@ AdviceList inspectDdrReset(const ProceduralBlockSymbol &block, const Report &rep
                 updates = &sequenceBody(*branch->ifFalse);
         }
         if (auto list = updates->as_if<StatementList>()) {
-            for (auto stmt : list->list)
-                checkPriority(result, *stmt, report);
-        } else
+            if (report.opts.enabled("KL-RTL-050"))
+                checkClearGroup(result, *list, report);
+            if (priority) {
+                for (auto stmt : list->list)
+                    checkPriority(result, *stmt, report);
+            }
+        } else if (priority)
             checkPriority(result, *updates, report);
     }
     return result;

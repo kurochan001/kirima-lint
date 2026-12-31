@@ -6,6 +6,7 @@
 #include "expression_pitfalls.h"
 #include "optional.h"
 #include "sva_formal.h"
+#include "template_checks.h"
 #include "unr.h"
 #include "uvm_contracts.h"
 #include <concepts>
@@ -222,6 +223,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectPortSwaps(symbol, report));
         if (rtl && !report.opts.optionalChecks.empty())
             addAdvice(inspectSequential(body, ctx, manager));
+        if (report.opts.enabled("KL-RTL-047"))
+            addAdvice(inspectEndBoundary(body, report));
+        if (report.opts.enabled("KL-RTL-049"))
+            addAdvice(inspectPaddedPort(symbol, report));
         if (report.opts.enabled("KL-RTL-043"))
             addAdvice(inspectHandshake(body, report));
         if (report.opts.enabled("KL-COV-006"))
@@ -250,20 +255,39 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const CaseStatement &stmt) {
+        if (report.opts.enabled("KL-RTL-045"))
+            addAdvice(inspectLaneTable(stmt, report));
         if (report.opts.enabled("KL-RTL-033") || report.opts.enabled("KL-RTL-034"))
             addAdvice(inspectUnrCase(stmt, report));
         visitDefault(stmt);
     }
 
+    void handle(const CoverpointSymbol &point) {
+        if (report.opts.enabled("KL-COV-008"))
+            addAdvice(inspectWeight(point, report));
+        visitDefault(point);
+    }
+
+    void handle(const CoverCrossSymbol &cross) {
+        if (report.opts.enabled("KL-COV-008"))
+            addAdvice(inspectWeight(cross, report));
+        visitDefault(cross);
+    }
+
     void handle(const CoverageBinSymbol &bin) {
+        if (report.opts.enabled("KL-COV-007"))
+            addAdvice(inspectDefaultBin(bin, report));
         if (report.opts.enabled("KL-COV-002"))
             addAdvice(inspectTransitions(bin, report));
         visitDefault(bin);
     }
 
     void handle(const ProceduralBlockSymbol &block) {
-        if (report.opts.enabled("KL-RTL-041") || report.opts.enabled("KL-RTL-042"))
+        if (report.opts.enabled("KL-RTL-041") || report.opts.enabled("KL-RTL-042") ||
+            report.opts.enabled("KL-RTL-050"))
             addAdvice(inspectDdrReset(block, report));
+        if (report.opts.enabled("KL-RTL-048"))
+            addAdvice(inspectReadback(block, report));
         if (report.opts.enabled("KL-COV-003"))
             addAdvice(inspectMeasurement(block, report, instance));
         if (report.opts.enabled("KL-RTL-027"))
@@ -370,6 +394,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const CallExpression &call) {
+        if (report.opts.enabled("KL-TB-018"))
+            addAdvice(inspectDpiSlice(call, report));
         if (uvmContracts) {
             if (auto item = inspectUvmCall(call, report))
                 emitAdvice(*item);
@@ -500,6 +526,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const BinaryExpression &expr) {
+        if (report.opts.enabled("KL-RTL-046"))
+            addAdvice(inspectAddressOr(expr, report));
         if (report.opts.enabled("KL-RTL-039"))
             addAdvice(inspectDdrComparison(expr, report));
         if (report.opts.enabled("KL-RTL-044"))

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="960" height="283" viewBox="0 0 960 283">
+  <title id="title">KL-RTL-049　元の値の全ビットが次のモジュールに届くか</title>
+  <desc id="desc">ゼロで埋める → cycles = 90 → 下位 4 ビットは 0 → count = 00。直接接続 → cycles = 90 → 8 ビットすべて → count = 90。値は 16 進表記です。両方とも接続幅は 8 ビットです。</desc>
+  <style>text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }</style>
+  <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#6b8298"/></marker></defs>
+  <rect x="1" y="1" width="958" height="281" rx="15" fill="#fbfdff" stroke="#d2dfed" stroke-width="1.5"/>
+  <text x="30" y="39" fill="#183451" font-size="23" text-anchor="start" font-weight="700">元の値の全ビットが次のモジュールに届くか</text>
+  <text x="931" y="37" fill="#425b73" font-size="17" text-anchor="end" font-weight="700">KL-RTL-049</text>
+  <text x="30" y="115" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">ゼロで埋める</text>
+  <rect x="180" y="79" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="278" y="115" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">cycles = 90</text>
+  <rect x="420" y="79" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="518" y="115" fill="#183451" font-size="20" text-anchor="middle" font-weight="700">下位 4 ビットは 0</text>
+  <path d="M377 108 H412" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="660" y="79" width="196" height="58" rx="9" fill="#fff1d6" stroke="#d28a30" stroke-width="1.5"/>
+  <text x="758" y="115" fill="#874009" font-size="21" text-anchor="middle" font-weight="700">count = 00</text>
+  <path d="M617 108 H652" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="198" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">直接接続</text>
+  <rect x="180" y="162" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="278" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">cycles = 90</text>
+  <rect x="420" y="162" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="518" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">8 ビットすべて</text>
+  <path d="M377 191 H412" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="660" y="162" width="196" height="58" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="758" y="198" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">count = 90</text>
+  <path d="M617 191 H652" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="261" fill="#425b73" font-size="19" text-anchor="start" font-weight="400">値は 16 進表記です。両方とも接続幅は 8 ビットです。</text>
+</svg>

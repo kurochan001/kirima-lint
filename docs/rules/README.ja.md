@@ -2,13 +2,13 @@
 
 [English](README.md) · [計画](../PLAN.ja.md) · [入力と期待値](../../tests/cases/) · [JSON 定義](../../schemas/report.schema.json)
 
-[全 95 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 104 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 95 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 104 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -28,6 +28,7 @@
 | [SVA の前提と判定時点](#sva-formal) | `KL-SVA-005`〜`012` | TB の [7 規則の設定例](../../examples/sva-formal.toml)。特定版向け `012` は個別指定 |
 | [UNR とカバレッジ](#unr-coverage) | `KL-RTL-033`〜`038`、`KL-COV-004`〜`006` | [RTL 用](../../examples/rtl-unr.toml)・[TB 用](../../examples/tb-unr.toml) または個別の `--check` |
 | [DDR の変異試験](#ddr) | `KL-RTL-039`〜`044`、`KL-TB-014`〜`017` | [RTL 用](../../examples/rtl-ddr.toml) · [TB 用](../../examples/tb-ddr.toml) |
+| [UVM テンプレート](#template) | `KL-RTL-045`〜`050`、`KL-COV-007`〜`008`、`KL-TB-018` | [RTL](../../examples/rtl-template.toml) · [集計](../../examples/tb-template.toml) · [0.7.4 専用](../../examples/tb-template-074.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -471,6 +472,30 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 バス規則では大文字小文字を区別せず、`s_axi_awvalid` と `s_axi_aw_ready` のように接頭辞とチャネルを合わせます。043 は AW、W、B、AR、R の 1 ビット入出力が対象です。044 は W のみで、WLAST は内部信号でも構いません。これらはドライバや式の検査です。AXI 違反やデータ破損の有無は設計仕様と接続先に照らして確認してください。
 
 時刻換算の倍率は正の実数リテラルまたは実数パラメータが対象です。014 と 015 は倍率 1 を除きます。017 は機能選択用パラメータ、X/Z を含むリテラル、単独の定数を返す処理を除きます。
+
+<a name="template"></a>
+
+## UVM テンプレートの変異試験と集計
+
+[評価と再現手順](../EVALUATION.ja.md#template) · [DMA とレジスタの図解](guide/README.md#template-rtl) · [カバレッジの図解](guide/README.md#cov)
+
+すべて選択式の助言です。個別には `--profile rtl --check KL-RTL-046` や `--profile tb --check KL-COV-007` で指定します。`mixed` では各ファイルの役割に従います。
+
+| ID | 検出条件と確認事項 |
+|---|---|
+| [`KL-RTL-045`](guide/KL-RTL-045.md) | 余りからレーンマスクを作る `case` で、下位から指定数だけ 1 にする規則に 1 項目だけ不一致。余り 0 は全ビット 1 の `default` で扱う表が対象です。 |
+| [`KL-RTL-046`](guide/KL-RTL-046.md) | 下位のゼロ埋めが同じベースとオフセットのビット OR。両方の同じビットが 1 になる入力で、加算と結果を比べます。 |
+| [`KL-RTL-047`](guide/KL-RTL-047.md) | 桁上がりを含む和をアドレス空間の大きさと `>=` で比較。長さがバイト数なら等号のとき最終バイトまで収まります。 |
+| [`KL-RTL-048`](guide/KL-RTL-048.md) | ゼロを既定値とする `always_comb` の読み出しで、全幅の入力を 2 個以上そのまま通し、1 個だけ上位を定数マスクで落とします。 |
+| [`KL-RTL-049`](guide/KL-RTL-049.md) | 入力ポートと同じ幅の信号を下位だけ取り出し、上位をゼロにして接続。上位ビットを 1 にした読み出しを試します。 |
+| [`KL-RTL-050`](guide/KL-RTL-050.md) | セット優先のフラグ群で、個別にクリアする別の 2 フラグ以上にまたがるリダクション OR を検出。書き込みデータのビットを照合します。 |
+| [`KL-COV-007`](guide/KL-COV-007.md) | カバーポイントの通常の `bins ... = default` を示します。観測用のビンを達成率や未達目標に含めていないか集計側を確認します。 |
+| [`KL-COV-008`](guide/KL-COV-008.md) | カバーポイントまたはクロスの `option.weight` に定数 0 を設定。測定は続いてもインスタンスの達成率に寄与しません。 |
+| [`KL-TB-018`](guide/KL-TB-018.md) | kirimasim 0.7.4 専用。固定長の非パック配列の範囲を DPI-C の入力オープン配列に直接渡す形。動的配列やキュー全体は除きます。 |
+
+既存の [KL-RTL-041](guide/KL-RTL-041.md) はクリアとセットの優先順位を確認します。[KL-RTL-042](guide/KL-RTL-042.md) は通常時の自己加算を `else` のない `if` で許可するカウンタにも対応しました。2 規則は従来どおり個別に有効化できます。
+
+集計用の検査は宣言を示すもので、実行時のビン数やスクリプトの正しさは判定しません。DPI-C の助言は `--profile tb --check KL-TB-018` で明示的に選びます。ツールのバージョンを自動検出する機能はありません。
 
 <a name="experiments"></a>
 

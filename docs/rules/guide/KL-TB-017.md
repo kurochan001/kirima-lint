@@ -55,4 +55,4 @@ build/kirima-lint --profile tb --check KL-TB-017 --lang ja demo.sv
 
 ---
 
-[← KL-TB-016](KL-TB-016.md) · [索引](README.md) · [KL-RAND-001 →](KL-RAND-001.md)
+[← KL-TB-016](KL-TB-016.md) · [索引](README.md) · [KL-TB-018 →](KL-TB-018.md)

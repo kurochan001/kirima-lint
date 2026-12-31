@@ -39,8 +39,9 @@ def patches(repo, revision):
         yield Path(path).stem, target, patch
 
 
-def lint(binary, work, enabled):
-    flags = [arg for rule in RULES for arg in ('--check', rule)] if enabled else []
+def lint(binary, work, enabled, rules=RULES, defines=()):
+    flags = [arg for rule in rules for arg in ('--check', rule)] if enabled else []
+    flags.extend(arg for name in defines for arg in ('-D', name))
     run = subprocess.run([binary, '--config', 'lint.toml', '--format', 'json', *flags],
                          cwd=work, capture_output=True, timeout=180)
     if run.returncode not in (0, 1):
@@ -51,9 +52,9 @@ def lint(binary, work, enabled):
     return report
 
 
-def selected(report):
+def selected(report, rules=RULES):
     return [dict(rule=f['ruleId'], path=f['location']['path'], line=f['location']['line'],
-                 column=f['location']['column']) for f in report['findings'] if f['ruleId'] in RULES]
+                 column=f['location']['column']) for f in report['findings'] if f['ruleId'] in rules]
 
 
 def on_changes(sites, target, original, changed):
@@ -65,7 +66,7 @@ def on_changes(sites, target, original, changed):
         site['onChangedLine'] = site['path'] == str(target) and site['line'] in additions
 
 
-def batch(binary, source, work, jobs):
+def batch(binary, source, work, jobs, rules=RULES, baseline=()):
     shutil.copytree(source, work)
     results = {}
     for name, target, patch in jobs:
@@ -76,10 +77,14 @@ def batch(binary, source, work, jobs):
             changed = path.read_bytes()
             if original == changed:
                 raise ValueError(f'{name}: patch did not change {target}')
-            report = lint(binary, work, True)
+            report = lint(binary, work, True, rules)
             if not any(i['path'] == str(target) for i in report['inputs']):
                 raise ValueError(f'{name}: mutated file missing from build: {target}')
-            results[name] = selected(report)
+            results[name] = selected(report, rules)
+            # The template has a known default bin in its unmodified testbench.
+            # Require every baseline site to remain present in these RTL trials.
+            for site in baseline:
+                results[name].remove(site)
             if results[name]:
                 on_changes(results[name], target, original, changed)
             print(name, [s['rule'] for s in results[name]], file=sys.stderr, flush=True)

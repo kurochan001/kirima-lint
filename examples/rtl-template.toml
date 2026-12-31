@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+version = 1
+profile = "rtl"
+optionalChecks = [
+  "KL-RTL-045",
+  "KL-RTL-046",
+  "KL-RTL-047",
+  "KL-RTL-048",
+  "KL-RTL-049",
+  "KL-RTL-050",
+]

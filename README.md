@@ -82,7 +82,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 95 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 104 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -164,6 +164,17 @@ build/kirima-lint --config examples/tb-ddr.toml tb.sv
 ```
 
 All ten are opt-in advice. The [mutation results and reproduction steps](docs/EVALUATION.md#ddr) explain which findings need a design specification to interpret.
+
+### Nine checks from kirimasim-uvm-template
+
+[Six RTL and two coverage checks](docs/rules/README.md#template) review byte masks, DMA addresses, upper bits on the register read path, individual clears and coverage accounting. For example, bitwise OR loses a carry when the base and index share a set bit.
+
+```sh
+build/kirima-lint --config examples/rtl-template.toml dut.sv
+build/kirima-lint --config examples/tb-template.toml coverage.sv
+```
+
+The ninth check, [DPI-C compatibility](examples/tb-template-074.toml), targets kirimasim 0.7.4. All nine are opt-in advice. The [five builds and 40 mutations](docs/EVALUATION.md#template) also exercise the existing clear-priority and counter checks.
 
 ### Using the results
 

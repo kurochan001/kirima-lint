@@ -344,3 +344,57 @@ python3 tools/evaluate_ddr.py --binary build/kirima-lint --jobs 4 \
 The script stages the [RTL](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/strategy/blocks.toml) and [testbench](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/tb/sim.toml) configuration in a temporary directory and analyzes `tb_ddr_mc` under `mixed` with `1ns/1ps`. Including headers, the run read 14 RTL, 77 TB and 170 external UVM files. Repeat `--only sched_row_top_bit` with different patch stems to select cases. The `sites` object records paths, lines and columns after patching and whether each location falls on a changed line.
 
 Add `--previous /path/to/kirima-lint` to compare default results on the original design. The new build matched [96a67ba](https://github.com/kurochan001/kirima-lint/commit/96a67ba8b0b7f1d49d6a0786474dd2d1cb6503aa) on exit code 1, 1,105 project findings and 1,147 external findings. For external `slang/dynamic-cast-const` alone, the comparison omits `originalDiagnostics` because even repeated runs of the old binary attached different UVM type specializations. The location, severity and `fingerprint` remain in the comparison.
+
+<a name="template"></a>
+
+## Nine checks from the UVM template
+
+[Rule conditions](rules/README.md#template) · [Evaluation script](../tools/evaluate_template.py) · [Template revision 55ec4bf](https://github.com/kurochan001/kirimasim-uvm-template/tree/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820)
+
+**Each of five original builds produced just one new finding, the APB default bin.** The six new RTL checks flagged six mutations. Including the existing `KL-RTL-041` and extended `KL-RTL-042` brought the total to eight of 40 mutations at nine locations. After removing the baseline bin advice, all nine sites landed on changed lines.
+
+### What the early tests missed
+
+- In the [M2 trial](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m2-trials.md#L36-L56), all base addresses were multiples of 64 KiB, hiding a substitution of OR for addition. Moving the bases by one entry exposed the difference. `KL-RTL-046` identifies the overlapping bit positions without needing that stimulus.
+- The [M8 record](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m8-regression.md#L93-L103) reports that `t_stat_wrap` followed the high bits of the statistics counters through to PRDATA and passed with 30 seeds. Checks `KL-RTL-048` and `049` detect two ways to lose those bits. The [register definitions](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/vplan/spec.txt#L181-L183) specify 32 bits for each field.
+
+### RTL mutations on the two-queue build
+
+| Rule | Patch | File after patching | Line:column | Change |
+|---|---|---|---|---|
+| [`KL-RTL-041`](rules/guide/KL-RTL-041.md) | [`regs_write_wins`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/regs_write_wins.patch) | `rtl/regs/cmd_dma_regs.sv` | `282:11` | Existing |
+| [`KL-RTL-042`](rules/guide/KL-RTL-042.md) | [`top_stat_clear_counts`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/top_stat_clear_counts.patch) | `rtl/cmd_dma_stat.sv` | `26:19` | Extended |
+| [`KL-RTL-045`](rules/guide/KL-RTL-045.md) | [`wr_full_strobe`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/wr_full_strobe.patch) | `rtl/cmd_dma_wr.sv` | `119:24` | New |
+| [`KL-RTL-046`](rules/guide/KL-RTL-046.md) | [`fetch_address_or`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/fetch_address_or.patch) | `rtl/cmd_dma_fetch.sv` | `63:47` | New |
+| [`KL-RTL-047`](rules/guide/KL-RTL-047.md) | [`top_end_of_memory`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/top_end_of_memory.patch) | `rtl/cmd_dma_check.sv` | `28:47, 28:94` | New |
+| [`KL-RTL-048`](rules/guide/KL-RTL-048.md) | [`regs_stat_cpl_cut`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/regs_stat_cpl_cut.patch) | `rtl/regs/cmd_dma_regs.sv` | `237:57` | New |
+| [`KL-RTL-049`](rules/guide/KL-RTL-049.md) | [`top_stat_cycles_cut`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/top_stat_cycles_cut.patch) | `rtl/cmd_dma_top.sv` | `100:88` | New |
+| [`KL-RTL-050`](rules/guide/KL-RTL-050.md) | [`regs_clear_all`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/regs_clear_all.patch) | `rtl/regs/cmd_dma_regs.sv` | `283:43` | New |
+
+`top_end_of_memory` changes both source and destination comparisons on one line. Check whether the final byte fits under [section 5.4.3#6](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/vplan/spec.txt#L288). `KL-RTL-042` now accepts updates such as `if (enable) count <= count + 1;`. The evaluation includes `KL-RTL-041` and `042` separately. The [RTL example](../examples/rtl-template.toml) selects only the six new checks.
+
+The [M8 dynamic tests](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m8-regression.md#L95-L103) detected all 40 mutations. The other 32 cases in this static trial include changes in ordering and timing. Functional correctness still needs independent verification.
+
+### Coverage and DPI-C
+
+- `KL-COV-007` points to [others in cp_strb](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/tb/agents/apb/apb_coverage.svh#L14-L17). [Issue #8](https://github.com/kurochan001/kirimasim-uvm-template/issues/8) reports a smoke result of 411 hits with a denominator of 721 that should be 720. Keep the bin for observation and check how the report accounts for it. `KL-COV-008` covers zero-weight items mentioned in the same issue. The original builds had none, so we used [isolated coverpoint and cross tests](../tests/test_template_coverage.py).
+- In the [three G1 probes](https://github.com/kurochan001/kirimasim-uvm-template/tree/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m0-probes/dpi_arrays), `KL-TB-018` flagged only line 8 of `gap_slice.sv`. A whole dynamic array and a whole queue passed without advice. This check targets [pinned release 0.7.4](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/kirimasim-0.7.4.md). We omitted a general warning for G25, including random variables wider than 64 bits, because [the simulator project reported support](https://github.com/kurochan001/kirimasim/issues/349#issuecomment-8237951529).
+
+### Reproduce the template trial
+
+Use Python 3.12 and Git. Use fresh paths for both input checkouts and run from the kirima-lint repository root after building.
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-uvm-template.git ../kirimasim-uvm-template
+git -C ../kirimasim-uvm-template checkout --detach 55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820
+git clone https://github.com/kurochan001/kirimasim-uvm-tests.git ../kirimasim-uvm-tests
+git -C ../kirimasim-uvm-tests checkout --detach a9b38f1cc50f154e2e81556649047c0cbcd8f90a
+(cd ../kirimasim-uvm-tests && python3 tools/fetch_uvm.py)
+python3 tools/evaluate_template.py --binary build/kirima-lint --jobs 4 \
+  --template ../kirimasim-uvm-template \
+  --uvm ../kirimasim-uvm-tests/third_party/uvm/2020.3.2/src
+```
+
+We used `cmd_dma` (two queues), one, three, four and the DUT default from the [build manifest](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/tb/sim.toml) under `mixed`, `tb_top` and `1ns/1ps`. Each build read 15 RTL, 60 TB and 170 external UVM files. Each worker applies a single patch in a temporary directory and restores the original file after analysis. We did not rerun simulation or formal verification.
+
+Add `--previous /path/to/kirima-lint` to compare the five default builds. Each matched [8d6db5f](https://github.com/kurochan001/kirima-lint/commit/8d6db5f8da6b01d531a7d3fecfdee2312e2562e1) with exit code 1, 1,438 project findings and 1,147 external findings. As in the [DDR comparison](#ddr), only `originalDiagnostics` on external `slang/dynamic-cast-const` findings are omitted from this comparison.

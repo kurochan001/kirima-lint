@@ -20,7 +20,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 95 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 104 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -165,11 +165,22 @@ build/kirima-lint --config examples/tb-ddr.toml tb.sv
 
 すべて既定では無効の助言です。[変異ごとの検出結果と再現手順](docs/EVALUATION.ja.md#ddr)で、設計仕様との照合が必要な例を確認できます。
 
+### kirimasim-uvm-template の検証から得た 9 規則
+
+[RTL 6 規則とカバレッジ 2 規則](docs/rules/README.ja.md#template)で、バイトマスク、DMA アドレス、レジスタの上位ビットや個別クリア、カバレッジの集計対象を確認します。例えば `base` と `index` の両方に同じ桁の 1 があると、ビット OR では加算の桁上がりが失われます。
+
+```sh
+build/kirima-lint --config examples/rtl-template.toml dut.sv
+build/kirima-lint --config examples/tb-template.toml coverage.sv
+```
+
+9 番目の [DPI-C の互換性検査](examples/tb-template-074.toml)は kirimasim 0.7.4 向けです。すべて既定では無効の助言です。[5 構成と 40 件の変異での評価](docs/EVALUATION.ja.md#template)では、既存のクリア優先度とカウンタの検査も併用しています。
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 95 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 104 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

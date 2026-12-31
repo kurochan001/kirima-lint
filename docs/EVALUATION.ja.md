@@ -344,3 +344,57 @@ python3 tools/evaluate_ddr.py --binary build/kirima-lint --jobs 4 \
 一時ディレクトリに [RTL 構成](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/docs/strategy/blocks.toml)と [TB 構成](https://github.com/kurochan001/kirimasim-uvm-ddr/blob/7ebb1c962f49276fe19670221043f298e0581467/tb/sim.toml)を展開し、`mixed`、`tb_ddr_mc`、`1ns/1ps` で解析します。インクルード先を含め RTL 14、TB 77、外部 UVM 170 ファイルです。`--only sched_row_top_bit` のように拡張子を除いた名前を繰り返し指定できます。`sites` にはパッチ適用後のファイル名、行、列、実際の変更行との一致を記録します。
 
 `--previous /path/to/kirima-lint` は元の設計で既定の診断を比較します。[96a67ba](https://github.com/kurochan001/kirima-lint/commit/96a67ba8b0b7f1d49d6a0786474dd2d1cb6503aa) と終了値 1、プロジェクト 1,105 件、外部 1,147 件の診断が一致しました。旧版単独の反復でも型の特殊化に差が出た外部 UVM の `slang/dynamic-cast-const` に限り、`originalDiagnostics` を比較から外しました。位置、重大度、`fingerprint` は比較しています。
+
+<a name="template"></a>
+
+## UVM テンプレートの検証から得た 9 規則
+
+[規則の検出条件](rules/README.ja.md#template) · [評価スクリプト](../tools/evaluate_template.py) · [対象版 55ec4bf](https://github.com/kurochan001/kirimasim-uvm-template/tree/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820)
+
+**元の設計の 5 構成すべてで、新しい指摘は APB の `default` ビン 1 か所だけでした。** RTL の変異を個別に適用すると、新規 6 規則で 6 件の変異を検出しました。既存の `KL-RTL-041` と対象を広げた `KL-RTL-042` を合わせると 40 件中 8 件、9 か所です。元からあるビンの助言を除いた 9 か所すべてが実際の変更行にあります。
+
+### テストで見逃した条件
+
+- [M2 の初回試験](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m2-trials.ja.md#L36-L56)では、全ベースアドレスが 64 KiB の倍数で、オフセットの加算を OR に変えた変異を見逃しました。ベースを 1 エントリずらすと違いが現れます。`KL-RTL-046` は入力値を与える前に、両方が同じビットを使う式を示します。
+- [M8 の記録](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m8-regression.ja.md#L93-L103)では、統計カウンタの上位ビットが PRDATA まで届くことを確かめる `t_stat_wrap` を追加し、30 シードで合格しています。`KL-RTL-048` と `049` はこの経路で情報を落とす 2 種類の変異を検出します。[レジスタ仕様](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/vplan/spec.txt#L181-L183)ではいずれの値も 32 ビットです。
+
+### 2 キュー構成の RTL 変異試験
+
+| 規則 | 変異パッチ | 適用後のファイル | 行:列 | 今回の変更 |
+|---|---|---|---|---|
+| [`KL-RTL-041`](rules/guide/KL-RTL-041.md) | [`regs_write_wins`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/regs_write_wins.patch) | `rtl/regs/cmd_dma_regs.sv` | `282:11` | 既存 |
+| [`KL-RTL-042`](rules/guide/KL-RTL-042.md) | [`top_stat_clear_counts`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/top_stat_clear_counts.patch) | `rtl/cmd_dma_stat.sv` | `26:19` | 拡張 |
+| [`KL-RTL-045`](rules/guide/KL-RTL-045.md) | [`wr_full_strobe`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/wr_full_strobe.patch) | `rtl/cmd_dma_wr.sv` | `119:24` | 新規 |
+| [`KL-RTL-046`](rules/guide/KL-RTL-046.md) | [`fetch_address_or`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/fetch_address_or.patch) | `rtl/cmd_dma_fetch.sv` | `63:47` | 新規 |
+| [`KL-RTL-047`](rules/guide/KL-RTL-047.md) | [`top_end_of_memory`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/top_end_of_memory.patch) | `rtl/cmd_dma_check.sv` | `28:47, 28:94` | 新規 |
+| [`KL-RTL-048`](rules/guide/KL-RTL-048.md) | [`regs_stat_cpl_cut`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/regs_stat_cpl_cut.patch) | `rtl/regs/cmd_dma_regs.sv` | `237:57` | 新規 |
+| [`KL-RTL-049`](rules/guide/KL-RTL-049.md) | [`top_stat_cycles_cut`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/top_stat_cycles_cut.patch) | `rtl/cmd_dma_top.sv` | `100:88` | 新規 |
+| [`KL-RTL-050`](rules/guide/KL-RTL-050.md) | [`regs_clear_all`](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/mutants/regs_clear_all.patch) | `rtl/regs/cmd_dma_regs.sv` | `283:43` | 新規 |
+
+`top_end_of_memory` は送信元と送信先を同じ行で比較します。[仕様 5.4.3#6](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/vplan/spec.txt#L288)に照らし、最終バイトが範囲内かを両方で確認します。`KL-RTL-042` は `if (enable) count <= count + 1;` のような更新も扱います。`KL-RTL-041` と `042` は比較用に追加で指定しており、[RTL 設定例](../examples/rtl-template.toml)には新規 6 規則だけが入っています。
+
+[M8 の動的な変異試験](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m8-regression.ja.md#L95-L103)では 40 件すべてを検出しています。今回の静的検査で残った 32 件には順序や待ち時間を変える例があります。この結果から機能検証の合否は判断できません。
+
+### カバレッジと DPI-C
+
+- `KL-COV-007` は [cp_strb の others](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/tb/agents/apb/apb_coverage.svh#L14-L17) を示します。[Issue #8](https://github.com/kurochan001/kirimasim-uvm-template/issues/8) は smoke の達成数 411 に対し、分母を 721 から 720 に直す必要を報告しています。このビンを観測用に残し、集計側で扱いを確認します。`KL-COV-008` は同じ Issue にある重み 0 の項目用です。対象版に該当箇所がないため、通常のカバーポイントとクロスの[小さな例](../tests/test_template_coverage.py)で検証しました。
+- [G1 の 3 例](https://github.com/kurochan001/kirimasim-uvm-template/tree/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/m0-probes/dpi_arrays)では `KL-TB-018` が `gap_slice.sv` の 8 行だけで反応しました。動的配列とキューを丸ごと渡す例は 0 件です。この検査は[固定版 0.7.4](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/docs/notes/kirimasim-0.7.4.ja.md)を対象とします。64 ビットを超える乱数変数などの G25 は[本体で対応済みとの報告](https://github.com/kurochan001/kirimasim/issues/349#issuecomment-8237951529)があるため、一般規則には含めていません。
+
+### テンプレートの測定を再現する
+
+Python 3.12 と Git を使います。入力には新しい作業ディレクトリを使い、kirima-lint のビルド後にリポジトリ直下で実行します。
+
+```sh
+git clone https://github.com/kurochan001/kirimasim-uvm-template.git ../kirimasim-uvm-template
+git -C ../kirimasim-uvm-template checkout --detach 55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820
+git clone https://github.com/kurochan001/kirimasim-uvm-tests.git ../kirimasim-uvm-tests
+git -C ../kirimasim-uvm-tests checkout --detach a9b38f1cc50f154e2e81556649047c0cbcd8f90a
+(cd ../kirimasim-uvm-tests && python3 tools/fetch_uvm.py)
+python3 tools/evaluate_template.py --binary build/kirima-lint --jobs 4 \
+  --template ../kirimasim-uvm-template \
+  --uvm ../kirimasim-uvm-tests/third_party/uvm/2020.3.2/src
+```
+
+[ビルド構成](https://github.com/kurochan001/kirimasim-uvm-template/blob/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820/tb/sim.toml)から `cmd_dma`（2 キュー）、1・3・4 キュー、DUT の既定値を使う構成を選び、`mixed`、`tb_top`、`1ns/1ps` で解析しました。各構成とも RTL 15、TB 60、外部 UVM 170 ファイルです。パッチは一時ディレクトリで 1 件ずつ適用し、解析後に元に戻します。今回シミュレーションやフォーマル検証は再実行していません。
+
+`--previous /path/to/kirima-lint` を付けると 5 構成で既定の診断を比較できます。[8d6db5f](https://github.com/kurochan001/kirima-lint/commit/8d6db5f8da6b01d531a7d3fecfdee2312e2562e1) と各構成で終了値 1、プロジェクト 1,438 件、外部 1,147 件の診断が一致しました。[DDR の比較](#ddr)と同じく、外部 `slang/dynamic-cast-const` の付加情報 `originalDiagnostics` だけを比較から除いています。

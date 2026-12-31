@@ -46,6 +46,8 @@ add_executable(kirima-lint
     src/sva_constraints.cpp src/sva_timing.cpp src/sva_endpoints.cpp src/sva_formal.cpp
     src/unr_case.cpp src/unr_toggle.cpp src/unr_cover.cpp src/unr_states.cpp src/unr_labels.cpp
     src/ddr_slices.cpp src/ddr_reset.cpp src/ddr_bus.cpp src/ddr_time.cpp src/ddr_decision.cpp
+    src/template_mask.cpp src/template_address.cpp src/template_readback.cpp
+    src/template_coverage.cpp src/template_dpi.cpp
     src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
@@ -77,7 +79,9 @@ if(BUILD_TESTING)
                            pitfall_guides uvm_contracts uvm_values uvm_sequences boolean_guard uvm_guides
                            sva_constraints sva_timing sva_endpoints sva_formal sva_guides
                            unr_case unr_toggle unr_cover unr_states unr_labels unr_guides
-                           ddr_slices ddr_reset ddr_bus ddr_time ddr_decision ddr_guides)
+                           ddr_slices ddr_reset ddr_bus ddr_time ddr_decision ddr_guides
+                           template_mask template_address template_readback template_clear
+                           template_coverage template_dpi template_guides)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

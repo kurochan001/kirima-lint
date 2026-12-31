@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
-The [illustrated guide to all 95 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 104 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 95 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 104 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -28,6 +28,7 @@ Version `0.1.0-dev` defines 95 rule IDs. The CLI also reports slang diagnostics 
 | [SVA assumptions and timing](#sva-formal) | `KL-SVA-005`–`012` | TB [seven-check configuration](../../examples/sva-formal.toml), separate opt-in for `012` |
 | [UNR and coverage](#unr-coverage) | `KL-RTL-033`–`038`, `KL-COV-004`–`006` | [RTL](../../examples/rtl-unr.toml) or [TB](../../examples/tb-unr.toml) configuration, or individual `--check` |
 | [DDR mutation tests](#ddr) | `KL-RTL-039`–`044`, `KL-TB-014`–`017` | [RTL](../../examples/rtl-ddr.toml) · [TB](../../examples/tb-ddr.toml) |
+| [UVM template](#template) | `KL-RTL-045`–`050`, `KL-COV-007`–`008`, `KL-TB-018` | [RTL](../../examples/rtl-template.toml) · [Accounting](../../examples/tb-template.toml) · [0.7.4 only](../../examples/tb-template-074.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -463,6 +464,30 @@ All ten are opt-in advice. Select individual checks with `--profile rtl --check 
 The bus checks match channel and prefix without regard to case, for example `s_axi_awvalid` and `s_axi_aw_ready`. Check 043 requires a one-bit input and output on AW, W, B, AR or R. Check 044 uses W only and accepts an internal WLAST. Review the driver or expression against the specification and its consumers before concluding that a protocol violation or data loss occurs.
 
 Time scales must be positive real literals or real parameters. Checks 014 and 015 exclude a factor of one. Check 017 skips parameter switches, literals containing X/Z and simple constant returns.
+
+<a name="template"></a>
+
+## UVM template mutations and coverage accounting
+
+[Evaluation and reproduction](../EVALUATION.md#template) · [DMA and register examples](guide/README.md#template-rtl) · [Coverage examples](guide/README.md#cov)
+
+All nine are opt-in advice. Select individual checks with `--profile rtl --check KL-RTL-046` or `--profile tb --check KL-COV-007`. In `mixed` each check follows its file role.
+
+| ID | Trigger and review question |
+|---|---|
+| [`KL-RTL-045`](guide/KL-RTL-045.md) | One entry in a complete remainder-to-mask `case` disagrees with the pattern of setting the low N bits. The default for zero remainder must enable all lanes. |
+| [`KL-RTL-046`](guide/KL-RTL-046.md) | Two aligned concatenations combine overlapping fields by bitwise OR. Compare against addition with a shared set bit. |
+| [`KL-RTL-047`](guide/KL-RTL-047.md) | A widened sum tests at or above the address-space size. A byte count ending exactly there still fits. |
+| [`KL-RTL-048`](guide/KL-RTL-048.md) | In a zero-default `always_comb` read mux, at least two full-width inputs pass through directly and one loses its upper bits to a mask. |
+| [`KL-RTL-049`](guide/KL-RTL-049.md) | An input connection replaces the high bits of an equal-width signal with zeros. Exercise each upper bit through readback. |
+| [`KL-RTL-050`](guide/KL-RTL-050.md) | In a set-first flag bank, a reduction OR clears a flag on writes to at least two individually cleared peers. Verify the write-data bits. |
+| [`KL-COV-007`](guide/KL-COV-007.md) | Identifies an ordinary `bins ... = default` in a coverpoint. Check that reports exclude it from scored bins and missed goals. |
+| [`KL-COV-008`](guide/KL-COV-008.md) | A coverpoint or cross declares a constant zero `option.weight`. Sampling can continue without contributing to the instance score. |
+| [`KL-TB-018`](guide/KL-TB-018.md) | kirimasim 0.7.4 only. A fixed unpacked array slice goes directly to a DPI-C input open array. Whole dynamic arrays and queues are outside this check. |
+
+[KL-RTL-041](guide/KL-RTL-041.md) reviews priority between clear and set. [KL-RTL-042](guide/KL-RTL-042.md) now accepts counter increments guarded by an `if` without an `else`. Both remain individually selectable.
+
+The accounting checks identify declarations for review. They cannot verify the report writer or runtime bin counts. Select the version-specific DPI-C advice with `--profile tb --check KL-TB-018`. The CLI does not detect the simulator version.
 
 <a name="experiments"></a>
 
