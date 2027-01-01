@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## Reproducing the 170 reference examples
+## Reproducing the 181 reference examples
 
-On 2027-01-01 we used the eleven new checks on top of [`05562de`](https://github.com/kurochan001/kirima-lint/tree/05562de53103bd3fdd2753a736082be0a2b66885) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+On 2027-01-02 we used the eleven new checks on top of [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
 
-| Build | 170 triggering examples | 170 controls | CTest suites |
+| Build | 181 triggering examples | 181 controls | CTest suites |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 155 advisories | All clean | 96 / 96 passed |
-| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 155 advisories | All clean | 96 / 96 passed |
+| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 166 advisories | All clean | 100 / 100 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 166 advisories | All clean | 100 / 100 passed |
 
-All 680 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+All 724 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 578 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 621 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 120 additional rules
+### Evaluations of the 131 additional rules
 
-The thirteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The fourteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the thirteen guide suites for the 120 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the fourteen guide suites for the 131 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -42,6 +42,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [RISC-V SoC, interrupts and bus monitors](#soc) | 6 | [Detection criteria](rules/README.md#soc) |
 | [Handbook faults and tool differences](#handbook) | 10 | [Detection criteria](rules/README.md#handbook) |
 | [Values and ordering set by the language](#semantics) | 11 | [Detection criteria](rules/README.md#semantics) |
+| [Test fixes and tool differences](#suite-findings) | 11 | [Detection criteria](rules/README.md#suite-findings) |
 
 <a name="earlier-trials"></a>
 
@@ -758,4 +759,87 @@ We read the source of all 78 findings and confirmed that each meets its criteria
 
 ```sh
 ctest --test-dir build -R '^semantics_' --output-on-failure
+```
+
+<a name="suite-findings"></a>
+
+## Eleven checks from test fixes and tool differences in kirimasim-tests
+
+[Rule details](rules/README.md#suite-findings) · [RTL configuration](../examples/rtl-suite.toml) · [TB configuration](../examples/tb-suite.toml)
+
+Measured on 2027-01-02 on macOS with slang `9ab65473`. The counts below cover only the eleven new rules.
+
+### Sources before and after each fix
+
+| Original case | Rule | Before | After |
+|---|---|---:|---:|
+| [Monitor for deferred assertions](https://github.com/kurochan001/kirimasim-tests/commit/4e9c592684e53cdfc414eaf2851132932348deaa) | `KL-RTL-066` | 1 | 0 |
+| [#4](https://github.com/kurochan001/kirimasim-tests/issues/4) [State machine read through VPI](https://github.com/kurochan001/kirimasim-tests/commit/4cd51898aaf89f991dbc843c2273a26235b43d6d) | `KL-TB-047` | 1 | 0 |
+| [#90](https://github.com/kurochan001/kirimasim-tests/issues/90) [Sequence methods](https://github.com/kurochan001/kirimasim-tests/commit/67b4acd9cd06db9227a97ab9255fed97b275ab65) | `KL-TB-047` | 1 | 0 |
+| [#109](https://github.com/kurochan001/kirimasim-tests/issues/109) [Edges of two clocks](https://github.com/kurochan001/kirimasim-tests/commit/bf788cd1192fc477d9d5498126920488bc650758) | `KL-TB-048` | 1 | 0 |
+| [#42](https://github.com/kurochan001/kirimasim-tests/issues/42) [Default output skew](https://github.com/kurochan001/kirimasim-tests/commit/d41ba3533ad383042b2723ba1b30b68afadd4246) | `KL-TB-049` | 2 | 2 |
+
+The fix for [#42](https://github.com/kurochan001/kirimasim-tests/issues/42) changed only the expected values. The test deliberately reads the value before the update, so both findings remain.
+
+### Number of findings
+
+| Input | Analyzed scope | Findings |
+|---|---|---|
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/05445883cd0c6ef02ee66180a11a4d256b7835b1) | 7,943 files directly in the chapter directories, one at a time as `rtl` and as `tb`. Each profile completed for 6,010 files. The other 1,933, which include tests that expect an error and tests with several files, exited with 2 | 219 in 92 files, listed below |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) | 2,829 files as `tb`, 2,647 completed. Uses Accellera UVM 2020.3.2 | `KL-TB-051` at 7 places, all in tests that combine `$fatal` and `final` |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template/tree/560d47cf46e8723b152ce98564b1e285263ec348) and [kirimasim-uvm-ddr](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810) | All eight valid builds completed as `rtl` and `tb` | None |
+
+| Rule reported in kirimasim-tests | Findings | Files | Reported code |
+|---|---:|---:|---|
+| `KL-TB-050` | 177 | 66 | 149 virtual calls, 22 queue slices, 3 string comparisons, 2 `disable fork`, 1 `wait` |
+| `KL-TB-051` | 18 | 16 | 9 `final` procedures, 5 large decimals, 2 streams, 2 `stop()` calls |
+| `KL-RTL-068` | 13 | 8 | 10 typedef dimensions, 3 signed elements |
+| `KL-RTL-069` | 7 | 5 | 5 large decimals, 2 streams |
+| `KL-TB-049` | 4 | 2 | Tests of the output skew of clocking blocks |
+
+The findings of the four tool-specific rules are exactly what these conformance tests exercise. None of the reported files is recorded as matching its expected output on the tool in question. The first version also reported handles that can only refer to one type of object, and `wait (q.size() != 0)`. This measurement exposed both mistakes, which are fixed and covered by regression tests.
+
+The first version of `KL-TB-050` also reported many places in UVM sources. Icarus Verilog 13.0 cannot compile UVM 2020.3.2, so the rule now ignores inputs that contain `uvm_pkg`.
+
+### Mutations
+
+| Input and change | Mutations | Detected |
+|---|---:|---|
+| Remove the only `$finish` from a kirimasim-tests test with a clock | 438 | `KL-TB-047` in 419. The other 19 are out of scope: 8 call `$fatal` and 11 use a `program` |
+| Change `if (!$cast(…))` to `void'($cast(…))` in the UVM template and the DDR project | 2 | `KL-TB-053` in 2 |
+| Swap an assignment to an intermediate variable with the statement that reads it, in combinational blocks of kirimasim-tests | 2 | `KL-RTL-066` in 2 |
+| Remove the type and range of a kirimasim-tests parameter set to `'1` | 1 | None. `KL-RTL-067` does not apply because the value is only passed to `$display`, not used in a wider expression or target |
+
+The counts include only mutations whose analysis completed. Another 25 removals of `$finish` and 2 swaps did not complete and are excluded.
+
+In a UVM environment, `uvm_pkg` itself calls `$finish`. Removing the call to `run_test` therefore does not trigger `KL-TB-047`.
+
+### Running the guide examples
+
+We ran the eleven pairs from the guide on three simulators. "Differs" means that the triggering example gave a different result from the control, so the mistake became visible.
+
+| Rule | Result of the triggering example under the standard | Icarus 13.0 | Verilator 5.054 | kirimasim 0.7.5 |
+|---|---|---|---|---|
+| `KL-RTL-066` | The old value, 1 | Differs (1) | 4 | Differs (1) |
+| `KL-RTL-067` | `01` if the parameter has one bit | Differs (`01`) | Differs (`01`) | Differs (`01`) |
+| `KL-RTL-068` | -4 | Differs (124) | -4 | -4 |
+| `KL-RTL-069` | `00000000B2D05E00` | Same | Differs (`FFFFFFFFB2D05E00`) | Same |
+| `KL-TB-047` | Never ends | Differs | Differs | Differs |
+| `KL-TB-048` | Both orders are allowed | Differs (no output) | Differs (no output) | Prints |
+| `KL-TB-049` | 0, before the update | Unsupported | Differs (0) | Differs (0) |
+| `KL-TB-050` | 2 elements | Differs (4 elements) | 2 elements | 2 elements |
+| `KL-TB-051` | Runs `final` | Runs | Differs (does not run) | Runs |
+| `KL-TB-052` | Does not print `done` | Prints | Prints | Differs (no output) |
+| `KL-TB-053` | The earlier value, 7 | Unsupported | Differs (7) | Differs (7) |
+
+We also confirmed each Icarus Verilog and Verilator form with separate minimal examples. The results for Verilator 5.052 come from the [differences recorded](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md#verilator-5052) in kirimasim-tests. Only 5.054 was run here.
+
+**Not yet confirmed.** Detection by `KL-RTL-067` and `KL-TB-052` was confirmed only with minimal examples written for this project. `KL-RTL-067` stays silent when an untyped `'1` is only passed to `$display`, even though the printed value changes. The false positive rate on real projects is unmeasured for all eleven rules.
+
+**Compatibility.** We compared the build with [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013), before these rules were added. The comparison used the [same 2,040 files in 2,976 configurations](#suite-pitfalls), each with the defaults and with all earlier opt-in checks except `KL-TB-008`. Exit codes and findings matched in all 5,952 runs.
+
+**Reproduction.** After building, run the four suites covering triggers, controls and the guide examples. The scripts used for the external measurements are not included.
+
+```sh
+ctest --test-dir build -R '^suite_' --output-on-failure
 ```

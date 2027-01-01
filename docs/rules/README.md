@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 170 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 181 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 170 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 181 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 159 checks can be selected individually, 60 for RTL and 99 for TB. See the [31 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 170 checks can be selected individually, 64 for RTL and 106 for TB. See the [33 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -48,6 +48,8 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [Assertions that a tool gets wrong](#handbook) | `KL-SVA-019`, `KL-SVA-020` | [Verilator](../../examples/tb-verilator.toml), [Yosys](../../examples/tb-yosys.toml) |
 | [Stream alignment](#semantics) | `KL-RTL-063` | [RTL](../../examples/rtl-semantics.toml) |
 | [Initialization, ordering, delays, constraints and pending responses](#semantics) | `KL-TB-033`–`040`, `KL-RAND-006`, `KL-SVA-021` | [TB](../../examples/tb-semantics.toml) |
+| [Later assignments, untyped parameters and tool differences](#suite-findings) | `KL-RTL-066`–`069` | [RTL](../../examples/rtl-suite.toml) |
+| [Termination, missed events, synchronous drives, casts and tool differences](#suite-findings) | `KL-TB-047`–`053` | [TB](../../examples/tb-suite.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -682,6 +684,30 @@ These checks look for legal code whose standard behavior often differs from what
 | [`KL-SVA-021`](guide/KL-SVA-021.md) | The consequent of an `assert property` contains an unbounded `##[m:$]` or ends with `[->n]` or `[=n]`. A missing response is not reported as a failure. Excludes `strong`, explicit `weak`, `assume` and `cover`. | 16.12.2 |
 
 `KL-TB-036` and `KL-TB-037` have different causes. The first loses a fraction inside the expression, the second when the delay is rounded to the time precision. `#(5 / 2.0)` still triggers `KL-TB-037` with a precision of 1 ns. `KL-SVA-021` also reports responses that have no deadline by design. State `strong` or `weak` explicitly if that is intended.
+
+<a name="suite-findings"></a>
+
+## Checks from test fixes and tool differences in kirimasim-tests
+
+[Comparison of revisions and tool results](../EVALUATION.md#suite-findings) · [Four RTL checks](../../examples/rtl-suite.toml) · [Seven TB checks](../../examples/tb-suite.toml)
+
+These checks build on mistakes fixed in [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) and on code for which a simulator gave a result that differs from the standard. All are opt-in advice. Clause numbers refer to [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/).
+
+| Guide (Japanese) | What to review | Clauses and original case |
+|---|---|---|
+| [`KL-RTL-066`](guide/KL-RTL-066.md) | An `always_comb`, `always_latch` or `always @*` block reads a variable and then assigns the same part of it. That assignment does not run the block again, so the read gets the value of the previous run. Excludes a target on its own right-hand side, variable indices and blocks with delays. | 9.2.2.2.1. [Fix](https://github.com/kurochan001/kirimasim-tests/commit/4e9c592684e53cdfc414eaf2851132932348deaa) |
+| [`KL-RTL-067`](guide/KL-RTL-067.md) | A parameter without a type holds `'1`, `'x` or `'z` and is used in an expression or target wider than one bit. Excludes declarations with a type or range and `'0`. | 5.7.1, 6.20.2. [Contested readings](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/interpretation-splits.en.md) |
+| [`KL-RTL-068`](guide/KL-RTL-068.md) | Two forms that Icarus Verilog 13.0 evaluates incorrectly: `>>>=`, `/=` and `%=` on signed elements, and dimensions built from a typedef of an array. | 7.4, 11.4.1. [Recorded differences](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md) |
+| [`KL-RTL-069`](guide/KL-RTL-069.md) | Two forms that Verilator 5.052 and 5.054 evaluate incorrectly: large unsized decimals, and unpacking a stream whose width is not a multiple of the slice size. | 5.7.1, 11.4.14.3. [Recorded differences](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md#verilator-5052) |
+| [`KL-TB-047`](guide/KL-TB-047.md) | A clock never stops, and the analyzed sources contain no `$finish` or other way to end the simulation. The check does not test whether a call is reachable. | 4.4, 20.2. [#4](https://github.com/kurochan001/kirimasim-tests/issues/4), [#90](https://github.com/kurochan001/kirimasim-tests/issues/90) |
+| [`KL-TB-048`](guide/KL-TB-048.md) | A process changes a signal repeatedly without letting time pass, while another process in the same module waits for the value in between or counts the edges. | 4.6, 9.4.2, 9.4.3. [#109](https://github.com/kurochan001/kirimasim-tests/issues/109) |
+| [`KL-TB-049`](guide/KL-TB-049.md) | A process drives a clocking variable with `<=` and reads the underlying signal immediately or exactly one output skew later. | 14.16. [#42](https://github.com/kurochan001/kirimasim-tests/issues/42) |
+| [`KL-TB-050`](guide/KL-TB-050.md) | Five forms that behave differently from the standard in Icarus Verilog 13.0, covering virtual methods, queues, `disable fork` and string comparisons. Silent when the input includes UVM. | 7.10.1, 8.20, 9.6.3. [Recorded differences](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md) |
+| [`KL-TB-051`](guide/KL-TB-051.md) | Four forms that behave differently from the standard in Verilator 5.052 and 5.054: `final` after `$fatal`, `stop()` on a covergroup and the two forms of `KL-RTL-069`. | 9.2.3, 19.8. [Recorded differences](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md#verilator-5052) |
+| [`KL-TB-052`](guide/KL-TB-052.md) | The only `initial` procedure of a `program` ends with `fork … join_none`. The started processes end together with the program. | 24.3 |
+| [`KL-TB-053`](guide/KL-TB-053.md) | `void'($cast(…))` discards the result that reports a failure. Excludes destinations compared with `null` in the same process. | 6.24.2, 8.16. [#47](https://github.com/kurochan001/kirimasim-tests/issues/47) |
+
+The four rules named after a tool cover only the measured forms and releases. The CLI does not detect the simulator, so select the rules for the tools that you use. To review a single form in a large design, filter by `evidence.form` in the JSON report.
 
 <a name="experiments"></a>
 

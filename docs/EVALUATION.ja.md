@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## 全 170 規則の掲載例を確認した結果
+## 全 181 規則の掲載例を確認した結果
 
-2027-01-01、[`05562de`](https://github.com/kurochan001/kirima-lint/tree/05562de53103bd3fdd2753a736082be0a2b66885) に今回の 11 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+2027-01-02、[`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) に今回の 11 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
 
-| ビルド | 検出例 170 件 | 対照例 170 件 | CTest |
+| ビルド | 検出例 181 件 | 対照例 181 件 | CTest |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 155） | すべて指摘なし | 96 / 96 合格 |
-| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 155） | すべて指摘なし | 96 / 96 合格 |
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 166） | すべて指摘なし | 100 / 100 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 166） | すべて指摘なし | 100 / 100 合格 |
 
-両構成で延べ 680 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+両構成で延べ 724 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
 
-macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 578 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
+macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 621 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-### 追加 120 規則の評価資料
+### 追加 131 規則の評価資料
 
-最初の 50 規則に加えた 13 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+最初の 50 規則に加えた 14 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 120 規則の掲載例を対象にした 13 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+[ビルド](../README.ja.md#ビルドと実行)後、追加 131 規則の掲載例を対象にした 14 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -42,6 +42,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [RISC-V SoC・割り込み・バス監視](#soc) | 6 | [検出条件](rules/README.ja.md#soc) |
 | [LSI 検証手引きの不具合とツールの違い](#handbook) | 10 | [検出条件](rules/README.ja.md#handbook) |
 | [言語仕様で決まる値と実行順](#semantics) | 11 | [検出条件](rules/README.ja.md#semantics) |
+| [修正履歴とツールの差](#suite-findings) | 11 | [検出条件](rules/README.ja.md#suite-findings) |
 
 <a name="earlier-trials"></a>
 
@@ -758,4 +759,87 @@ python3 tools/evaluate_handbook.py --repo ../lsi-verification-handbook --binary 
 
 ```sh
 ctest --test-dir build -R '^semantics_' --output-on-failure
+```
+
+<a name="suite-findings"></a>
+
+## kirimasim-tests の修正履歴とツールの差から得た 11 規則
+
+[検出条件と図解](rules/README.ja.md#suite-findings) · [RTL の設定例](../examples/rtl-suite.toml) · [TB の設定例](../examples/tb-suite.toml)
+
+2027-01-02 に macOS で、slang `9ab65473` を使って測定しました。表の件数は新しい 11 規則の指摘だけを数えています。
+
+### 修正前後のソースでの確認
+
+| 元の事例 | 規則 | 修正前 | 修正後 |
+|---|---|---:|---:|
+| [遅延アサーションの監視](https://github.com/kurochan001/kirimasim-tests/commit/4e9c592684e53cdfc414eaf2851132932348deaa) | `KL-RTL-066` | 1 | 0 |
+| [#4](https://github.com/kurochan001/kirimasim-tests/issues/4) [VPI で読む状態機械](https://github.com/kurochan001/kirimasim-tests/commit/4cd51898aaf89f991dbc843c2273a26235b43d6d) | `KL-TB-047` | 1 | 0 |
+| [#90](https://github.com/kurochan001/kirimasim-tests/issues/90) [シーケンスのメソッド](https://github.com/kurochan001/kirimasim-tests/commit/67b4acd9cd06db9227a97ab9255fed97b275ab65) | `KL-TB-047` | 1 | 0 |
+| [#109](https://github.com/kurochan001/kirimasim-tests/issues/109) [2 本のクロックのエッジ](https://github.com/kurochan001/kirimasim-tests/commit/bf788cd1192fc477d9d5498126920488bc650758) | `KL-TB-048` | 1 | 0 |
+| [#42](https://github.com/kurochan001/kirimasim-tests/issues/42) [既定の出力スキュー](https://github.com/kurochan001/kirimasim-tests/commit/d41ba3533ad383042b2723ba1b30b68afadd4246) | `KL-TB-049` | 2 | 2 |
+
+[#42](https://github.com/kurochan001/kirimasim-tests/issues/42) は期待値だけを直した修正です。更新前の値を読むことを確かめるテストなので、修正後も同じ 2 か所が残ります。
+
+### 指摘の量
+
+| 入力 | 解析した範囲 | 指摘 |
+|---|---|---|
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/05445883cd0c6ef02ee66180a11a4d256b7835b1) | 章ごとのディレクトリ直下にある 7,943 ファイルを、`rtl` と `tb` で 1 件ずつ検査。どちらも 6,010 件で完了し、エラーを期待するテストや複数ファイルの構成を含む 1,933 件は終了値 2 | 92 ファイルで 219 件。内訳は下の表 |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) | 2,829 ファイルを `tb` で検査し、2,647 件で完了。UVM は Accellera 2020.3.2 | `KL-TB-051` が 7 か所。すべて `$fatal` と `final` を組み合わせたテスト |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template/tree/560d47cf46e8723b152ce98564b1e285263ec348) と [kirimasim-uvm-ddr](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810) | 有効な 8 構成を `rtl` と `tb` で検査し、すべて完了 | 0 件 |
+
+| kirimasim-tests で指摘が出た規則 | 件数 | ファイル | 指摘された記述 |
+|---|---:|---:|---|
+| `KL-TB-050` | 177 | 66 | 仮想メソッド 149、キューの範囲選択 22、文字列 3、`disable fork` 2、`wait` 1 |
+| `KL-TB-051` | 18 | 16 | `final` 9、大きな 10 進数 5、ストリーム 2、`stop()` 2 |
+| `KL-RTL-068` | 13 | 8 | typedef の次元 10、符号付き要素 3 |
+| `KL-RTL-069` | 7 | 5 | 大きな 10 進数 5、ストリーム 2 |
+| `KL-TB-049` | 4 | 2 | クロッキングブロックの出力スキューを確かめるテスト |
+
+ツールの差を調べる 4 規則の指摘は、規格への適合を確かめるテストの対象そのものです。指摘が出たファイルのうち、そのツールで期待どおりに動いたと記録されたものは 0 件でした。初版では、派生クラスで上書きされていても実体が一つに決まるハンドルと、`wait (q.size() != 0)` まで指摘していました。この測定で見つけて除外し、回帰試験に加えました。
+
+`KL-TB-050` は、初版では UVM のソースに多数の指摘を出しました。Icarus Verilog 13.0 は UVM 2020.3.2 をコンパイルできないため、`uvm_pkg` を含む入力を対象から外しました。
+
+### 変異での確認
+
+| 入力と変更 | 変異 | 検出 |
+|---|---:|---|
+| kirimasim-tests で、クロックがあるテストの唯一の `$finish` を削除 | 438 | `KL-TB-047` が 419。残り 19 は `$fatal` を呼ぶ 8 件と `program` を使う 11 件で、対象外の形 |
+| UVM テンプレートと DDR で、`if (!$cast(…))` を `void'($cast(…))` に変更 | 2 | `KL-TB-053` が 2 |
+| kirimasim-tests で、組み合わせ回路の中間変数への代入と、それを読む文を交換 | 2 | `KL-RTL-066` が 2 |
+| kirimasim-tests で、`'1` を入れたパラメーターの型と範囲を削除 | 1 | `KL-RTL-067` は 0。値を `$display` に渡すだけで、幅の広い式や代入先がないため対象外 |
+
+件数は解析が完了した変異だけです。ほかに `$finish` の削除 25 件と文の交換 2 件は、解析が完了しなかったため除きました。
+
+UVM の環境では `uvm_pkg` 自体が `$finish` を呼ぶため、`run_test` の呼び出しを消しても `KL-TB-047` は反応しません。
+
+### 掲載例の動作
+
+図解の 11 組を 3 種類のシミュレータで実行しました。「差」は、検出例の結果が対照例と異なった（誤りが表面化した）ことを示します。
+
+| 規則 | 規格どおりの検出例の結果 | Icarus 13.0 | Verilator 5.054 | kirimasim 0.7.5 |
+|---|---|---|---|---|
+| `KL-RTL-066` | 古い値の 1 | 差（1） | 4 | 差（1） |
+| `KL-RTL-067` | 1 ビットなら `01` | 差（`01`） | 差（`01`） | 差（`01`） |
+| `KL-RTL-068` | -4 | 差（124） | -4 | -4 |
+| `KL-RTL-069` | `00000000B2D05E00` | 一致 | 差（`FFFFFFFFB2D05E00`） | 一致 |
+| `KL-TB-047` | 終わらない | 差 | 差 | 差 |
+| `KL-TB-048` | どちらも許される | 差（表示なし） | 差（表示なし） | 表示あり |
+| `KL-TB-049` | 更新前の 0 | 未対応 | 差（0） | 差（0） |
+| `KL-TB-050` | 2 要素 | 差（4 要素） | 2 要素 | 2 要素 |
+| `KL-TB-051` | `final` を実行 | 実行 | 差（実行しない） | 実行 |
+| `KL-TB-052` | `done` を表示しない | 表示 | 表示 | 差（表示なし） |
+| `KL-TB-053` | 前の値の 7 | 未対応 | 差（7） | 差（7） |
+
+Icarus Verilog と Verilator の形は、それぞれ別の最小例でも確かめました。Verilator 5.052 の結果は kirimasim-tests の[差の記録](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md#verilator-5052)によるもので、今回は 5.054 だけを実行しました。
+
+**未確認の点**　`KL-RTL-067` と `KL-TB-052` の検出は、自作の最小例だけで確認しました。`KL-RTL-067` は、型のない `'1` を `$display` に渡すだけの場合、表示が変わっても指摘しません。実案件での誤検出率は 11 規則とも未測定です。
+
+**既存の検査への影響**　規則を追加する前の [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) と比べました。[同じ 2,040 ファイル、2,976 構成](#suite-pitfalls)を、既定の設定と、`KL-TB-008` を除く従来の選択式の全規則で検査しました。延べ 5,952 回で、終了値と指摘の内容がすべて一致しました。
+
+**再現手順**　ビルド後、11 規則の検出例、対照例、図解ガイドの掲載例を含む 4 スイートを実行できます。外部リポジトリの一括測定に使ったスクリプトは収録していません。
+
+```sh
+ctest --test-dir build -R '^suite_' --output-on-failure
 ```

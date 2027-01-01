@@ -4,15 +4,15 @@
 
 [オープンソースツールと認められた用途](../OPEN_SOURCE_TOOLS.ja.md)
 
-[全 170 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 181 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 170 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 181 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 159 件のうち、60 件は RTL、99 件は TB に適用します。[設定例 31 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 170 件のうち、64 件は RTL、106 件は TB に適用します。[設定例 33 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -48,6 +48,8 @@
 | [ツールが誤るアサーション](#handbook) | `KL-SVA-019`、`KL-SVA-020` | [Verilator 用](../../examples/tb-verilator.toml)、[Yosys 用](../../examples/tb-yosys.toml) |
 | [ストリームの配置](#semantics) | `KL-RTL-063` | [RTL 用](../../examples/rtl-semantics.toml) |
 | [初期化・更新順・遅延・制約・応答待ち](#semantics) | `KL-TB-033`〜`040`、`KL-RAND-006`、`KL-SVA-021` | [TB 用](../../examples/tb-semantics.toml) |
+| [後にある代入、型のないパラメーター、ツールの差](#suite-findings) | `KL-RTL-066`〜`069` | [RTL 用](../../examples/rtl-suite.toml) |
+| [終了、見逃し、同期駆動、型変換、ツールの差](#suite-findings) | `KL-TB-047`〜`053` | [TB 用](../../examples/tb-suite.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -682,6 +684,30 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-SVA-021`](guide/KL-SVA-021.md) | `assert property` の後件に上限のない `##[m:$]`、または末尾に `[->n]`、`[=n]` があります。応答がなくても失敗は報告されません。`strong`、明示した `weak`、`assume`、`cover` は除きます。 | 16.12.2 |
 
 `KL-TB-036` と `KL-TB-037` は原因が異なります。前者は式の中で、後者は遅延を時間精度に合わせるときに端数を失います。`#(5 / 2.0)` のように書いても、精度が 1 ns なら `KL-TB-037` の対象です。`KL-SVA-021` は期限を決めない仕様でも指摘します。意図した検査なら `strong` または `weak` を明示してください。
+
+<a name="suite-findings"></a>
+
+## kirimasim-tests の修正履歴とツールの差から得た検査
+
+[修正前後の比較と実行結果](../EVALUATION.ja.md#suite-findings) · [RTL の 4 規則](../../examples/rtl-suite.toml) · [TB の 7 規則](../../examples/tb-suite.toml)
+
+[kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) で実際に直したテストの誤りと、シミュレータの結果が規格と異なった記述を基にしています。すべて選択式の助言です。節番号は [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) です。
+
+| 図解 | 確認する記述 | 根拠と元の事例 |
+|---|---|---|
+| [`KL-RTL-066`](guide/KL-RTL-066.md) | `always_comb`、`always_latch`、`always @*` が変数を読んだ後で、同じ部分に代入します。その代入ではブロックが再実行されず、前回の値が残ります。右辺にある代入先自身、可変の添字、遅延のあるブロックは除きます。 | 9.2.2.2.1。[修正](https://github.com/kurochan001/kirimasim-tests/commit/4e9c592684e53cdfc414eaf2851132932348deaa) |
+| [`KL-RTL-067`](guide/KL-RTL-067.md) | 型のないパラメーターに入れた `'1`、`'x`、`'z` を、1 ビットより広い式や代入先で使います。型や範囲のある宣言と `'0` は除きます。 | 5.7.1、6.20.2。[解釈の台帳](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/interpretation-splits.md) |
+| [`KL-RTL-068`](guide/KL-RTL-068.md) | Icarus Verilog 13.0 が誤計算する 2 種類の形です。符号付き要素の `>>>=`、`/=`、`%=` と、配列の typedef を重ねた次元を調べます。 | 7.4、11.4.1。[差の記録](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md) |
+| [`KL-RTL-069`](guide/KL-RTL-069.md) | Verilator 5.052 と 5.054 が誤計算する 2 種類の形です。サイズのない大きな 10 進数と、端数のあるストリームの展開を調べます。 | 5.7.1、11.4.14.3。[差の記録](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md#verilator-5052) |
+| [`KL-TB-047`](guide/KL-TB-047.md) | 終わらないクロックがあり、解析したソースのどこにも `$finish` などの終了の指示がありません。呼び出しに到達できるかは調べません。 | 4.4、20.2。[#4](https://github.com/kurochan001/kirimasim-tests/issues/4)、[#90](https://github.com/kurochan001/kirimasim-tests/issues/90) |
+| [`KL-TB-048`](guide/KL-TB-048.md) | 時間を進めずに信号を続けて変え、同じモジュールの別の処理がその途中の値やエッジの回数を待っています。 | 4.6、9.4.2、9.4.3。[#109](https://github.com/kurochan001/kirimasim-tests/issues/109) |
+| [`KL-TB-049`](guide/KL-TB-049.md) | クロッキング変数に `<=` で代入した直後、または出力スキューとちょうど同じ時間の後に、元の信号を読みます。 | 14.16。[#42](https://github.com/kurochan001/kirimasim-tests/issues/42) |
+| [`KL-TB-050`](guide/KL-TB-050.md) | Icarus Verilog 13.0 が規格と異なる動作をする 5 種類の形です。仮想メソッド、キュー、`disable fork`、文字列の比較を調べます。UVM を含む入力は除きます。 | 7.10.1、8.20、9.6.3。[差の記録](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md) |
+| [`KL-TB-051`](guide/KL-TB-051.md) | Verilator 5.052 と 5.054 が規格と異なる動作をする 4 種類の形です。`$fatal` の後の `final`、カバーグループの `stop()` と、`KL-RTL-069` の 2 種類を調べます。 | 9.2.3、19.8。[差の記録](https://github.com/kurochan001/kirimasim-tests/blob/2cfa1a574c7b8f8f86607cc4982628e5c4c3922c/docs/simulator-differences.md#verilator-5052) |
+| [`KL-TB-052`](guide/KL-TB-052.md) | `program` にただ一つある `initial` が `fork … join_none` で終わります。起動した処理も `program` と同時に終わります。 | 24.3 |
+| [`KL-TB-053`](guide/KL-TB-053.md) | `void'($cast(…))` で失敗を示す戻り値を捨てています。同じ処理で代入先を `null` と比べる場合は除きます。 | 6.24.2、8.16。[#47](https://github.com/kurochan001/kirimasim-tests/issues/47) |
+
+ツールの名前が付いた 4 規則は、実測した形と版に限った助言です。CLI はシミュレータの種類や版を判別しないので、使うツールの規則だけを選んでください。大きな設計で一つの形だけを調べる場合は、JSON の `evidence.form` で絞り込めます。
 
 <a name="experiments"></a>
 
