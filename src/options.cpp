@@ -53,8 +53,8 @@ void usage() {
                                 KL-RTL-066 and KL-RTL-067 check stale reads and fill parameters
                                 KL-RTL-068 targets Icarus Verilog 13.0
                                 KL-RTL-069 targets Verilator 5.052 and 5.054
-                           tb: KL-TB-004 through KL-TB-040, KL-TB-047 through KL-TB-053,
-                               KL-UVM-001 through KL-UVM-024,
+                           tb: KL-TB-004 through KL-TB-040, KL-TB-047 through KL-TB-054,
+                               KL-UVM-001 through KL-UVM-030,
                                KL-RAND-003 through KL-RAND-006, KL-SVA-001 through KL-SVA-021,
                                KL-COV-001 through KL-COV-012, KL-AMS-001
                                KL-TB-019 and KL-TB-020 review test inputs and termination
@@ -80,6 +80,9 @@ void usage() {
                                KL-TB-051 targets Verilator 5.052 and 5.054
                                KL-TB-052 and KL-TB-053 check program exit and ignored casts
                                KL-UVM-022 through KL-UVM-024 review test exclusions, queues and arbitration
+                               KL-TB-054 finds members selected from parenthesized expressions
+                               KL-UVM-025 through KL-UVM-030 review library behavior found by
+                               kirimasim-uvm-tests
                                KL-SVA-013 through KL-SVA-016 review sampling and assumptions
                                KL-COV-009 and KL-COV-010 review embedded covergroups
                                KL-AMS-001 checks names for kirimasim-ams bridges
@@ -359,7 +362,8 @@ void parse(Options &o, const Strings &args) {
             "KL-TB-033",  "KL-TB-034",  "KL-TB-035",  "KL-TB-036",   "KL-TB-037",   "KL-TB-038",
             "KL-TB-039",  "KL-TB-040",  "KL-RAND-006", "KL-SVA-021",
             "KL-TB-047",  "KL-TB-048",  "KL-TB-049",  "KL-TB-050",   "KL-TB-051",   "KL-TB-052",
-            "KL-TB-053"};
+            "KL-TB-053",  "KL-TB-054",  "KL-UVM-025", "KL-UVM-026", "KL-UVM-027",  "KL-UVM-028",
+            "KL-UVM-029", "KL-UVM-030"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

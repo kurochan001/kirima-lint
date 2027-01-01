@@ -15,6 +15,7 @@
 #include "sva_formal.h"
 #include "template_checks.h"
 #include "unr.h"
+#include "uvm_suite.h"
 #include "uvm_contracts.h"
 #include "verification.h"
 #include <concepts>
@@ -162,7 +163,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
 
     const bool rtl, tb, svaConstraints, svaFormal;
     bool uvmContracts;
-    const bool kirimaPatterns, kirimaReporting, kirimaBus, kirimaState;
+    const bool kirimaPatterns, kirimaReporting, kirimaBus, kirimaState, suiteClass;
     const Statement *parallelList = nullptr;
     FirstUses *fileUses = nullptr;
     // The bits that the conversions around one operand preserve.
@@ -190,7 +191,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                           report.opts.enabled("KL-UVM-015")),
           kirimaBus(report.opts.enabled("KL-UVM-017") || report.opts.enabled("KL-UVM-018")),
           kirimaState(report.opts.enabled("KL-UVM-019") || report.opts.enabled("KL-UVM-020") ||
-                      report.opts.enabled("KL-UVM-021")) {}
+                      report.opts.enabled("KL-UVM-021")),
+          suiteClass(report.opts.enabled("KL-UVM-025") || report.opts.enabled("KL-UVM-027") ||
+                     report.opts.enabled("KL-UVM-028") || report.opts.enabled("KL-UVM-030")) {}
 
     void run(const RootSymbol &root) {
         if (report.opts.enabled("KL-COV-001"))
@@ -462,6 +465,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         if (!inUvmPackage &&
             (report.opts.enabled("KL-TB-039") || report.opts.enabled("KL-RAND-006")))
             addAdvice(inspectClassMembers(type, report));
+        if (!inUvmPackage && suiteClass)
+            addAdvice(inspectSuiteClass(type, ctx));
         visitDefault(type);
     }
 
@@ -506,6 +511,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const MemberAccessExpression &expr) {
+        if (report.opts.enabled("KL-TB-054"))
+            addAdvice(inspectParenMember(expr, ctx));
         if (report.opts.enabled("KL-TB-006"))
             addAdvice(inspectHandle(expr.value(), expr.member, expr.sourceRange.start(), ctx));
         visitDefault(expr);
@@ -721,6 +728,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const NamedValueExpression &expr) {
         if (fileUses && expr.symbol.kind == SymbolKind::Variable)
             fileUses->try_emplace(&expr.symbol, &expr);
+        if (!inUvmPackage && report.opts.enabled("KL-UVM-029"))
+            addAdvice(inspectSuiteEnum(expr, report));
         visitDefault(expr);
     }
 
@@ -732,6 +741,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         if (parallelList != &list) {
             if (!inUvmPackage && kirimaState)
                 addAdvice(inspectKirimaState(list, report));
+            if (!inUvmPackage && report.opts.enabled("KL-UVM-026"))
+                addAdvice(inspectSuiteReset(list, report));
             if (report.opts.enabled("KL-COV-009") || report.opts.enabled("KL-COV-010"))
                 addAdvice(inspectSeriesCoverage(list, report));
             if (!inUvmPackage && report.opts.enabled("KL-TB-025"))
@@ -884,7 +895,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         if (item.id == "KL-RTL-032" || item.id == "KL-RTL-053" || item.id == "KL-TB-012" ||
             item.id == "KL-TB-013")
             existing = matchingDiagnostic(item);
-        const bool warning = existing || item.id == "KL-SVA-004" || item.id == "KL-TB-010";
+        const bool warning = existing || item.id == "KL-SVA-004" || item.id == "KL-TB-010" ||
+                             item.id == "KL-TB-054";
         auto &f = report.add(item.id, std::move(item.message),
                              ctx.location(SourceRange(item.site, item.end)),
                              warning ? "warning" : "advice");

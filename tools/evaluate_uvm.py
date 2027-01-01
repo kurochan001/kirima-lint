@@ -32,6 +32,10 @@ OFFICIAL_VARIANTS = {
     'unpack_enum': 'UNPACK_ENUM_OFFICIAL',
 }
 LIBRARIES = {'2020.3.2': [], '2020.3.2-kirima-1-fix': ['-D', 'KIRIMA_UVM_FIX_ALL']}
+# KL-TB-054 also reads the library, so compare the release that changed the
+# Kirima macros with the one before it.
+SUITE_CONFIG = ROOT / 'examples/tb-uvm-suite.toml'
+SUITE_LIBRARIES = {**LIBRARIES, '2020.3.2-kirima-2-fix': ['-D', 'KIRIMA_UVM_FIX_ALL']}
 
 
 def select(suite, candidate=CANDIDATE):
@@ -63,7 +67,7 @@ def measure(args, cases, version, config=CONFIG, variants=None):
     if not (args.suite / package).is_file():
         raise FileNotFoundError(args.suite / package)
     cmd = [args.binary, '--config', config, '--format', 'json', '--timescale', '1ns/1ps',
-           '--external-dir', src, '-I', src, '-D', 'UVM_NO_DPI', *LIBRARIES[version], package]
+           '--external-dir', src, '-I', src, '-D', 'UVM_NO_DPI', *SUITE_LIBRARIES[version], package]
 
     def batch(paths):
         helpers = dict.fromkeys(helper for p in paths for helper in cases[p])
@@ -113,6 +117,8 @@ def main():
     parser.add_argument('suite', type=Path, help='checkout with both pinned UVM libraries installed')
     parser.add_argument('--kirima-uvm', type=Path,
                         help='evaluate KL-UVM-010..021 on this checkout and selected suite files')
+    parser.add_argument('--suite-checks', action='store_true',
+                        help='evaluate KL-TB-054 and KL-UVM-025..030 on every suite test')
     parser.add_argument('--binary', type=Path, default=ROOT / 'build/kirima-lint')
     parser.add_argument('--jobs', type=int, default=1)
     parser.add_argument('--batch-size', type=int, default=24)
@@ -121,6 +127,12 @@ def main():
         parser.error('jobs and batch size must be positive')
     args.suite = args.suite.resolve(strict=True)
     args.binary = args.binary.resolve(strict=True)
+    if args.suite_checks:
+        count, cases = select(args.suite, re.compile(''))
+        results = {v: measure(args, cases, v, SUITE_CONFIG) for v in SUITE_LIBRARIES}
+        print(json.dumps({'scanned': count, 'selected': len(cases), 'libraries': results},
+                         indent=2))
+        return
     if args.kirima_uvm:
         checks = args.kirima_uvm.resolve(strict=True) / 'checks'
         controls = {Path(os.path.relpath(p, args.suite)): [] for p in sorted(checks.glob('*.sv'))}
