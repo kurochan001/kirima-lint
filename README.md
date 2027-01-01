@@ -2,6 +2,17 @@
 
 We use AI to assist development. People decide specifications and acceptance. [AI policy](AI_POLICY.md)
 
+[日本語](README.ja.md)
+
+[Build and run](#build-and-run) · [Rule reference](docs/rules/README.md) · [Illustrated guide (Japanese)](docs/rules/guide/README.md) · [Configuration](docs/CONFIG.md) · [Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan)
+
+[![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
+[![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)](#build-and-run)
+[![Linux](https://img.shields.io/badge/OS-Linux-FCC624?logo=linux&logoColor=black)](#build-and-run)
+[![macOS](https://img.shields.io/badge/OS-macOS-000000?logo=apple&logoColor=white)](#build-and-run)
+[![Apache-2.0 WITH LLVM-exception](https://img.shields.io/badge/license-Apache--2.0%20WITH%20LLVM--exception-blue)](LICENSE)
+
 ### Use of commercial simulators and other commercial EDA tools
 
 Commercial software licenses may restrict reverse engineering, use of a product to develop competing products, and publication of comparisons and evaluation results.
@@ -18,16 +29,7 @@ This prohibition also covers third-party results, anonymized excerpts and summar
 
 Base implementation and verification on published standards and specifications, minimal examples you create to reproduce the behavior, analytical solutions, independent reference models and open-source tools approved by the project.
 
-[日本語](README.ja.md)
-
-[Build and run](#build-and-run) · [Rule reference](docs/rules/README.md) · [Illustrated guide (Japanese)](docs/rules/guide/README.md) · [Configuration](docs/CONFIG.md) · [Development plan](docs/PLAN.md) · [VS Code integration plan](docs/PLAN.md#vscode-plan)
-
-[![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
-[![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
-[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)](#build-and-run)
-[![Linux](https://img.shields.io/badge/OS-Linux-FCC624?logo=linux&logoColor=black)](#build-and-run)
-[![macOS](https://img.shields.io/badge/OS-macOS-000000?logo=apple&logoColor=white)](#build-and-run)
-[![Apache-2.0 WITH LLVM-exception](https://img.shields.io/badge/license-Apache--2.0%20WITH%20LLVM--exception-blue)](LICENSE)
+## Project overview
 
 kirima-lint checks Verilog and SystemVerilog RTL and SystemVerilog testbenches. It flags code that can compile yet lose signedness or let a mismatch slip through a test.
 
