@@ -62,7 +62,7 @@ Specifying an RTL or TB directory without any matching input makes the run incom
 
 <a name="check-sets"></a>
 
-## 33 sample configurations by task
+## 34 sample configurations by task
 
 Each TOML file in `examples/` selects a profile and additional checks. Supply sources on the command line. For example, combine the four design quality checks with the two reconvergence checks on the included CDC circuit.
 
@@ -107,9 +107,10 @@ build/kirima-lint --config examples/rtl-quality.toml \
 | `tb` | [tb-yosys.toml](../examples/tb-yosys.toml) | Hierarchical names on Yosys 0.70 | `KL-SVA-020` |
 | `tb` | [tb-semantics.toml](../examples/tb-semantics.toml) | Initialization, ordering, delays, constraints and pending responses | `KL-TB-033`–`040`, `KL-RAND-006`, `KL-SVA-021` |
 | `tb` | [tb-suite.toml](../examples/tb-suite.toml) | Termination, missed events, synchronous drives, casts and tool differences | `KL-TB-047`–`053` |
+| `tb` | [tb-uvm-suite.toml](../examples/tb-uvm-suite.toml) | UVM library behavior found by kirimasim-uvm-tests | `KL-TB-054`, `KL-UVM-025`–`030` |
 | `tb` | [tb-ams.toml](../examples/tb-ams.toml) | AMS bridge name lookup | `KL-AMS-001` |
 
-- The files cover 146 distinct checks. Both the design quality and CDC sets include `KL-RTL-017`. Expand each inclusive range into separate IDs in your configuration.
+- The files cover 153 distinct checks. Both the design quality and CDC sets include `KL-RTL-017`. Expand each inclusive range into separate IDs in your configuration.
 - For [RISC-V SoC checks](rules/README.md#soc), select `KL-SVA-018` only for a fixed one-cycle response. `KL-RTL-056` targets kirimasim 0.7.5 VM. The CLI does not detect simulator versions.
 - `tb-verilator.toml` and `tb-yosys.toml` rely on behavior measured with the listed releases. For another release, review the [measured forms (Japanese)](rules/guide/KL-SVA-019.md) first.
 - `rtl-suite.toml` and `tb-suite.toml` include checks for Icarus Verilog 13.0 (`KL-RTL-068`, `KL-TB-050`) and for Verilator 5.052 and 5.054 (`KL-RTL-069`, `KL-TB-051`). Remove the IDs of tools that you do not use.

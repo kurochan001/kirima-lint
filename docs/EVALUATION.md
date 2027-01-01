@@ -13,15 +13,15 @@ On 2027-01-02 we used the eleven new checks on top of [`0834ce2`](https://github
 | `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 166 advisories | All clean | 100 / 100 passed |
 | `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 166 advisories | All clean | 100 / 100 passed |
 
-All 724 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+All 724 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured. The seven rules of the [kirimasim-uvm-tests evaluation](#uvm-suite) were added later and are not part of this run. The guide suite checks their examples.
 
 Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 621 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 131 additional rules
+### Evaluations of the 138 additional rules
 
-The fourteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The fifteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the fourteen guide suites for the 131 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the fifteen guide suites for the 138 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -43,6 +43,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [Handbook faults and tool differences](#handbook) | 10 | [Detection criteria](rules/README.md#handbook) |
 | [Values and ordering set by the language](#semantics) | 11 | [Detection criteria](rules/README.md#semantics) |
 | [Test fixes and tool differences](#suite-findings) | 11 | [Detection criteria](rules/README.md#suite-findings) |
+| [UVM library behavior from kirimasim-uvm-tests](#uvm-suite) | 7 | [Detection criteria](rules/README.md#uvm-suite) |
 
 <a name="earlier-trials"></a>
 
@@ -845,4 +846,50 @@ We also confirmed each Icarus Verilog and Verilator form with separate minimal e
 
 ```sh
 ctest --test-dir build -R '^suite_' --output-on-failure
+```
+
+<a name="uvm-suite"></a>
+
+## Seven checks from kirimasim-uvm-tests
+
+[Rule details](rules/README.md#uvm-suite) · [Configuration](../examples/tb-uvm-suite.toml) · [Evaluation script](../tools/evaluate_uvm.py)
+
+**Sources.** The detection criteria come from IEEE 1800-2023, IEEE 1800.2-2020, the Apache-2.0 source of [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) and minimal examples written for this project. [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) showed where to look. Its [published results](https://github.com/kurochan001/kirimasim-uvm-tests/actions/runs/53046942322) are context only. They are from kirimasim 0.7.5 on 2026-12-31, with Accellera UVM 2020.3.2 and with [Kirima UVM v2020.3.2-1](https://github.com/kurochan001/kirima-uvm/tree/7260efe885abf9a58dcc9ae7b0da41b5ad2b9734) in fix mode. No simulation was run for this evaluation.
+
+**Static analysis.** On 2027-01-02 we added the seven checks to [`3852513`](https://github.com/kurochan001/kirima-lint/tree/3852513cd10271a176a243fc8ed1316489c43767) and analyzed all 2,829 test files of the suite at [`801e229`](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) with each library on macOS arm64. We used a Release build with `KL_WITH_TIDY=ON` and slang `9ab65473`. The fix mode of both Kirima UVM releases defines `KIRIMA_UVM_FIX_ALL`.
+
+| Library | Complete | Incomplete, expected to fail elaboration | Incomplete, other |
+|---|---:|---:|---:|
+| Accellera 2020.3.2 | 2,647 | 99 | 83 |
+| [Kirima v2020.3.2-1](https://github.com/kurochan001/kirima-uvm/tree/7260efe885abf9a58dcc9ae7b0da41b5ad2b9734) in fix mode | 2,703 | 100 | 26 |
+| [Kirima v2020.3.2-2](https://github.com/kurochan001/kirima-uvm/tree/ea64f614826a57aedfca7a62e0f690b1ccb32e29) in fix mode | 2,703 | 100 | 26 |
+
+Files with slang errors are incomplete. Some negative tests construct a virtual class or extend an abstract one on purpose. The other incomplete files mostly use members that the library does not declare.
+
+Sites are counted without duplicates. A test counts when it contains a site or includes a helper file that does. The last column pairs the published results of those tests: fail with Accellera and pass in fix mode, or pass with both.
+
+| Rule | Sites with Accellera | Sites with v2020.3.2-1 / -2 | Tests with Accellera | Published results |
+|---|---:|---:|---:|---:|
+| [`KL-TB-054`](rules/guide/KL-TB-054.md) | 0 | 8 external / 0 | 0 | – |
+| [`KL-UVM-025`](rules/guide/KL-UVM-025.md) | 8 | 6 / 6 | 4 | 2 / 2 |
+| [`KL-UVM-026`](rules/guide/KL-UVM-026.md) | 3 | 3 / 3 | 3 | 3 / 0 |
+| [`KL-UVM-027`](rules/guide/KL-UVM-027.md) | 1 | 1 / 1 | 1 | 1 / 0 |
+| [`KL-UVM-028`](rules/guide/KL-UVM-028.md) | 16 | 16 / 16 | 4 | 4 / 0 |
+| [`KL-UVM-029`](rules/guide/KL-UVM-029.md) | 24 | 24 / 24 | 15 | 8 / 7 |
+| [`KL-UVM-030`](rules/guide/KL-UVM-030.md) | 1 | 1 / 1 | 1 | 1 / 0 |
+
+- 19 of the 28 tests with a site fail with Accellera and pass in fix mode. The other nine pass with both. They use the reported construct without depending on the difference. For example, `test_mam_cfg_modes_forward_89.sv` checks that `mode` is stored, not how it affects allocation. The checks describe the construct, so these findings are expected.
+- `KL-UVM-025` reports `get_connected_to` and `get_provided_to` in classes derived from `uvm_port_base` with all three libraries. IEEE 1800.2-2020 5.5.2.9 and 5.5.2.10 declare them `pure virtual`, but all three libraries declare them non-virtual. The two `uvm_resource_pool` sites do not appear with Kirima UVM, whose fix mode declares those methods virtual.
+- `KL-TB-054` reports no site in the suite's own code. With Kirima v2020.3.2-1 in fix mode it reports eight external sites expanded from `KIRIMA_UVM_*` macros: four writes in `uvm_vreg.svh`, one read in `uvm_mem_mam.svh` and three reads in `uvm_reg_adapter.svh`. It reports none with Accellera or v2020.3.2-2.
+- The first version of `KL-UVM-025` also reported 21 methods that the `uvm_sequence_library_utils` macro declares. The first version of `KL-UVM-027` missed the suite test that reports the error in a helper method. Both were fixed before this measurement, with regression tests.
+
+**Compatibility.** We compared the build with [`3852513`](https://github.com/kurochan001/kirima-lint/tree/3852513cd10271a176a243fc8ed1316489c43767) in the [UVM contracts](#uvm-contracts) and [Kirima UVM](#kirima-uvm) evaluations of the same script. Both JSON reports were identical. This covers 293 suite files with two libraries and 311 suite files plus 97 control files with two libraries. All 102 CTest suites passed.
+
+**Not measured.** We did not rerun the build with `KL_WITH_TIDY=OFF`, ASan and UBSan, or on Linux. The false positive rate on projects outside the suite is unmeasured for all seven rules. The [first-section results](#guide-checks) for all reference examples are from 2027-01-01 and do not include these seven. Their examples are covered by the guide suite below.
+
+**Reproduction.** After building, run the two suites. The second command takes about two minutes with a local clone of the suite that contains the three libraries.
+
+```sh
+ctest --test-dir build -R '^uvm_suite' --output-on-failure
+python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --suite-checks --jobs 8
 ```
