@@ -12,7 +12,7 @@ kirima-lint は合成用の Verilog / SystemVerilog RTL と検証用 SystemVeril
 
 [全 181 規則](rules/guide/README.md#families)の内訳は既定 8 件、選択式 170 件、合成方針 3 件です。[設定例 33 件](CONFIG.ja.md#check-sets)と[掲載例の再現結果](EVALUATION.ja.md#guide-checks)を確認できます。
 
-**次の RTL 検討項目**　[評価を完了した Issue #1](https://github.com/kurochan001/kirima-lint/issues/1) で見逃した 2 形式を [Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) で追跡しています。対象は[同一ブロックで別の値も更新するバス転送](rules/guide/KL-RTL-017.md)と[マスクを通した後の再収束](rules/guide/KL-RTL-020.md)です。検出範囲の拡張は未実装です。
+**RTL の検出範囲の拡張**　[Issue #1 の評価](https://github.com/kurochan001/kirima-lint/issues/1)で見逃した 2 形式に [Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) で対応しました。[同一ブロックで別の値も更新するバス転送](rules/guide/KL-RTL-017.md)と、[片側にマスクを通した後の再収束](rules/guide/KL-RTL-020.md)を検出します。両側にマスクがある合流や条件付きの取り込みは対象外です。
 
 | 段階 | このリポジトリで試せるもの | 次の確認 |
 |---|---|---|
@@ -170,7 +170,7 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 
 P2 で[RTL 設計品質の 4 検査](rules/README.ja.md#rtl-quality)と、[CDC の再収束を調べる 2 検査](rules/README.ja.md#cdc)を選択式で追加しました。マルチビット CDC（`017`）はバスの取り込み、単一信号・複数信号の再収束（`019`・`020`）は同期化後の合流箇所を図示します。
 
-[設計意図を明記した 38 箇所の評価](EVALUATION.ja.md#rtl-review)では要対応の 16 箇所と意図した例外 4 箇所に指摘が出ました。次の検討対象は、見逃した複数代入ブロック内のバス転送（`017`）と、途中にマスク演算がある再収束（`020`）です。元の公開 2 案件には追加指摘がなく、実案件での精度は未評価です。
+[設計意図を明記した 38 箇所の評価](EVALUATION.ja.md#rtl-review)では要対応の 18 箇所と意図した例外 4 箇所に指摘が出ました。初回に見逃した複数代入ブロック内のバス転送（`017`）と、途中にマスク演算がある再収束（`020`）にも対応済みです。元の公開 2 案件には追加指摘がなく、実案件での精度は未評価です。
 
 | 分野 | 先に試す検査 | 実装方針・誤検出を避ける条件 |
 |---|---|---|

@@ -102,6 +102,11 @@ void printCdc(const Json &finding) {
         line += ff(path.at("output"));
         if (path.contains("inversion"))
             line += " -> [" + path.at("inversion").get<std::string>() + "]";
+        if (path.contains("mask")) {
+            auto &mask = path.at("mask");
+            line += " -> [" + mask.at("operator").get<std::string>() + " " +
+                    mask.value("inversion", "") + mask.at("signal").get<std::string>() + "]";
+        }
         return line;
     };
     auto src = clock("sourceEdge", "sourceClock");

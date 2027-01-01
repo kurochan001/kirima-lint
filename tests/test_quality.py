@@ -176,6 +176,59 @@ endmodule
                 self.assertTrue(self.check(0, '--check', BUS,
                                           self.write(src.replace(before, after)))['clean'])
 
+    def test_bus_in_shared_block(self):
+        src = '''module m(input logic a, b, rst_n, en, input logic [7:0] d, output logic [7:0] q,
+         output logic seen);
+  logic [7:0] stage, next;
+  always_ff @(posedge a) stage <= d;
+  always_ff @(posedge b) begin BODY end
+endmodule
+'''
+        for body in ['q <= stage; seen <= en;', 'if (en) seen <= 1; else seen <= 0; q <= stage;',
+                     'begin : word q <= stage; end seen <= ^d;', 'next <= stage; q <= next; seen <= en;']:
+            with self.subTest(body=body):
+                case = src.replace('BODY', body)
+                f, = self.check(0, '--check', BUS, self.write(case))['findings']
+                self.assertEqual(f['ruleId'], BUS)
+                self.assertEqual(span(case.encode(), f['location']), 'stage')
+                self.assertEqual(f['evidence'], dict(
+                    signal='stage', width=8, writerClock='a', writerEdge='posedge', readerClock='b',
+                    readerEdge='posedge', readerTarget='next' if 'next' in body else 'q'))
+                self.assertEqual([span(case.encode(), r) for r in f['relatedLocations']],
+                                 ['stage', 'a', 'b'])
+                self.assertTrue(self.check(0, '--check', BUS, self.write(
+                    case.replace('posedge b', 'posedge a')))['clean'])
+        # Two buses in one block are separate transfers.
+        r = self.check(0, '--check', BUS, self.write(
+            src.replace('BODY', 'q <= stage; next <= stage; seen <= en;')))
+        self.assertEqual([f['evidence']['readerTarget'] for f in r['findings']], ['q', 'next'])
+        for body in ['q <= stage; q <= d; seen <= en;', 'q <= stage; if (en) q <= 0; seen <= en;',
+                     'q <= stage; q[0] <= en; seen <= en;', 'q <= stage; {seen, q} <= 0;',
+                     'if (en) q <= stage; seen <= en;', 'q = stage; seen = en;',
+                     'q[3:0] <= stage[3:0]; q[7:4] <= d[7:4]; seen <= en;',
+                     'q <= stage ^ d; seen <= en;', 'seen <= en; if (en) disable check; q <= stage;']:
+            with self.subTest(body=body):
+                case = src.replace('begin BODY', 'begin : check BODY').replace('BODY', body)
+                self.assertTrue(self.check(0, '--check', BUS, self.write(case))['clean'])
+
+    def test_shared_block_with_reset_and_writer(self):
+        src = '''module m(input logic a, b, rst_n, en, input logic [7:0] d, output logic [7:0] q,
+         output logic sent, seen);
+  logic [7:0] stage;
+  always_ff @(posedge a) begin stage <= d; sent <= en; end
+  always_ff @(posedge b or negedge rst_n)
+    if (!rst_n) begin q <= '0; seen <= 0; end
+    else begin q <= stage; seen <= en; end
+endmodule
+'''
+        self.assertEqual(ids(self.check(0, '--check', BUS, self.write(src))), [BUS])
+        for before, after in [("q <= '0;", ''), ("q <= '0;", 'q <= d;'), ("q <= '0;", "q <= 'x;"),
+                              ("q <= '0;", "q <= '0; q <= 1;"),
+                              ('sent <= en;', 'sent <= en; if (en) stage <= 0;')]:
+            with self.subTest(change=after):
+                self.assertTrue(self.check(0, '--check', BUS,
+                                          self.write(src.replace(before, after)))['clean'])
+
     def test_async_transfer_and_reset_boundaries(self):
         src = '''module m(input logic a, b, rst_n, input logic [7:0] d, output logic [7:0] q);
   logic [7:0] stage;

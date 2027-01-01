@@ -122,6 +122,47 @@ class CdcTest(CliTestCase):
             dynamic = case.replace('bus[0];', 'bus[d];')
             self.assertTrue(self.check(0, *ALL, self.write(dynamic))['clean'])
 
+    def test_masked_join(self):
+        def source(join, extra=''):
+            return PAIR.replace('assign y = x2 & z2;', extra + f'assign y = {join};')
+        for join, token, side in [
+                ('(e & x2) && z2', '&&', 'left'), ('x2 | (z2 || e)', '|', 'right'),
+                ('e & x2 & z2', '&', 'left'), ('(~e & !x2) ^ z2', '^', 'left')]:
+            with self.subTest(join=join):
+                src = source(join)
+                path = self.write(src)
+                f, = self.check(0, *ALL, path)['findings']
+                self.assertEqual(f['ruleId'], MULTI)
+                self.assertEqual(span(src.encode(), f['location']), token)
+                data = f['evidence']
+                self.assertEqual((data['sourceClock'], data['destinationClock']), ('clk_a', 'clk_b'))
+                self.assertEqual((data['left']['source'], data['left']['output']), ('p', 'x2'))
+                self.assertEqual((data['right']['source'], data['right']['output']), ('q', 'z2'))
+                mask = data[side]['mask']
+                self.assertEqual(mask['signal'], 'e')
+                self.assertEqual(mask.get('inversion'), '~' if '~e' in join else None)
+                self.assertNotIn('mask', data['right' if side == 'left' else 'left'])
+                spans = [span(src.encode(), r) for r in f['relatedLocations']]
+                self.assertEqual(spans, ['p', 'x1', 'x2', 'q', 'z1', 'z2', mask['operator']])
+        self.assertIn('[FF x1] -> [FF x2] -> [!] -> [& ~e] -', self.invoke(*ALL, path).stdout)
+        # The inner or the first direct join is enough. Do not report it twice.
+        for join in ('e && (x2 && z2)', 'x2 && z2 && e'):
+            self.assertEqual(ids(self.check(0, *ALL, self.write(source(join)))), [MULTI])
+        for join, extra in [
+                ('(e & x2) | (~e & z2)', ''),  # a multiplexer selects one input
+                ('(e & x2) && (e & z2)', ''), ('e ? x2 : z2', ''),
+                ('(e & x2) && e', ''), ('(e & x2) && x2', ''),  # one synchronized signal
+                ('(e ^ x2) && z2', ''), ('((e & d) & x2) && z2', ''), ('!(e & x2) && z2', ''),
+                ('(x1 & x2) && z2', ''), ('(e & x1) && z2', ''), ("(1'b1 & x2) && z2", ''),
+                ('(ON & x2) && z2', "localparam logic ON = 1'b1; ")]:
+            with self.subTest(join=join):
+                self.assertTrue(self.check(0, *ALL, self.write(source(join, extra)))['clean'])
+        masked = source('(e & x2) && z2')
+        for before, after in [('posedge clk_b', 'posedge clk_a'), ('posedge clk_a) q', 'posedge clk_c) q'),
+                              ('z1 <= q', 'z1 <= p')]:  # the same source remains out of range
+            with self.subTest(change=after):
+                self.assertTrue(self.check(0, *ALL, self.write(masked.replace(before, after)))['clean'])
+
     def test_resets_and_joins(self):
         src = '''module m(input logic a,b,d,rst_n, output logic y);
   logic s, x1, x2, z1, z2;

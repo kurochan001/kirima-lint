@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "cdc.h"
+#include "changes.h"
 #include "runtime_checks.h"
 #include <algorithm>
 #include <slang/analysis/AnalysisManager.h>
@@ -65,6 +66,7 @@ struct Transfer {
     const VariableSymbol *dest;
     const AssignmentExpression *assignment;
     bool hasReset;
+    bool alone; // the only statement in its process
 };
 
 const char *edgeName(EdgeKind edge) { return edge == EdgeKind::PosEdge ? "posedge" : "negedge"; }
@@ -266,43 +268,85 @@ void inspectClockLogic(AdviceList &result, const InstanceBodySymbol &body, const
     result.push_back(std::move(item));
 }
 
+// Find the nonblocking assignments to whole variables that run every time the
+// block does. Other statements may do anything except write the same variable,
+// wait or leave the block.
+std::vector<const AssignmentExpression *> steadyWrites(const Statement &statement) {
+    std::vector<const AssignmentExpression *> result;
+    auto &block = sequenceBody(statement);
+    if (auto assign = directAssignment(block))
+        return {assign};
+    auto list = block.as_if<StatementList>();
+    if (!list)
+        return result;
+    std::map<const Symbol *, size_t> writers;
+    for (auto stmt : list->list) {
+        Changes changes;
+        stmt->visit(changes);
+        if (changes.suspends || changes.leaves)
+            return {};
+        for (auto symbol : changes.written)
+            ++writers[symbol];
+        auto assign = directAssignment(*stmt);
+        if (assign && assign->isNonBlocking())
+            result.push_back(assign);
+    }
+    std::erase_if(result,
+                  [&](auto item) { return writers[item->left().getSymbolReference()] != 1; });
+    return result;
+}
+
 void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const Context &ctx,
                       const analysis::AnalysisManager &manager) {
     std::vector<Transfer> readers;
     std::map<const Symbol *, Transfer> writers;
     // Only whole-variable transfers, optionally with a constant async reset.
-    for (const auto &proc : body.membersOfType<ProceduralBlockSymbol>()) {
-        auto update = clockedUpdate(proc, body);
-        if (!update || (update->reset && !ctx.report.opts.enabled("KL-RTL-017")))
-            continue;
-        auto event = edgeOf(update->event, body);
-        auto assign = directAssignment(update->data);
-        if (!event || !assign || !ctx.matchesRole(assign->sourceRange.start(), "rtl"))
-            continue;
-        auto &right = assign->right().unwrapImplicitConversions();
-        auto src = localSignal(right, body), dest = localSignal(assign->left(), body);
+    using Assignments = std::vector<const AssignmentExpression *>;
+    auto collect = [&](const ProceduralBlockSymbol &proc, const Trigger &event,
+                       const AssignmentExpression &assign, const Assignments *clears, bool alone) {
+        if (!ctx.matchesRole(assign.sourceRange.start(), "rtl"))
+            return;
+        auto &right = assign.right().unwrapImplicitConversions();
+        auto src = localSignal(right, body), dest = localSignal(assign.left(), body);
         if (!src || !dest || dest->kind != SymbolKind::Variable || src == dest ||
-            src == event->clock || dest == event->clock ||
-            right.type->getBitWidth() != assign->left().type->getBitWidth())
-            continue;
+            src == event.clock || dest == event.clock ||
+            right.type->getBitWidth() != assign.left().type->getBitWidth())
+            return;
         auto &var = dest->as<VariableSymbol>();
         auto drivers = manager.getDrivers(var);
         if (drivers.empty() || std::any_of(drivers.begin(), drivers.end(), [&](const auto *d) {
                 return d->containingSymbol != &proc || d->flags != analysis::DriverFlags::None;
             }))
-            continue;
-        if (update->reset) {
-            auto clear = directAssignment(*update->reset);
-            if (!clear || !clear->isNonBlocking() || !assign->isNonBlocking() ||
-                clear->left().getSymbolReference() != dest)
-                continue;
-            if (!constantTruth(clear->right(), body).has_value())
-                continue;
-        } else if (drivers.size() != 1 || drivers.front()->path.lsp != &assign->left())
-            continue;
-        Transfer transfer{*event, src, &var, assign, update->reset != nullptr};
+            return;
+        if (clears) {
+            auto clear = std::find_if(clears->begin(), clears->end(), [&](auto item) {
+                return item->left().getSymbolReference() == dest;
+            });
+            if (clear == clears->end() || !(*clear)->isNonBlocking() || !assign.isNonBlocking() ||
+                !constantTruth((*clear)->right(), body).has_value())
+                return;
+        } else if (alone && (drivers.size() != 1 || drivers.front()->path.lsp != &assign.left()))
+            return;
+        Transfer transfer{event, src, &var, &assign, clears != nullptr, alone};
         readers.push_back(transfer);
         writers.emplace(dest, transfer);
+    };
+    for (const auto &proc : body.membersOfType<ProceduralBlockSymbol>()) {
+        auto update = clockedUpdate(proc, body);
+        if (!update || (update->reset && !ctx.report.opts.enabled("KL-RTL-017")))
+            continue;
+        auto event = edgeOf(update->event, body);
+        if (!event)
+            continue;
+        Assignments clears;
+        if (update->reset)
+            clears = steadyWrites(*update->reset);
+        auto reset = update->reset ? &clears : nullptr;
+        if (auto assign = directAssignment(update->data))
+            collect(proc, *event, *assign, reset, true);
+        else if (ctx.report.opts.enabled("KL-RTL-017"))
+            for (auto item : steadyWrites(update->data))
+                collect(proc, *event, *item, reset, false);
     }
     const auto &report = ctx.report;
     for (const auto &read : readers) {
@@ -339,7 +383,7 @@ void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const 
                  site.end()});
             continue;
         }
-        if (!report.opts.enabled("KL-RTL-012") || read.hasReset ||
+        if (!report.opts.enabled("KL-RTL-012") || read.hasReset || !read.alone || !write.alone ||
             !write.assignment->isBlocking() || write.event.edge != read.event.edge)
             continue;
         auto edge = edgeName(write.event.edge);

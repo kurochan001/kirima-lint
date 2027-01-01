@@ -12,7 +12,7 @@ kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and Syst
 
 The [181 rules](rules/README.md#rule-index) include eight defaults, 170 individually selectable checks and three synthesis checks. See the [33 configurations](CONFIG.md#check-sets) and [example validation results](EVALUATION.md#guide-checks).
 
-**RTL follow-up**　[Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) tracks the two misses from [the completed review in #1](https://github.com/kurochan001/kirima-lint/issues/1). The proposed extensions cover [bus transfers in multi-assignment blocks](rules/guide/KL-RTL-017.md) and [reconvergence after masking](rules/guide/KL-RTL-020.md). Both patterns remain outside current detection.
+**RTL coverage extension**　[Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) added the two patterns missed in [the review for #1](https://github.com/kurochan001/kirima-lint/issues/1): [bus transfers in multi-assignment blocks](rules/guide/KL-RTL-017.md) and [reconvergence after masking one input](rules/guide/KL-RTL-020.md). Joins with masks on both sides and conditional captures remain outside current detection.
 
 | Phase | Available in this repository | Next checks |
 |---|---|---|
@@ -170,7 +170,7 @@ Four [CDC synchronizer checks](rules/README.md#cdc-stages) and six [RTL update a
 
 P2 now includes [four opt-in RTL design quality checks](rules/README.md#rtl-quality) and [two CDC reconvergence checks](rules/README.md#cdc). The diagrams show a direct multi-bit CDC transfer (`017`) or the join after independent synchronization of one source (`019`) or two sources (`020`).
 
-The [review of 38 labelled sites](EVALUATION.md#rtl-review) found 16 actionable hits and four intentional exceptions. The two misses warrant further evaluation of bus transfers in blocks with multiple assignments (`017`) and reconvergence after masking (`020`). Neither original public project produced an added finding, so real-project precision is still unknown.
+The [review of 38 labelled sites](EVALUATION.md#rtl-review) found 18 actionable hits and four intentional exceptions. They include the two initial misses, a bus transfer in a block with multiple assignments (`017`) and reconvergence after masking (`020`). Neither original public project produced an added finding, so real-project precision is still unknown.
 
 | Area | Checks to try first | Implementation and safeguards against false positives |
 |---|---|---|

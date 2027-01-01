@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "analysis.h"
+#include "changes.h"
 #include <algorithm>
 #include <set>
 #include <slang/analysis/AnalysisManager.h>
@@ -14,66 +15,6 @@ using namespace slang;
 using namespace slang::analysis;
 using namespace slang::ast;
 namespace {
-using Variables = std::set<const Symbol *>;
-
-// Collect the variables a statement can change, including through the
-// subroutines it calls. A delay lets another process change them as well.
-struct Changes : ASTVisitor<Changes, VisitFlags::AllGood> {
-    Variables written;
-    std::set<const SubroutineSymbol *> visited;
-    bool suspends = false, leaves = false, nested = false;
-
-    void target(const Expression &expr) {
-        if (auto symbol = expr.getSymbolReference())
-            written.insert(symbol);
-        else
-            expr.visitSymbolReferences(
-                [&](const Expression &, const Symbol &symbol) { written.insert(&symbol); });
-    }
-    void handle(const AssignmentExpression &expr) {
-        suspends |= expr.timingControl != nullptr;
-        target(expr.left());
-        visitDefault(expr);
-    }
-    void handle(const UnaryExpression &expr) {
-        if (OpInfo::isLValue(expr.op))
-            target(expr.operand());
-        visitDefault(expr);
-    }
-    void handle(const CallExpression &call) {
-        if (auto routine = std::get_if<const SubroutineSymbol *>(&call.subroutine)) {
-            auto formals = (*routine)->getArguments();
-            for (size_t i = 0; i < formals.size(); ++i)
-                if (formals[i]->direction == ArgumentDirection::Ref)
-                    target(*call.arguments()[i]);
-            if (visited.insert(*routine).second) {
-                const bool saved = leaves;
-                (*routine)->getBody().visit(*this);
-                leaves = saved;
-            }
-        } else if (call.hasOutputArgs()) {
-            for (auto arg : call.arguments())
-                target(*arg);
-        }
-        visitDefault(call);
-    }
-    void handle(const TimedStatement &) { suspends = true; }
-    void handle(const WaitStatement &) { suspends = true; }
-    void handle(const WaitForkStatement &) { suspends = true; }
-    void handle(const WaitOrderStatement &) { suspends = true; }
-    template <typename T>
-        requires(IsAnyOf<T, ForLoopStatement, ForeachLoopStatement, WhileLoopStatement,
-                         DoWhileLoopStatement, RepeatLoopStatement, ForeverLoopStatement>)
-    void handle(const T &loop) {
-        const bool saved = std::exchange(nested, true);
-        visitDefault(loop);
-        nested = saved;
-    }
-    void handle(const BreakStatement &) { leaves |= !nested; }
-    void handle(const DisableStatement &) { leaves = true; }
-    void handle(const ReturnStatement &) { leaves = true; }
-};
-
 // slang unrolls a loop only when its variables are automatic. Verilog code
 // usually declares the index in the module or a named block, so the loop is
 // assumed to be skippable and every assignment in it looks incomplete. Follow

@@ -48,7 +48,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 
 ## 初期のプロジェクト評価と RTL レビュー
 
-**[追加した RTL 16 規則の評価](#rtl-review)**　公開 2 案件では指摘の増減はありませんでした。設計意図を明記した自作例では、要対応 18 箇所のうち 16 箇所を検出しました。
+**[追加した RTL 16 規則の評価](#rtl-review)**　公開 2 案件では指摘の増減はありませんでした。設計意図を明記した自作例では、要対応 18 箇所をすべて検出しました。`017` と `020` を拡張する前は 16 箇所でした。
 
 **混在構成の反復測定**　[`0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626) で 2 案件を各 2 構成、12 回ずつ解析しました。48 回すべて解析を完了し、警告による `gate: fail` でした。同じ構成で指摘の識別子が変わった回はありません。[再現手順と測定値](#mixed-trials)
 
@@ -120,11 +120,13 @@ DDR の 3 件は一つの UVM マクロにあります。主位置は展開箇�
 
 ## 設計意図に沿った RTL 16 規則の評価
 
-**2026-12-31 の結果**　公開 2 案件の元の入力では、`KL-RTL-015`〜`030` を追加しても指摘箇所は変わりませんでした。別に用意した[イベント記録回路](../tests/projects/rtl_review.sv)では、要対応 18 箇所のうち 16 箇所を検出し、2 箇所を見逃しました。意図した例外 4 箇所にも指摘が出ました。既定の検査は変更していません。
+**2027-01-02 の再評価**　公開 2 案件の元の入力では、`KL-RTL-015`〜`030` を追加しても指摘箇所は変わりませんでした。別に用意した[イベント記録回路](../tests/projects/rtl_review.sv)では、要対応 18 箇所をすべて検出しました。意図した例外 4 箇所にも指摘が出ました。既定の検査は変更していません。
+
+2026-12-31 の初回評価では 16 箇所を検出し、`017` の 39 行目と `020` の 66 行目を見逃しました。[Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) でこの 2 形式に対応しました。同じ回路を拡張の確認にも使ったため、18 箇所の検出は未知の回路での検出率を示しません。
 
 ### 再現手順
 
-[評価ツールの版 `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b)と [CLI の版 `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8)を使いました。両版の CLI ソースは同じです。環境は macOS arm64、Release、slang `9ab65473`、slang-tidy 組み込みです。[混在構成の前提](#mixed-trials)を満たす環境で実行します。
+[評価ツールの版 `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b)と [CLI の版 `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8)を初回評価に使いました。両版の CLI ソースは同じです。再評価では、同じ評価ツールと評価回路に、[`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) へ Issue #2 の変更を加えた CLI を使いました。変更前の `0834ce2` では初回と同じ 16 箇所の検出と 2 箇所の見逃しを再現しました。環境は macOS arm64、Release、slang `9ab65473`、slang-tidy 組み込みです。[混在構成の前提](#mixed-trials)を満たす環境で実行します。
 
 ```sh
 python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-review \
@@ -145,16 +147,16 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-revi
 
 表のリンクは[固定版の回路](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv)の行番号です。両トップで同じ結果になったため、同じ事例は 1 回だけ数えました。要対応例のない規則は 0 件、対照例への指摘も 0 件です。元の 2 案件における精度と見逃し件数は全 16 規則で未評価です。
 
-![要対応 18 箇所のうち検出 16、見逃し 2。意図した例外 4 箇所に指摘があり、対照 16 箇所は指摘なし。](images/rtl-review-sites.ja.svg)
+![要対応 18 箇所をすべて検出。意図した例外 4 箇所に指摘があり、対照 16 箇所は指摘なし。](images/rtl-review-sites.ja.svg)
 
 | 規則 | 設計上の確認点 | 要対応を検出 | 意図した例外に指摘 | 見逃し | 指摘なしの対照例 |
 |---|---|---:|---:|---:|---:|
 | `KL-RTL-015` | 取得クロックの途中でイネーブルが変化 | [19](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L19) | — | — | [20](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L20) |
 | `KL-RTL-016` | リセットを解除側のエッジで検出 | [24](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L24) | — | — | [26](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L26) |
-| `KL-RTL-017` | ADC データの直接転送 | [35](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L35) | [36](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L36) | [39](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L39) | [37](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L37) |
+| `KL-RTL-017` | ADC データの直接転送 | [35](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L35), [39](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L39) | [36](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L36) | — | [37](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L37) |
 | `KL-RTL-018` | アラーム入力の入れ替え | [45](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L45) | [46](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L46) | — | [47](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L47) |
 | `KL-RTL-019` | 同じトリガーを別々に同期化 | [64](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L64) | — | — | [67](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L67) |
-| `KL-RTL-020` | 排他的な状態が受信側で合流 | [65](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L65) | — | [66](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L66) | [68](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L68) |
+| `KL-RTL-020` | 排他的な状態が受信側で合流 | [65](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L65), [66](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L66) | — | — | [68](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L68) |
 | `KL-RTL-021` | 初段から割り込みと復帰先へ分岐 | [73](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L73) | — | — | [58](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L58) |
 | `KL-RTL-022` | 同期化前のマスク演算 | [84](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L84) | — | — | [85](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L85) |
 | `KL-RTL-023` | 安定時間に 1 周期必要な設計で逆エッジを使用 | [88](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L88) | — | — | [90](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L90) |
@@ -165,13 +167,14 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-revi
 | `KL-RTL-028` | 全ビット 0 の判定にビット反転を使用 | [130](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L130) | — | — | [131](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L131) |
 | `KL-RTL-029` | 高インピーダンス判定に論理等価を使用 | [137](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L137) | — | — | [138](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L138) |
 | `KL-RTL-030` | 8 チャネルを 2 ビットで選択 | [143](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L143) | [144](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L144) | — | [145](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L145) |
-| **計** | **38 箇所** | **16** | **4** | **2** | **16** |
+| **計** | **38 箇所** | **18** | **4** | **0** | **16** |
 
 ### 設計判断と推奨事項
 
 - **クロック関係**　取得用 `adc_clk` とホスト用 `bus_clk` の位相関係は保証されません。`torn` には転送中のデータを保持する仕組みがなく、要対応です。一方、`local_clk` は `adc_clk` の直結別名です。同じ `017` でも `mirror` は例外です。
 - **意図した使い方**　`018` の予備コネクタは配線が逆で、交換接続が仕様です。名前指定で意図を明示できます。`026` の起動モードはリセット中も安定した基板設定を読みます。固定値が必要な `busy` とは要件が異なります。`030` の保守用端子は先頭 4 チャネルだけを公開します。これらを根拠に規則全体を無効にすると、同じ回路の要対応箇所も隠れます。
-- **見逃し**　`017` はバスと有効信号を同じブロックで更新する 39 行目、`020` は同期化後の片側をマスクしてから合流する 66 行目を検出しません。単純な転送と直接合流に限定した現行の境界です。両形式を設計レビューに含め、検出範囲を広げる際は同一クロックや意図的なマスクも試してください。
+- **初回の見逃し**　バスと有効信号を同じブロックで更新する 39 行目（`017`）と、同期化後の片側をマスクしてから合流する 66 行目（`020`）は、どちらも検出できるようになりました。同一クロックの転送（37 行目）と、1 本の同期化出力とローカル信号の演算（67・68 行目）は指摘なしのままです。
+- **残る対象外**　条件付きの取り込み、後の文で上書きされる転送、両側にマスクがある合流、2 段以上のマスク、配線を経た合流は検出しません。これらは設計レビューで確認してください。[017](rules/guide/KL-RTL-017.md) と [020](rules/guide/KL-RTL-020.md) のガイドに条件と意図した例外をまとめています。
 
 独立した自作例による静的評価です。実案件の誤検出率、物理タイミング、CDC の安全性は判定できません。16 規則は引き続き選択式を推奨します。[判定処理](../tools/rtl_review.py)・[回帰試験](../tests/test_rtl_review.py)・[規則ごとの適用条件と規格の参照箇所](rules/README.ja.md#rtl-quality)
 

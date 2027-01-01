@@ -48,7 +48,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 
 ## Initial project trials and RTL review
 
-**[Review of 16 added RTL checks](#rtl-review)** found no change in the two original projects. The checks detected 16 of 18 actionable sites in a separate design with documented intent.
+**[Review of 16 added RTL checks](#rtl-review)** found no change in the two original projects. The checks detected all 18 actionable sites in a separate design with documented intent, up from 16 before `017` and `020` were extended.
 
 **Repeated mixed-profile measurements.** At [`0dca157`](https://github.com/kurochan001/kirima-lint/tree/0dca1575f0fa0a41b7df1f870109d761c9678626) we ran two configurations of each project 12 times. All 48 analyses completed with `gate: fail` due to warnings. Finding identities were stable within each configuration. [Reproduction steps and measurements](#mixed-trials)
 
@@ -120,11 +120,13 @@ Three DDR results share one UVM macro expansion site. The [related locations](ED
 
 ## Reviewing 16 RTL checks against design intent
 
-**Results on 2026-12-31.** Enabling `KL-RTL-015` through `030` left the findings unchanged in both original projects. In a separate [event recorder](../tests/projects/rtl_review.sv), 16 of 18 actionable sites were detected and two were missed. Four intentional exceptions also drew findings. The checks remain opt-in.
+**Repeated on 2027-01-02.** Enabling `KL-RTL-015` through `030` left the findings unchanged in both original projects. In a separate [event recorder](../tests/projects/rtl_review.sv), all 18 actionable sites were detected. Four intentional exceptions also drew findings. The checks remain opt-in.
+
+The first run on 2026-12-31 detected 16 sites and missed line 39 for `017` and line 66 for `020`. [Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) added both patterns. The same recorder served to check that extension, so 18 of 18 says nothing about detection rates in unseen designs.
 
 ### Reproduce the comparison
 
-We used [evaluation code at `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b) and the [CLI at `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8). The CLI sources are identical at both revisions. This was a Release build on macOS arm64 with slang `9ab65473` and slang-tidy linked. Use the [mixed-trial prerequisites](#mixed-trials).
+The first run used [evaluation code at `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b) and the [CLI at `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8). The CLI sources are identical at both revisions. The repeat used the same evaluation code and recorder with a CLI built from [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) plus the changes for Issue #2. Without those changes, `0834ce2` reproduced the original 16 hits and two misses. Both were Release builds on macOS arm64 with slang `9ab65473` and slang-tidy linked. Use the [mixed-trial prerequisites](#mixed-trials).
 
 ```sh
 python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-review \
@@ -145,16 +147,16 @@ python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-revi
 
 Links give line numbers in the [pinned fixture](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv). The same cases produced identical results under both tops and count once. All 16 rules had actionable cases. No control triggered its target rule. Precision and misses in the original projects remain unknown for all 16 rules.
 
-![Of 18 actionable sites, 16 were flagged and two missed. All four intentional exceptions were flagged. The 16 controls stayed quiet.](images/rtl-review-sites.svg)
+![All 18 actionable sites were flagged. All four intentional exceptions were flagged. The 16 controls stayed quiet.](images/rtl-review-sites.svg)
 
 | Rule | Design concern | Actionable hit | Intentional hit | Miss | Quiet control |
 |---|---|---:|---:|---:|---:|
 | `KL-RTL-015` | Enable may change mid-cycle | [19](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L19) | — | — | [20](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L20) |
 | `KL-RTL-016` | Reset event on release | [24](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L24) | — | — | [26](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L26) |
-| `KL-RTL-017` | Direct ADC word transfer | [35](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L35) | [36](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L36) | [39](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L39) | [37](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L37) |
+| `KL-RTL-017` | Direct ADC word transfer | [35](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L35), [39](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L39) | [36](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L36) | — | [37](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L37) |
 | `KL-RTL-018` | Swapped alarm inputs | [45](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L45) | [46](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L46) | — | [47](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L47) |
 | `KL-RTL-019` | Independent copies of one trigger | [64](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L64) | — | — | [67](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L67) |
-| `KL-RTL-020` | Mutually exclusive states join | [65](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L65) | — | [66](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L66) | [68](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L68) |
+| `KL-RTL-020` | Mutually exclusive states join | [65](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L65), [66](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L66) | — | — | [68](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L68) |
 | `KL-RTL-021` | First stage drives IRQ and wake | [73](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L73) | — | — | [58](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L58) |
 | `KL-RTL-022` | Mask between stages | [84](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L84) | — | — | [85](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L85) |
 | `KL-RTL-023` | Opposite edge when a full cycle is required | [88](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L88) | — | — | [90](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L90) |
@@ -165,13 +167,14 @@ Links give line numbers in the [pinned fixture](https://github.com/kurochan001/k
 | `KL-RTL-028` | Bitwise inversion for an all-zero test | [130](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L130) | — | — | [131](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L131) |
 | `KL-RTL-029` | Logical equality to detect high impedance | [137](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L137) | — | — | [138](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L138) |
 | `KL-RTL-030` | Two-bit selector for eight channels | [143](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L143) | [144](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L144) | — | [145](https://github.com/kurochan001/kirima-lint/blob/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b/tests/projects/rtl_review.sv#L145) |
-| **Total** | **38 sites** | **16** | **4** | **2** | **16** |
+| **Total** | **38 sites** | **18** | **4** | **0** | **16** |
 
 ### Decisions and recommendations
 
 - **Clock relationships.** Acquisition clock `adc_clk` and host clock `bus_clk` have no guaranteed phase relationship. The `torn` transfer lacks a protocol holding the word stable and needs review. The clock `local_clk` is a direct alias of `adc_clk`. The `017` finding on `mirror` is an intentional exception.
 - **Other exceptions.** The spare connector deliberately crosses its inputs (`018`). Named connections would make that clear. Boot mode samples a board strap specified to remain stable through reset (`026`), while `busy` needs a fixed reset value. The service port exposes only the first four channels (`030`). Disabling these rules globally would hide actionable findings in the same circuit.
-- **Misses.** Rule `017` misses the word and valid flag updated in one block on line 39. Rule `020` misses the join after masking one synchronized operand on line 66. The current rules require a simple transfer and a direct join respectively. Review both patterns manually. Any extension should include controls for same-clock paths and intentional masking.
+- **Earlier misses.** Rule `017` now covers the word and valid flag updated in one block on line 39. Rule `020` covers the join after masking one synchronized operand on line 66. The same-clock transfer on line 37 and the single synchronized outputs combined with local signals on lines 67 and 68 stay quiet.
+- **Remaining limits.** The rules skip conditional captures, transfers overwritten by a later statement, joins with masks on both sides, masks of two or more levels and joins through intermediate nets. Review these patterns manually. The guides for [017](rules/guide/KL-RTL-017.md) and [020](rules/guide/KL-RTL-020.md) list the conditions and intentional exceptions.
 
 This static exercise uses original cases. It cannot establish field precision, physical timing or CDC safety. Keep the rules opt-in. See the [scoring code](../tools/rtl_review.py), [regression tests](../tests/test_rtl_review.py) and [rule boundaries and standard clauses](rules/README.md#rtl-quality).
 

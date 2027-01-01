@@ -88,15 +88,56 @@ const Symbol *operand(const Expression &expr) {
     return value->kind == ExpressionKind::NamedValue ? value->getSymbolReference() : nullptr;
 }
 
-Json describe(const Path &path, const Symbol &output, const Expression &input) {
+// One input of a join. A single AND or OR gate with a local signal may mask
+// the synchronized output first.
+struct Input {
+    const Expression *value;
+    const Symbol *output;
+    const BinaryExpression *gate = nullptr;
+    const Expression *control = nullptr;
+};
+
+std::optional<Input> joinInput(const Expression &expr, const Paths &paths) {
+    if (auto output = operand(expr); paths.contains(output))
+        return Input{&expr, output};
+    auto gate = expr.unwrapImplicitConversions().as_if<BinaryExpression>();
+    if (!gate || (gate->op != BinaryOperator::BinaryAnd && gate->op != BinaryOperator::BinaryOr &&
+                  gate->op != BinaryOperator::LogicalAnd && gate->op != BinaryOperator::LogicalOr))
+        return {};
+    for (auto [value, control] :
+         {std::pair{&gate->left(), &gate->right()}, std::pair{&gate->right(), &gate->left()}}) {
+        auto output = operand(*value), mask = operand(*control);
+        // Two synchronized operands are a join of their own. Skip constants.
+        if (paths.contains(output) && mask && !paths.contains(mask) &&
+            (mask->kind == SymbolKind::Variable || mask->kind == SymbolKind::Net) &&
+            mask->as<ValueSymbol>().getType().getBitWidth() == 1)
+            return Input{value, output, gate, control};
+    }
+    return {};
+}
+
+std::optional<std::string_view> inversion(const Expression &input) {
+    if (auto unary = input.unwrapImplicitConversions().as_if<UnaryExpression>())
+        return unary->op == UnaryOperator::LogicalNot ? "!" : "~";
+    return {};
+}
+
+Json describe(const Path &path, const Input &input) {
     Json data = {{"source", path.source->name},
                  {"firstStage", path.first->name},
-                 {"output", output.name},
+                 {"output", input.output->name},
                  {"stages", path.depth}};
     if (path.bit)
         data["bit"] = *path.bit;
-    if (auto unary = input.unwrapImplicitConversions().as_if<UnaryExpression>())
-        data["inversion"] = unary->op == UnaryOperator::LogicalNot ? "!" : "~";
+    if (auto mark = inversion(*input.value))
+        data["inversion"] = *mark;
+    if (input.gate) {
+        auto &mask = data["mask"];
+        mask = {{"operator", OpInfo::getText(input.gate->op)},
+                {"signal", operand(*input.control)->name}};
+        if (auto mark = inversion(*input.control))
+            mask["inversion"] = *mark;
+    }
     return data;
 }
 
@@ -292,22 +333,24 @@ struct Joins : ASTVisitor<Joins, VisitFlags::AllGood> {
         if (!OpInfo::isBitwise(expr.op) && !OpInfo::isComparison(expr.op) &&
             expr.op != BinaryOperator::LogicalAnd && expr.op != BinaryOperator::LogicalOr)
             return;
-        auto a = paths.find(operand(expr.left()));
-        auto b = paths.find(operand(expr.right()));
-        if (a == paths.end() || b == paths.end())
+        auto a = joinInput(expr.left(), paths);
+        auto b = joinInput(expr.right(), paths);
+        // Masks on both sides often select one of the two signals, as in
+        // (sel & a) | (~sel & b), so the signals never meet.
+        if (!a || !b || (a->gate && b->gate))
             return;
-        auto &left = a->second;
-        auto &right = b->second;
+        auto &left = paths.at(a->output);
+        auto &right = paths.at(b->output);
         if (left.depth < 2 || right.depth < 2 || left.first == right.first)
             return;
         auto &sender = writes.at(left.source);
-        auto &receiver = writes.at(a->first);
-        if (!sameEdge(sender, writes.at(right.source)) || !sameEdge(receiver, writes.at(b->first)))
+        auto &receiver = writes.at(a->output);
+        if (!sameEdge(sender, writes.at(right.source)) || !sameEdge(receiver, writes.at(b->output)))
             return;
 
         bool single = left.source == right.source && left.bit == right.bit;
         auto id = single ? "KL-RTL-019" : "KL-RTL-020";
-        if (!report.opts.enabled(id))
+        if (!report.opts.enabled(id) || (single && (a->gate || b->gate)))
             return;
         auto message =
             single
@@ -336,19 +379,21 @@ struct Joins : ASTVisitor<Joins, VisitFlags::AllGood> {
              {"sourceEdge", sender.edge},
              {"destinationClock", receiver.clock->name},
              {"destinationEdge", receiver.edge},
-             {"left", describe(left, *a->first, expr.left())},
-             {"right", describe(right, *b->first, expr.right())}},
+             {"left", describe(left, *a)},
+             {"right", describe(right, *b)}},
             {{site(left.source), report.local("left source register", "左辺の送信元 FF")},
              {site(left.first), report.local("left first stage", "左辺の同期化初段")},
-             {site(a->first), report.local("left synchronized output", "左辺の同期化出力")}},
+             {site(a->output), report.local("left synchronized output", "左辺の同期化出力")}},
             expr.opRange.end()};
         if (left.source != right.source)
             item.related.emplace_back(site(right.source),
                                       report.local("right source register", "右辺の送信元 FF"));
         item.related.emplace_back(site(right.first),
                                   report.local("right first stage", "右辺の同期化初段"));
-        item.related.emplace_back(site(b->first),
+        item.related.emplace_back(site(b->output),
                                   report.local("right synchronized output", "右辺の同期化出力"));
+        if (auto gate = a->gate ? a->gate : b->gate)
+            item.related.emplace_back(gate->opRange.start(), report.local("mask", "マスク"));
         result.push_back(std::move(item));
     }
 };
