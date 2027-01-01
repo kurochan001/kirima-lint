@@ -107,7 +107,20 @@ AdviceList inspectDispatch(const CallExpression &call, const Report &report) {
          invocationRange(call).end()}};
 }
 
-AdviceList inspectHandle(const Expression &object, SourceLocation use, const Context &ctx) {
+// IEEE 1800-2023 8.9, 8.10 and 8.25. Static members, parameters and
+// enumerators belong to the class, so a null handle can still name them.
+static bool needsObject(const Symbol &member) {
+    if (auto property = member.as_if<ClassPropertySymbol>())
+        return property->lifetime != VariableLifetime::Static;
+    if (auto method = member.as_if<SubroutineSymbol>())
+        return !method->flags.has(MethodFlags::Static);
+    return member.kind != SymbolKind::Parameter && member.kind != SymbolKind::EnumValue;
+}
+
+AdviceList inspectHandle(const Expression &object, const Symbol &member, SourceLocation use,
+                         const Context &ctx) {
+    if (!needsObject(member))
+        return {};
     auto var = localHandle(object);
     if (!var || var->getInitializer() || !ctx.find("unassigned-variable", var->location))
         return {};

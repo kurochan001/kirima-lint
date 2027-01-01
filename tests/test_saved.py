@@ -184,6 +184,31 @@ class SavedTest(CliTestCase):
         with self.assertRaises(ValueError):
             Document(b'\xff')
 
+    def test_unknown_source_encoding(self):
+        code = ('module m; logic a, b;\n'
+                '  initial /* 比較 */ if (a != b) $fatal;\n'
+                '  initial if (a != b) $fatal;\n'
+                'endmodule\n').encode('cp932')
+        (self.work / 'input.sv').write_bytes(code)
+        report = self.check(1, '--profile', 'tb', 'input.sv')
+        view = verify(report, selection(report), self.work)
+        hidden, shown = [f for f in view['findings'] if f['ruleId'] == 'KL-TB-001']
+        self.assertEqual(hidden['location'], dict(reason='source-encoding'))
+        self.assertEqual(hidden['availableRemedies'], [])
+        self.assertEqual(shown['location'], dict(path='input.sv', start=dict(line=2, character=14),
+                                                 end=dict(line=2, character=20)))
+        # Half-width kana can look like valid UTF-8. Do not count such text.
+        doc = Document('ﾃｱ x\n漢\n'.encode('cp932'))
+        self.assertEqual(doc.point(1, 1), dict(line=0, character=0))
+        self.assertIsNone(doc.point(1, 4))
+        self.assertRaises(ValueError, doc.point, 1, 6)
+        # An unknown column does not hide a changed role or scope.
+        for finding in report['findings']:
+            if finding['ruleId'] == 'KL-TB-001':
+                finding['scope'] = 'external'
+        report['counts'] = dict(project=len(report['findings']) - 2, external=2)
+        self.assertRaises(ValueError, verify, report, selection(report), self.work)
+
     def test_stale_or_incomplete(self):
         source = self.write('`include "vars.svh"\nmodule m; logic a,b; initial if (a != b) $fatal; endmodule')
         header = self.write('// v1', 'vars.svh')

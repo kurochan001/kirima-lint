@@ -144,6 +144,24 @@ endmodule
             with self.subTest(change=after):
                 self.assertTrue(self.check(0, *ALL, self.write(src.replace(before, after)))['clean'])
 
+    def test_constant_source(self):
+        fanout = 'KL-RTL-021'
+        src = """module m(input logic a, b, d, output logic y, z);
+  localparam logic TIE = 1'b0;
+  typedef enum logic {OFF, ON} state_t;
+  logic s, first;
+  always_ff @(posedge a) s <= d;
+  always_ff @(posedge b) first <= s;
+  always_ff @(posedge b) y <= first;
+  always_ff @(posedge b) z <= first;
+endmodule
+"""
+        self.assertEqual(ids(self.check(0, '--check', fanout, self.write(src))), [fanout])
+        for value in ("1'b0", "'0", 'TIE', '!TIE', 'ON'):
+            with self.subTest(value=value):
+                path = self.write(src.replace('s <= d', f's <= {value}'))
+                self.assertTrue(self.check(0, '--check', fanout, path)['clean'])
+
     def test_exclusions(self):
         for before, after in [
                 ('posedge clk_b', 'posedge clk_a'),  # no change of clock

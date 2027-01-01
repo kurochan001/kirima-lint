@@ -56,6 +56,21 @@ class QualityTest(CliTestCase):
         for other in ('--tb-dir', '--shared-dir', '--external-dir'):
             self.assertTrue(self.check(0, '--rtl-dir', 'tb', other, 'rtl', *args)['clean'])
 
+    def test_named_bus_reset(self):
+        src = """module m(input logic a, b, rst_n, input logic [3:0] d, output logic [3:0] q);
+  localparam logic [3:0] INIT = 4'd5;
+  logic [3:0] data;
+  always_ff @(posedge a or negedge rst_n)
+    if (!rst_n) data <= RESET;
+    else data <= d;
+  always_ff @(posedge b) q <= data;
+endmodule
+"""
+        for value, found in [("4'd5", [BUS]), ('INIT', [BUS]), ('d', [])]:
+            with self.subTest(value=value):
+                path = self.write(src.replace('RESET', value))
+                self.assertEqual(ids(self.check(0, '--check', BUS, path)), found)
+
     def test_gated_clock(self):
         template = '''module m(input logic clk, alt, en, rst, d, output logic q);
   wire g;

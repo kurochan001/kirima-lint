@@ -3,6 +3,7 @@
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
 #include <slang/ast/ASTVisitor.h>
+#include <slang/ast/symbols/MemberSymbols.h>
 #include <slang/ast/symbols/PortSymbols.h>
 
 namespace kl {
@@ -42,8 +43,14 @@ struct WriteCollector : ASTVisitor<WriteCollector, VisitFlags::AllCanonical> {
             visitDefault(block);
     }
     void handle(const ValueExpressionBase &expr) {
-        if (indirect && expr.symbol.kind == SymbolKind::Variable)
+        if (!indirect)
+            return;
+        if (expr.symbol.kind == SymbolKind::Variable)
             writes.excluded.insert(expr.symbol.location);
+        // A modport names its own port, not the interface variable behind it.
+        else if (auto port = expr.symbol.as_if<ModportPortSymbol>())
+            if (auto actual = port->getConnectionExpr())
+                actual->visit(*this);
     }
     template <typename T> void exclude(const T &node) {
         bool saved = indirect;

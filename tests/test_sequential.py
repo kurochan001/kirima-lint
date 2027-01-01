@@ -97,6 +97,14 @@ endmodule
         self.assertEqual(one['evidence']['variable'], 'q2')
         self.assertEqual(one['evidence']['assignedInReset'], ['valid', 'q'])
 
+    def test_named_reset_value(self):
+        for value, count in [("1'b0", 1), ("1'bx", 0)]:
+            with self.subTest(value=value):
+                src = RESET.replace('  always_ff', f'  localparam logic INIT = {value};\n  always_ff')
+                src = src.replace("valid <= 1'b0", 'valid <= INIT')
+                self.assertEqual(ids(self.check(0, '--check', PARTIAL, self.write(src))),
+                                 [PARTIAL] * count)
+
     def test_reset_controls(self):
         for before, after in [
                 ("valid <= 1'b0;", "begin valid <= 1'b0; q <= 1'b0; end"),

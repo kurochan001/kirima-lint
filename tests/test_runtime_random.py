@@ -53,6 +53,14 @@ endmodule
         self.inspect("three = 3'($random % N);")
         self.inspect("four = 4'($random % 16);")
 
+    def test_truncated_branches(self):
+        self.inspect('three = limit > 2 ? $random % 8 : 0;')
+        self.inspect('three = limit > 2 ? 0 : limit > 1 ? $random % 8 : 1;')
+        self.inspect('four = limit > 2 ? $random % 8 : 0;', '$random % 8')
+        self.inspect('three = limit > 2 ? $random % 10 : 0;', '$random % 10')
+        self.inspect('three = $random % 8 > 2 ? 1 : 0;', '$random % 8')
+        self.inspect('three = limit > 2 ? ($random % 8) + 1 : 0;', '$random % 8')
+
     def test_nonnegative_sources(self):
         for expr in ('{$random} % 10', '$unsigned($random) % 10', "$random % 32'd10",
                      '$urandom % 10', '$urandom_range(9)', '$random % 1', '$random / 10',

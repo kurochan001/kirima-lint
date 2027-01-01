@@ -53,7 +53,7 @@ build/kirima-lint --profile tb --check KL-UVM-018 --lang ja demo.sv
 
 ## 検出範囲と根拠
 
-バーストの列挙値との等価・不等価比較と通常の `case` が対象です。対応する通常の種別を同じ項目に列挙した `case` と `inside` は除外します。
+バーストの列挙値との等価・不等価比較と通常の `case` が対象です。対応する通常の種別を同じ項目に列挙した `case` と `inside` は除外します。`op.kind == UVM_WRITE || op.kind == UVM_BURST_WRITE` のように、同じ `||`（不等価比較では `&&`）の条件で通常の種別も比べる式も同様です。
 
 `--format json` を付けると、次の値を確認できます。
 

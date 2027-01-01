@@ -95,7 +95,7 @@ Mixed runs that select RTL also check output drivers per instance. The file cont
 `instances` records the elaborated paths the tool could identify. Widths before and after conversion distinguish port diagnostics at one source site. The original slang count (`slangCoalesceCount`) can differ from the number of paths including reused bodies. Some diagnostics lack information to recover every affected instance.
 
 - **[KL-RTL-002](guide/KL-RTL-002.md) (09)** enriches `static-init-value` for integral variables in modules and active generate blocks when no driver beyond the initializer is found. Group the references by initializer and preserve the original diagnostics. Exclude constants, nets and procedural locals.
-- **[KL-RTL-003](guide/KL-RTL-003.md) (08)** flags partially assigned values in `always @*` and `always @(*)` using slang's data-flow analysis. Exclude explicit clocks, assignments that cover all paths through defaults and `always_latch`.
+- **[KL-RTL-003](guide/KL-RTL-003.md) (08)** flags partially assigned values in `always @*` and `always @(*)` using slang's data-flow analysis. Loops with constant bounds are followed even if the index is declared outside the loop. Exclude explicit clocks, assignments that cover all paths through defaults and `always_latch`.
 - **Opt-in synthesis policy.** Use `--profile rtl --synthesis portable` to flag procedural delays ([`KL-SYNTH-001`](guide/KL-SYNTH-001.md)), dynamic array or class allocations ([`KL-SYNTH-002`](guide/KL-SYNTH-002.md)) and common file operations ([`KL-SYNTH-003`](guide/KL-SYNTH-003.md)) directly inside RTL processes. This policy makes no blanket decision about event controls or memory initialization. It does not follow calls into tasks.
 
 ### Checked inputs
@@ -338,7 +338,7 @@ In addition to [tests with stand-in declarations](../../tests/test_uvm.py), both
 
 ## SVA sampling (opt-in)
 
-Use `--profile tb --check KL-SVA-001 --check KL-SVA-002`. Both checks cover `assert property` with one explicit positive or negative clock edge. Inferred clocks, event guards, `disable iff` and complex sequences remain unclassified.
+Use `--profile tb --check KL-SVA-001 --check KL-SVA-002`. Both checks cover `assert property` with one explicit positive or negative clock edge. Inferred clocks, event guards, `disable iff`, including a `default disable iff`, and complex sequences remain unclassified. So do procedural assertions inside a branch.
 
 - **[KL-SVA-001](guide/KL-SVA-001.md)**  For `$past(signal)` or `$past(signal, N)` directly in a simple comparison, show the clock, signal and depth. Check history and initial values for the first N samples. Exclude implications, gated samples and explicit clock overrides.
 - **[KL-SVA-002](guide/KL-SVA-002.md)**  When a simple `|->` or `|=>` antecedent is constant true, confirm whether every event should require the consequent. Reuse `seq-no-match` for constant false sequences. Evaluation counts and actual vacuous passes require runtime evidence.
@@ -533,7 +533,7 @@ All twelve checks are opt-in advice for `tb`. They inspect calls and types bound
 | [`KL-UVM-015`](guide/KL-UVM-015.md) | `set_response_queue_depth(0)` leaves no room for a new response. The unbounded setting is `-1`. | [response-depth-check](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response-depth-check.md) |
 | [`KL-UVM-016`](guide/KL-UVM-016.md) | A literal null in `uvm_reg.set_frontdoor` can cause a null dereference. The rule excludes `uvm_mem`. | [frontdoor-clear](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/frontdoor-clear.md) |
 | [`KL-UVM-017`](guide/KL-UVM-017.md) | Integer `/ 8`, `>> 3` or `>>> 3` on `uvm_reg_bus_op.n_bits` drops a partial last byte. | [bus-partial-bits](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/bus-partial-bits.md) |
-| [`KL-UVM-018`](guide/KL-UVM-018.md) | A burst comparison or plain `case` label on `uvm_reg_bus_op.kind`. A shared label with the corresponding per-beat kind is accepted. | [mem-bus-kind](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/mem-bus-kind.md) |
+| [`KL-UVM-018`](guide/KL-UVM-018.md) | A burst comparison or plain `case` label on `uvm_reg_bus_op.kind`. A shared label or a single `||` or `&&` condition that also tests the corresponding per-beat kind is accepted. | [mem-bus-kind](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/mem-bus-kind.md) |
 | [`KL-UVM-019`](guide/KL-UVM-019.md) | A `get_value` or `set_value` index reaches or exceeds the size just set on the same register item. | [reg-item-index](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/reg-item-index.md) |
 | [`KL-UVM-020`](guide/KL-UVM-020.md) | An automatic `uvm_queue` initialized with `new` is still empty at a `pop_front` or `pop_back` call. | [queue-empty](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/queue-empty.md) |
 | [`KL-UVM-021`](guide/KL-UVM-021.md) | Enabling or disabling recording immediately after `accept_tr` or `begin_tr` on the same transaction. | [tr-state](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr-state.md) |

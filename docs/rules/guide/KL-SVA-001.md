@@ -53,7 +53,7 @@ build/kirima-lint --profile tb --lang ja --check KL-SVA-001 demo.sv
 ## 検出範囲と根拠
 
 - **検出条件**　明示した単一エッジの `assert property` の単純な比較で、`$past(signal)` や `$past(signal, N)` が直接のオペランドの場合。`depth` は必要な履歴の深さです。
-- **対象外・限界**　含意、`disable iff`、ゲート付き、別クロック、複合条件。これらを付けるだけで有効な履歴が保証されるわけではありません。
+- **対象外・限界**　含意、`disable iff`（`default disable iff` を含む）、ゲート付き、手続き内の分岐に置いたアサーション、別クロック、複合条件。これらを付けるだけで有効な履歴が保証されるわけではありません。
 
 `--format json` を付けると、次の値を確認できます。
 

@@ -48,8 +48,8 @@ AdviceList inspectStream(const slang::ast::StreamingConcatenationExpression &exp
                          const Context &ctx);
 AdviceList inspectFork(const slang::ast::BlockStatement &block, const Report &report);
 AdviceList inspectDispatch(const slang::ast::CallExpression &call, const Report &report);
-AdviceList inspectHandle(const slang::ast::Expression &object, slang::SourceLocation use,
-                         const Context &ctx);
+AdviceList inspectHandle(const slang::ast::Expression &object, const slang::ast::Symbol &member,
+                         slang::SourceLocation use, const Context &ctx);
 AdviceList inspectLiteralWidth(const slang::ast::BinaryExpression &expr, const Report &report);
 AdviceList inspectWildcard(const slang::ast::BinaryExpression &expr, const Report &report);
 AdviceList inspectForce(const slang::ast::ProceduralAssignStatement &stmt,
@@ -61,5 +61,5 @@ using CoverageFindings = std::map<const slang::ast::InstanceBodySymbol *, Advice
 CoverageFindings inspectCoverage(const slang::ast::RootSymbol &root, const Report &report,
                                  const slang::analysis::AnalysisManager &manager);
 AdviceList inspectProperty(const slang::ast::ConcurrentAssertionStatement &stmt,
-                           const Report &report);
+                           const slang::ast::ProceduralBlockSymbol &block, const Report &report);
 } // namespace kl

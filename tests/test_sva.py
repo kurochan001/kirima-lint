@@ -41,6 +41,40 @@ endmodule'''
             self.inspect(f'disable iff (rst) 1 {op} b')
             self.inspect(f'0 {op} b', ['slang/seq-no-match'], status=1)
 
+    def test_default_disable(self):
+        # IEEE 1800-2023 16.15
+        src = """module m(input logic clk, a, b, rst);
+  DEFAULT
+  assert property (@(posedge clk) a == $past(b));
+  if (1) begin : nested
+    assert property (@(posedge clk) 1 |=> b);
+  end
+endmodule
+module other(input logic rst);
+  default disable iff (rst);
+endmodule"""
+        self.assertEqual(ids(self.check(0, *OPTIONS, self.write(src.replace('DEFAULT', '')))),
+                         ['KL-SVA-001', 'KL-SVA-002'])
+        path = self.write(src.replace('DEFAULT', 'default disable iff (rst);'))
+        self.assertTrue(self.check(0, *OPTIONS, path)['clean'])
+
+    def test_conditional_assertion(self):
+        # IEEE 1800-2023 16.14.6
+        src = """module m(input logic clk, a, b, ready);
+  always @(posedge clk) begin
+    GATE assert property (@(posedge clk) a == $past(b));
+    GATE assert property (@(posedge clk) 1 |=> b);
+  end
+endmodule"""
+        for gate in ('', 'for (int i = 0; i < 2; i++)'):
+            with self.subTest(gate=gate):
+                path = self.write(src.replace('GATE', gate))
+                self.assertEqual(ids(self.check(0, *OPTIONS, path)), ['KL-SVA-001', 'KL-SVA-002'])
+        for gate in ('if (ready)', 'if (!ready) $display; else'):
+            with self.subTest(gate=gate):
+                path = self.write(src.replace('GATE', gate))
+                self.assertTrue(self.check(0, *OPTIONS, path)['clean'])
+
 
 if __name__ == '__main__':
     unittest.main()

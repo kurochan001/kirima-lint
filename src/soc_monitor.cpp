@@ -67,10 +67,13 @@ std::optional<Property> extract(const ProceduralBlockSymbol &proc) {
     auto edge = spec ? edgeOf(spec->clocking) : std::nullopt;
     if (!edge)
         return {};
+    // IEEE 1800-2023 16.15. An explicit disable iff replaces the default.
     auto guard = spec->expr.as_if<DisableIffAssertionExpr>();
-    auto inverse = guard ? negated(guard->condition) : nullptr;
-    auto disable = guard ? scalar(inverse ? *inverse : guard->condition) : nullptr;
-    if (guard && !disable)
+    auto scope = proc.getParentScope();
+    auto condition = guard ? &guard->condition : scope->getCompilation().getDefaultDisable(*scope);
+    auto inverse = condition ? negated(*condition) : nullptr;
+    auto disable = condition ? scalar(inverse ? *inverse : *condition) : nullptr;
+    if (condition && !disable)
         return {};
     auto imp = (guard ? guard->expr : spec->expr).as_if<BinaryAssertionExpr>();
     if (!imp || (imp->op != BinaryAssertionOperator::NonOverlappedImplication &&

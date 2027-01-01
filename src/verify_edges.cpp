@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "cdc.h"
+#include "evaluated.h"
 #include "verification.h"
 #include <algorithm>
 #include <slang/ast/ASTVisitor.h>
 #include <slang/ast/EvalContext.h>
+#include <slang/ast/ValuePath.h>
 #include <slang/ast/symbols/PortSymbols.h>
 
 namespace kl {
@@ -113,14 +115,50 @@ struct Write {
     SourceRange range;
 };
 
+// The bits that one expression reads, counted from the least significant bit.
+struct Read {
+    const Symbol *signal;
+    SourceLocation site;
+    std::pair<uint64_t, uint64_t> bits;
+};
+
+// A signal or a constant selection from it.
+std::optional<Read> directRead(const Expression &expr) {
+    if (auto s = named(expr))
+        return Read{
+            s, expr.sourceRange.start(), {0, s->as<ValueSymbol>().getType().getBitWidth() - 1}};
+    const Expression *base = nullptr;
+    if (auto element = expr.as_if<ElementSelectExpression>())
+        base = &element->value();
+    else if (auto range = expr.as_if<RangeSelectExpression>())
+        base = &range->value();
+    auto s = base ? named(*base) : nullptr;
+    if (!s)
+        return {};
+    EvalContext ctx(*s);
+    ValuePath path(expr, ctx);
+    if (!path.isFullyStatic())
+        return {};
+    return Read{s, base->sourceRange.start(), path.lspBounds};
+}
+
 struct Accesses : ASTVisitor<Accesses, VisitFlags::Expressions | VisitFlags::Statements> {
-    std::vector<std::pair<const Symbol *, SourceLocation>> reads;
+    std::vector<Read> reads;
     std::vector<Write> writes;
     bool suspended = false;
     void handle(const NamedValueExpression &expr) {
-        if (auto s = named(expr))
-            reads.emplace_back(s, expr.sourceRange.start());
+        if (auto read = directRead(expr))
+            reads.push_back(*read);
     }
+    template <typename T>
+        requires(IsAnyOf<T, ElementSelectExpression, RangeSelectExpression>)
+    void handle(const T &expr) {
+        if (auto read = directRead(expr))
+            reads.push_back(*read);
+        else
+            visitDefault(expr);
+    }
+    void handle(const CallExpression &call) { visitEvaluated(call, *this); }
     void handle(const AssignmentExpression &expr) {
         if (expr.timingControl) {
             suspended = true;
@@ -200,7 +238,7 @@ void collect(const InstanceBodySymbol &body, const Connections *ports, bool race
             if (ports) {
                 sample.access.writes.clear();
                 for (auto &read : sample.access.reads)
-                    read.first = mapped(read.first, ports);
+                    read.signal = mapped(read.signal, ports);
             }
         }
         processes.push_back(std::move(sample));
@@ -227,32 +265,60 @@ Connections inputs(const InstanceSymbol &instance, const InstanceBodySymbol &chi
     return result;
 }
 
+// Collect only the operands that supply the given bits of an expression.
+// Anything but a concatenation or a plain copy can mix its inputs.
+void readBits(const Expression &expr, std::pair<uint64_t, uint64_t> bits, Accesses &access) {
+    if (auto cast = expr.as_if<ConversionExpression>();
+        cast && cast->isImplicit() && cast->operand().type->isIntegral() &&
+        bits.second < cast->operand().type->getBitWidth()) {
+        readBits(cast->operand(), bits, access);
+    } else if (auto join = expr.as_if<ConcatenationExpression>();
+               join && join->type->isIntegral()) {
+        uint64_t low = join->type->getBitWidth();
+        for (auto operand : join->operands()) {
+            const uint64_t width = operand->type->isIntegral() ? operand->type->getBitWidth() : 0;
+            low -= width;
+            if (width && bits.first < low + width && low <= bits.second)
+                readBits(
+                    *operand,
+                    {std::max(bits.first, low) - low, std::min(bits.second, low + width - 1) - low},
+                    access);
+        }
+    } else if (auto read =
+                   expr.kind == ExpressionKind::Conversion ? std::nullopt : directRead(expr)) {
+        read->bits = {read->bits.first + bits.first, read->bits.first + bits.second};
+        access.reads.push_back(*read);
+    } else
+        expr.visit(access);
+}
+
 // Follow up to three undelayed continuous assignments, including net
 // declaration assignments. Do not count direct procedural copies (KL-RTL-012).
 struct Dependencies {
     const analysis::AnalysisManager &manager;
-    std::map<const Symbol *, Accesses> sources;
+    std::map<std::tuple<const Symbol *, uint64_t, uint64_t>, Accesses> sources;
 
-    SourceLocation find(const Symbol *signal, const Symbol *origin, size_t &budget,
+    SourceLocation find(const Read &read, const Symbol *origin, size_t &budget,
                         unsigned depth = 0) {
+        auto signal = read.signal;
         if (!signal || signal == origin || depth == 3 || !budget)
             return {};
-        auto [entry, added] = sources.try_emplace(signal);
+        auto [entry, added] = sources.try_emplace({signal, read.bits.first, read.bits.second});
         if (added) {
             auto driver = continuousDriver(*signal, manager);
             if (driver) {
                 EvalContext ctx(*signal);
                 if (!driver->eval(ctx))
-                    driver->visit(entry->second);
+                    readBits(*driver, read.bits, entry->second);
             }
         }
-        for (auto [ref, site] : entry->second.reads) {
+        for (const auto &source : entry->second.reads) {
             if (!budget)
                 break;
             --budget;
-            if (ref == origin)
-                return site;
-            if (auto next = find(ref, origin, budget, depth + 1))
+            if (source.signal == origin)
+                return source.site;
+            if (auto next = find(source, origin, budget, depth + 1))
                 return next;
         }
         return {};
@@ -273,7 +339,7 @@ void checkWrites(const std::vector<Process> &processes, const InstanceBodySymbol
             for (auto &other : processes) {
                 if (other.block == proc.block || other.edge != proc.edge)
                     continue;
-                for (auto [sample, site] : other.access.reads) {
+                for (const auto &sample : other.access.reads) {
                     // Wide generated control expressions can share many paths.
                     size_t budget = 1024;
                     auto path = deps.find(sample, signal, budget);
@@ -290,9 +356,9 @@ void checkWrites(const std::vector<Process> &processes, const InstanceBodySymbol
                                       "時点での駆動を検討してください。"),
                          {{"edge", proc.edge.text()},
                           {"variable", signal->name},
-                          {"sampled", sample->name}},
+                          {"sampled", sample.signal->name}},
                          {{path, report.local("continuous assignment", "連続代入")},
-                          {site, report.local("same-edge read", "同じエッジでの読み出し")}},
+                          {sample.site, report.local("same-edge read", "同じエッジでの読み出し")}},
                          range.end()});
                     found = true;
                     break;

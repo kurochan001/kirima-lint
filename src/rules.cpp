@@ -145,6 +145,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     std::string instance, canonicalParent;
     const InstanceBodySymbol *currentBody = nullptr;
     const ProceduralBlockSymbol *process = nullptr;
+    const ProceduralBlockSymbol *enclosing = nullptr; // also set for module-level assertions
     const ImmediateAssertionStatement *assertion = nullptr;
     const ConditionalStatement *parentIf = nullptr;
     struct Adjacent {
@@ -164,6 +165,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     // The bits that the conversions around one operand preserve.
     const Expression *converted = nullptr;
     uint64_t keptBits = 0;
+    std::set<const Expression *> groupedKinds;
     bool inUvmPackage = false;
     CoverageFindings coverage, toggles, states;
 
@@ -374,10 +376,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         if (!block.isFromAssertion)
             inspectProcess(block.getBody());
         auto previous = process;
+        auto outer = std::exchange(enclosing, &block);
         if (!block.isFromAssertion)
             process = &block;
         visitDefault(block);
         process = previous;
+        enclosing = outer;
     }
 
     void handle(const DelayControl &delay) {
@@ -420,8 +424,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectUnrCover(stmt, report));
         if (svaFormal)
             addAdvice(inspectSvaFormal(stmt, report));
-        if (report.opts.enabled("KL-SVA-001") || report.opts.enabled("KL-SVA-002"))
-            addAdvice(inspectProperty(stmt, report));
+        if (enclosing && (report.opts.enabled("KL-SVA-001") || report.opts.enabled("KL-SVA-002")))
+            addAdvice(inspectProperty(stmt, *enclosing, report));
         if (report.opts.enabled("KL-SVA-003"))
             addAdvice(inspectOnehot(stmt, report));
         visitDefault(stmt);
@@ -453,7 +457,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
 
     void handle(const MemberAccessExpression &expr) {
         if (report.opts.enabled("KL-TB-006"))
-            addAdvice(inspectHandle(expr.value(), expr.sourceRange.start(), ctx));
+            addAdvice(inspectHandle(expr.value(), expr.member, expr.sourceRange.start(), ctx));
         visitDefault(expr);
     }
 
@@ -476,8 +480,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         if (report.opts.enabled("KL-TB-005"))
             addAdvice(inspectDispatch(call, report));
-        if (call.thisClass() && report.opts.enabled("KL-TB-006"))
-            addAdvice(inspectHandle(*call.thisClass(), call.sourceRange.start(), ctx));
+        if (call.thisClass() && !call.isSystemCall() && report.opts.enabled("KL-TB-006")) {
+            auto method = std::get<const SubroutineSymbol *>(call.subroutine);
+            addAdvice(inspectHandle(*call.thisClass(), *method, call.sourceRange.start(), ctx));
+        }
         if (process && call.isSystemCall() && report.opts.synthesis == "portable") {
             static constexpr std::string_view fileCalls[] = {
                 "$fopen", "$fclose", "$fwrite", "$fdisplay", "$fscanf", "$fread", "$fgets",
@@ -598,6 +604,24 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const ConditionalExpression &expr) {
+        // Either branch can supply the value, so both keep the same bits.
+        const bool inherits = converted == &expr;
+        const uint64_t bits = keptBits;
+        for (const auto &condition : expr.conditions) {
+            condition.expr->visit(*this);
+            if (condition.pattern)
+                condition.pattern->visit(*this);
+        }
+        for (auto branch : {&expr.left(), &expr.right()}) {
+            if (inherits) {
+                converted = branch;
+                keptBits = bits;
+            }
+            branch->visit(*this);
+        }
+    }
+
     void handle(const ReturnStatement &stmt) {
         if (stmt.expr && report.opts.enabled("KL-TB-017"))
             addAdvice(inspectConstantDecision(*stmt.expr, true, report));
@@ -605,8 +629,11 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const BinaryExpression &expr) {
-        if (!inUvmPackage && kirimaBus)
-            addAdvice(inspectKirimaBus(expr, report));
+        if (!inUvmPackage && kirimaBus) {
+            groupKirimaKinds(expr, groupedKinds);
+            if (!groupedKinds.erase(&expr))
+                addAdvice(inspectKirimaBus(expr, report));
+        }
         if (report.opts.enabled("KL-RAND-005"))
             addAdvice(inspectRandomModulo(expr, converted == &expr ? keptBits : 0, report));
         if (report.opts.enabled("KL-RTL-046"))

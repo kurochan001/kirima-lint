@@ -95,7 +95,7 @@
 `instances` には確認できた実際の階層名を記録します。同一箇所のポート幅の警告は変換前後の幅で対応付けます。slang が診断を集約した場合の元の件数（`slangCoalesceCount`）と、解析結果を再利用した階層も含む一覧の長さは異なる場合があります。全インスタンスを復元できない診断もあります。
 
 - **[KL-RTL-002](guide/KL-RTL-002.md)（09）**　モジュール・有効な generate 内の整数変数について、宣言時の信号参照に `static-init-value` があり、初期化以外の駆動が見つからないときに補足します。複数の参照を 1 件にまとめ、元の警告を保持します。定数、ネット、手続き内のローカル変数を除外します。
-- **[KL-RTL-003](guide/KL-RTL-003.md)（08）**　`always @*` と `always @(*)` でも、slang のデータフロー解析が代入の不足を示す場合に指摘します。明示的なクロック、既定代入で全経路を覆う場合、`always_latch` は対象外です。
+- **[KL-RTL-003](guide/KL-RTL-003.md)（08）**　`always @*` と `always @(*)` でも、slang のデータフロー解析が代入の不足を示す場合に指摘します。範囲が定数のループは、添字をループの外で宣言していても繰り返しを追います。明示的なクロック、既定代入で全経路を覆う場合、`always_latch` は対象外です。
 - **合成方針（選択式）**　`--profile rtl --synthesis portable` は RTL プロセス本体の遅延（[`KL-SYNTH-001`](guide/KL-SYNTH-001.md)）、動的配列またはクラスの生成（[`KL-SYNTH-002`](guide/KL-SYNTH-002.md)）、代表的なファイル入出力（[`KL-SYNTH-003`](guide/KL-SYNTH-003.md)）を警告します。イベント制御やメモリ初期化の可否を一律に判断しません。呼び出したタスクの中まで追跡しません。
 
 ### 確認した入力
@@ -338,7 +338,7 @@ build/kirima-lint --profile tb --single-unit a.sv b.sv test.sv --time-order alte
 
 ## SVA のサンプリング（選択式）
 
-`--profile tb --check KL-SVA-001 --check KL-SVA-002` で有効にします。明示した単一の立ち上がり・立ち下がりイベントを持つ `assert property` に限定します。暗黙のクロック、イベントの `iff`、`disable iff`、複雑なシーケンスは未判定です。
+`--profile tb --check KL-SVA-001 --check KL-SVA-002` で有効にします。明示した単一の立ち上がり・立ち下がりイベントを持つ `assert property` に限定します。暗黙のクロック、イベントの `iff`、`disable iff`（`default disable iff` を含む）、複雑なシーケンス、手続き内の分岐に置いたアサーションは未判定です。
 
 - **[KL-SVA-001](guide/KL-SVA-001.md)**　単純な比較のオペランドに直接 `$past(signal)` または `$past(signal, N)` があるとき、クロック、信号、履歴の深さを示します。最初の N サンプルで利用できる履歴と初期値を確認してください。含意、ゲート付きの参照、別のクロックを指定した参照は除外します。
 - **[KL-SVA-002](guide/KL-SVA-002.md)**　`|->`、`|=>` の単純な前件が既知の定数の真なら、各イベントで後件を要求する意図かを確認します。マッチしない定数の偽は既存の `seq-no-match` を使用します。実際の評価回数や空虚な成功の有無は判定しません。
@@ -533,7 +533,7 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-UVM-015`](guide/KL-UVM-015.md) | `set_response_queue_depth(0)`。新しい応答を格納できません。無制限は `-1` です。 | [response-depth-check](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/response-depth-check.ja.md) |
 | [`KL-UVM-016`](guide/KL-UVM-016.md) | `uvm_reg.set_frontdoor(null)` の直接指定。Accellera 版では null を参照します。`uvm_mem` は対象外です。 | [frontdoor-clear](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/frontdoor-clear.ja.md) |
 | [`KL-UVM-017`](guide/KL-UVM-017.md) | `uvm_reg_bus_op.n_bits` の `/ 8`、`>> 3`、`>>> 3` で最終バイトの端数が落ちます。 | [bus-partial-bits](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/bus-partial-bits.ja.md) |
-| [`KL-UVM-018`](guide/KL-UVM-018.md) | `uvm_reg_bus_op.kind` とバースト種別の比較や通常の `case`。各ビートの通常種別を同じ分岐に併記した `case` は除きます。 | [mem-bus-kind](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/mem-bus-kind.ja.md) |
+| [`KL-UVM-018`](guide/KL-UVM-018.md) | `uvm_reg_bus_op.kind` とバースト種別の比較や通常の `case`。各ビートの通常種別を同じ分岐に併記した `case` と、同じ `||` または `&&` の条件で通常種別も比べる式は除きます。 | [mem-bus-kind](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/mem-bus-kind.ja.md) |
 | [`KL-UVM-019`](guide/KL-UVM-019.md) | `uvm_reg_item.set_value_size` の直後の `get_value`、`set_value` で添字が要素数以上です。 | [reg-item-index](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/reg-item-index.ja.md) |
 | [`KL-UVM-020`](guide/KL-UVM-020.md) | 宣言で生成した自動変数の `uvm_queue` が空のまま `pop_front` または `pop_back` を呼んでいます。 | [queue-empty](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/queue-empty.ja.md) |
 | [`KL-UVM-021`](guide/KL-UVM-021.md) | 同じトランザクションの `accept_tr` または `begin_tr` の直後に記録を有効化・無効化しています。 | [tr-state](https://github.com/kurochan001/kirima-uvm/blob/9c4ed797e6c548fa7c8fb445095e44477062c0c8/checks/tr-state.ja.md) |

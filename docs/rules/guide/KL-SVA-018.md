@@ -44,7 +44,7 @@ build/kirima-lint --profile tb --check KL-SVA-018 --lang ja demo.sv
 
 ## 検出範囲と根拠
 
-同じ接頭辞の `req`、`gnt`、`valid` を使う直接の `assert property` が対象です。`|=>` の受理側と未受理側を、信号、クロック、エッジ、単純な `disable iff` の極性まで照合します。同値な別形式のプロパティ、手続き型モニタやスコアボードは網羅しません。
+同じ接頭辞の `req`、`gnt`、`valid` を使う直接の `assert property` が対象です。`|=>` の受理側と未受理側を、信号、クロック、エッジ、単純な `disable iff` の極性まで照合します。`disable iff` を省いたプロパティには `default disable iff` の条件を使います。同値な別形式のプロパティ、手続き型モニタやスコアボードは網羅しません。
 
 `--format json` を付けると、次の値を確認できます。
 

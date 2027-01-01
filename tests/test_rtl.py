@@ -75,6 +75,40 @@ assign q=a?1'b0:1'bz; assign q=b?1'b1:1'bz; endmodule''')
         self.inspect(legacy.replace('if (en) q=d;', 'begin q=0; if (en) q=d; end'))
         self.inspect(legacy.replace('@(*)', '@(posedge d)'))
 
+    def test_latch_in_verilog_loop(self):
+        # A static index is not unrolled by slang. Compare with int i, which is.
+        s = """module m(input wire en, input wire signed [31:0] n, input wire [7:0] a, b, output reg [7:0] q);
+  integer i, j;
+  always @(*) LOOP
+endmodule"""
+        full = 'for (i = 0; i < 8; i = i + 1) q[i] = a[7-i];'
+        for body in [full, full.replace('(i =', '(int i ='),
+                     'for (i = 7; i >= 0; i = i - 1) q[i] = a[i];',
+                     'begin : named integer k; for (k = 0; k < 8; k = k + 1) q[k] = a[k]; end',
+                     full.replace('q[i] = a[7-i];', 'if (en) q[i] = a[i]; else q[i] = b[i];'),
+                     'for (i = 0; i < 2; i = i + 1) for (j = 0; j < 4; j = j + 1) q[i*4+j] = a[j];',
+                     'begin for (i = 0; i < 4; i = i + 1) q[i] = a[i]; q[7:4] = b[7:4]; end']:
+            with self.subTest(body=body):
+                self.inspect(s.replace('LOOP', body))
+        for body in [full.replace('q[i]', 'if (en) q[i]'),
+                     full.replace('q[i]', 'if (i != 3 || en) q[i]'),
+                     'for (i = 0; i < n; i = i + 1) q[i] = b[i];',
+                     'begin : loop for (i = 0; i < 8; i = i + 1) '
+                     'begin if (en) disable loop; q[i] = a[i]; end end',
+                     'begin for (i = 0; i < 4; i = i + 1) q[i] = a[i]; if (en) q[7:4] = 0; end']:
+            with self.subTest(body=body):
+                f, = self.inspect(s.replace('LOOP', body), ['KL-RTL-003'], 1)
+                self.assertEqual(f['evidence']['variable'], 'q')
+
+    def test_loop_index_changed_in_body(self):
+        s = """module m(input wire [7:0] a, output reg [7:0] q);
+  integer i;
+  task skip; i = i + a[0]; endtask
+  always @(*) for (i = 0; i < 8; i = i + 1) begin q[i] = a[i]; skip; end
+endmodule"""
+        r = self.check(1, self.write(s))
+        self.assertIn('KL-RTL-003', ids(r))
+
     def test_initializer_drivers(self):
         s = 'module m(input logic a,b, output logic q); logic t=a^b; assign q=t; endmodule'
         f, = self.inspect(s, ['KL-RTL-002'])

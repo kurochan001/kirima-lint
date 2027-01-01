@@ -109,6 +109,23 @@ class GateTest(CliTestCase):
         self.launch(3, out='bad')
         self.assertFalse((self.work / 'bad/selected.json').exists())
 
+    def test_source_in_another_encoding(self):
+        # slang warns about the encoding. Keep the gate usable for both outcomes.
+        code = ('module t; logic a, b;\n'
+                '  initial /* 比較 */ if (a != b) $error;\n'
+                '  initial if (a != b) $error; // ﾃｱ\n'
+                'endmodule\n')
+        (self.work / self.src).write_bytes(code.encode('cp932'))
+        result = self.launch(1)
+        self.assertEqual(self.saved(1), result)
+        (self.work / self.src).write_bytes(code.replace('!=', '!==').encode('cp932'))
+        self.saved(2)
+        base = self.write(self.invoke('--config', self.config, '--format', 'baseline').stdout,
+                          'baseline.json')
+        accepted = self.launch(0, '--baseline', base, out='accepted')
+        self.assertEqual(set(accepted['statuses']), {'known-debt'})
+        self.assertEqual(self.saved(0, out='accepted'), accepted)
+
     def test_policy(self):
         baseline = self.invoke('--config', self.config, '--format', 'baseline').stdout
         base = self.write(baseline, 'baseline.json')

@@ -89,6 +89,36 @@ module helper(ref logic [3:0] c);
   initial force c = 4'd11;
 endmodule"""))
 
+    def test_modport_can_change_state(self):
+        src = """interface bus(input logic clk, en);
+  logic [1:0] q = 2'd0;
+  logic [1:0] spare;
+  always_ff @(posedge clk) if (en)
+    case (q)
+      2'd0: q <= 2'd1;
+      2'd1: q <= 2'd2;
+      2'd2: q <= 2'd0;
+      2'd3: q <= 2'd0;
+      default: ;
+    endcase
+  modport tb(PORTS);
+endinterface
+module top(input logic clk, en);
+  bus b(clk, en);
+  bench t(b);
+endmodule
+module bench(bus.tb p);
+  initial ACTION;
+endmodule
+"""
+        for ports, action, rules in [
+                ('ref q', "force p.q = 2'd3", ()), ('output q', "force p.q = 2'd3", ()),
+                ('output .state(q)', "force p.state = 2'd3", ()),
+                ('output spare, input q', "force p.spare = 2'd3", (STATE,)),
+                ('input q', '$display(p.q)', (STATE,))]:
+            with self.subTest(ports=ports):
+                self.inspect(src.replace('PORTS', ports).replace('ACTION', action), *rules)
+
     def test_unit_step(self):
         (text, f), = self.inspect(COUNTER, LIMIT)
         self.assertEqual(text, "c > 4'd9")

@@ -67,6 +67,21 @@ class SocMonitorTest(CliTestCase):
         self.inspect(module(ACCEPTED) + module(IDLE, 'other_demo'), PAIR, 2)
         self.inspect(module(ACCEPTED + '\n' + IDLE.replace('assert', 'assume')), PAIR)
 
+    def test_default_disable(self):
+        # IEEE 1800-2023 16.15. The default supplies a missing disable iff.
+        bare = ACCEPTED.replace(' disable iff (!rst_n)', '')
+        self.inspect(module(bare + '\n' + IDLE), PAIR, 2)
+        for reset, count in [('!rst_n', 0), ('rst_n', 2), ('clear', 2)]:
+            with self.subTest(reset=reset):
+                default = f'default disable iff ({reset});\n  '
+                self.inspect(module(default + bare + '\n' + IDLE), PAIR, count)
+        default = 'default disable iff (!rst_n);\n  '
+        watch = WATCH.replace(' disable iff (!rst_n)', '')
+        self.inspect(module(default + watch + '\n' + STOP), END)
+        in_reset = STOP.replace('if (rst_n)', 'if (!rst_n)')
+        self.inspect(module(default + watch + '\n' + in_reset), END, 0)
+        self.inspect(module(watch + '\n' + in_reset), END)
+
     def test_other_bus_shapes(self):
         for old, new in [('d_req', 'i_req'), ('d_valid', 'i_valid'), ('|=>', '|->'),
                          ('&&', '||'), ('d_gnt', 'd_gnt && issued'),

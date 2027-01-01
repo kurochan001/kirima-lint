@@ -96,6 +96,30 @@ class VerifyEdgesTest(CliTestCase):
             with self.subTest(code=code):
                 self.inspect(code)
 
+    def test_selected_bits(self):
+        src = """module demo(input logic clk, idle, output logic q);
+  localparam int HIGH = 1;
+  int ticks = 0;
+  wire [1:0] status = {idle, ticks[0]};
+  wire [1:0] copy = status;
+  wire [0:1] swapped = {idle, ticks[0]};
+  wire [3:0] wide = {{idle, ticks[1]}, 2'(idle)};
+  wire [1:0] sum = {idle, ticks[0]} + 2'd1;
+  always @(posedge clk) ticks = ticks + 1;
+  always @(posedge clk) q <= READ;
+endmodule
+"""
+        for read in ('status[1]', 'status[HIGH]', 'copy[1]', 'swapped[0]', 'wide[3]', '|wide[1:0]',
+                     '$bits(status) == 2'):
+            with self.subTest(read=read):
+                self.inspect(src.replace('READ', read))
+        for read in ('status[0]', '|status', 'status[idle]', 'copy[0]', 'swapped[1]', 'wide[2]',
+                     '|wide[2:1]', 'sum[1]'):
+            with self.subTest(read=read):
+                (site, evidence), = self.inspect(src.replace('READ', read), RACE)
+                self.assertEqual(site, 'ticks')
+                self.assertEqual(evidence['sampled'], read.strip('|').split('[')[0])
+
     def test_reset_guard(self):
         for code in (RELEASE, RELEASE.replace('repeat (4) @(posedge clk);', '@(posedge clk)'),
                      RELEASE.replace('repeat (4) ', ''),

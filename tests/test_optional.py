@@ -91,6 +91,16 @@ class OptionalTest(CliTestCase):
         self.inspect('KL-RTL-005', s.replace('q=q^x;', 'q=x;'), False)
         self.inspect('KL-RTL-005', s.replace('always_comb', 'always @(posedge x)'), False)
 
+    def test_type_query_is_not_a_read(self):
+        # IEEE 1800-2023 20.6.2 and 20.7
+        s = ('module d #(parameter int W=8)(input logic [W-1:0] x, output logic [W-1:0] q); '
+             'always_comb q=EXPR; endmodule')
+        for expr, found in [("{$bits(q){1'b0}}", False), ("W'($bits(q))", False),
+                            ("W'($size(q))", False), ('$unsigned(q)', True),
+                            ("q ^ {$bits(q){1'b1}}", True), ('x >> q[0]', True)]:
+            with self.subTest(expr=expr):
+                self.inspect('KL-RTL-005', s.replace('EXPR', expr), found)
+
     def test_selector(self):
         s = 'module d(input logic s,a,b,output logic q); always_comb if(s) q=a; else q=b; endmodule'
         f = self.inspect('KL-RTL-006', s)
@@ -176,6 +186,15 @@ class OptionalTest(CliTestCase):
         self.inspect('KL-TB-006', src.replace('$display(h.v);', ''), False)
         self.inspect('KL-TB-006', src.replace('automatic b h;', '').replace('initial', 'b h; initial'),
                      False)
+
+    def test_static_members_need_no_object(self):
+        # IEEE 1800-2023 8.9 and 8.10
+        src = ('module m; class b; static int n; int v; localparam int P=3; '
+               'static function int s(); return n; endfunction endclass '
+               'initial begin automatic b h; $display(MEMBER); end endmodule')
+        for member, found in [('h.n', False), ('h.s()', False), ('h.P', False), ('h.v', True)]:
+            with self.subTest(member=member):
+                self.inspect('KL-TB-006', src.replace('MEMBER', member), found)
 
     def test_wildcard_side(self):
         s = '''module m; logic [3:0] x; initial if(4'b1?01 ==? x) $display("match"); endmodule'''

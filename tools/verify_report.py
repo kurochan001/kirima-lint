@@ -157,17 +157,27 @@ def check_includes(root, config, inputs):
 class Document:
     """Convert original byte positions to zero-based UTF-16 positions."""
     def __init__(self, raw):
-        raw.decode('utf-8')  # Validate the entire file, including untouched lines.
+        # One invalid byte means that the file uses another encoding. Text that
+        # happens to decode elsewhere in it is not reliable either, so only
+        # positions after plain ASCII on their line can be converted.
+        try:
+            raw.decode('utf-8')
+            self.utf8 = True
+        except UnicodeDecodeError:
+            self.utf8 = False
         self.lines = re.split(rb'\r\n?|\n', raw)
         self.bom = 3 if raw.startswith(b'\xef\xbb\xbf') else 0
 
     def point(self, line, column):
+        """Return None if the characters before a valid position cannot be counted."""
         if type(line) is not int or type(column) is not int or not 1 <= line <= len(self.lines):
             raise ValueError('invalid line or column')
         content = self.lines[line - 1]
         start = self.bom if line == 1 else 0
         if not start <= column - 1 <= len(content):
             raise ValueError('column outside line')
+        if not self.utf8 and not content[start:column - 1].isascii():
+            return None
         prefix = content[start:column - 1].decode('utf-8')
         return {'line': line - 1, 'character': len(prefix.encode('utf-16-le')) // 2}
 
@@ -185,7 +195,10 @@ def position(documents, location):
     end = location['endLine'], location['endColumn']
     if end <= begin:
         raise ValueError('empty or reversed range')
-    return {'path': name, 'start': doc.point(*begin), 'end': doc.point(*end)}
+    start, stop = doc.point(*begin), doc.point(*end)
+    if start is None or stop is None:
+        return {'reason': 'source-encoding'}
+    return {'path': name, 'start': start, 'end': stop}
 
 
 def check_remedies(finding, documents):
@@ -323,9 +336,12 @@ def verify(report, selected, workspace):
     roles = {item['path']: item.get('role') for item in report['inputs']}
     for finding in findings:
         loc = position(documents, finding['location'])
-        if 'path' in loc and finding['scope'] != scopes[loc['path']]:
+        # The file is known even if its encoding hides the column.
+        name = (finding['location']['path'] if loc.get('reason') == 'source-encoding'
+                else loc.get('path'))
+        if name is not None and finding['scope'] != scopes[name]:
             raise ValueError('inconsistent finding scope')
-        if 'path' in loc and finding.get('role') != roles[loc['path']]:
+        if name is not None and finding.get('role') != roles[name]:
             raise ValueError('inconsistent finding role')
         if 'remedies' in finding and report['profile'] == 'rtl':
             raise ValueError('unexpected RTL remedy')
@@ -334,7 +350,8 @@ def verify(report, selected, workspace):
                 if k in finding}
         item.update(location=loc, relatedLocations=[position(documents, link)
                                                     for link in finding['relatedLocations']],
-                    availableRemedies=[r['id'] for r in finding.get('remedies', [])])
+                    availableRemedies=[r['id'] for r in finding.get('remedies', [])
+                                       if 'path' in loc])
         results.append(item)
     return {'gate': report['gate'], 'findings': results}
 

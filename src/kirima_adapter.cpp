@@ -77,6 +77,32 @@ Advice burstCheck(const MemberAccessExpression &kind, const Symbol &symbol, cons
             site.end()};
 }
 
+struct KindTest {
+    const MemberAccessExpression *kind;
+    const Symbol *symbol;
+    const Expression *label;
+};
+
+std::optional<KindTest> kindTest(const BinaryExpression &expr) {
+    auto kind = busField(expr.left(), "kind");
+    auto &label = kind ? expr.right() : expr.left();
+    if (!kind)
+        kind = busField(expr.right(), "kind");
+    auto symbol = kind ? enumerator(label, *kind) : nullptr;
+    if (!symbol)
+        return {};
+    return KindTest{kind, symbol, &label};
+}
+
+void flatten(const Expression &expr, Op op, std::vector<const BinaryExpression *> &terms) {
+    auto binary = expr.unwrapImplicitConversions().as_if<BinaryExpression>();
+    if (binary && binary->op == op) {
+        flatten(binary->left(), op, terms);
+        flatten(binary->right(), op, terms);
+    } else if (binary)
+        terms.push_back(binary);
+}
+
 AdviceList truncatedBytes(const BinaryExpression &expr, const Report &report) {
     auto bits = busField(expr.left(), "n_bits");
     if (!bits || !bits->type->isIntegral() || !expr.type->isIntegral())
@@ -156,14 +182,33 @@ AdviceList inspectKirimaBus(const BinaryExpression &expr, const Report &report) 
         (expr.op != Op::Equality && expr.op != Op::Inequality && expr.op != Op::CaseEquality &&
          expr.op != Op::CaseInequality))
         return {};
-    auto kind = busField(expr.left(), "kind");
-    auto &label = kind ? expr.right() : expr.left();
-    if (!kind)
-        kind = busField(expr.right(), "kind");
-    auto symbol = kind ? enumerator(label, *kind) : nullptr;
-    if (!symbol || plainKind(*symbol).empty())
+    auto test = kindTest(expr);
+    if (!test || plainKind(*test->symbol).empty())
         return {};
-    return {burstCheck(*kind, *symbol, label, report)};
+    return {burstCheck(*test->kind, *test->symbol, *test->label, report)};
+}
+
+// Comparing with both kinds, as in kind == UVM_WRITE || kind ==
+// UVM_BURST_WRITE, accepts every beat just like a case item with both labels.
+void groupKirimaKinds(const BinaryExpression &expr, std::set<const Expression *> &grouped) {
+    const bool any = expr.op == Op::LogicalOr;
+    if (!any && expr.op != Op::LogicalAnd)
+        return;
+    std::vector<const BinaryExpression *> terms;
+    flatten(expr, expr.op, terms);
+    std::vector<std::pair<KindTest, const BinaryExpression *>> tests;
+    for (auto term : terms) {
+        if (any ? term->op != Op::Equality && term->op != Op::CaseEquality
+                : term->op != Op::Inequality && term->op != Op::CaseInequality)
+            continue;
+        if (auto test = kindTest(*term))
+            tests.emplace_back(*test, term);
+    }
+    for (const auto &[burst, term] : tests)
+        for (const auto &[plain, _] : tests)
+            if (plain.symbol->name == plainKind(*burst.symbol) &&
+                plain.kind->isEquivalentTo(*burst.kind))
+                grouped.insert(term);
 }
 
 AdviceList inspectKirimaBusCase(const CaseStatement &stmt, const Report &report) {

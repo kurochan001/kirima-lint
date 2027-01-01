@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "optional.h"
+#include <algorithm>
+#include <slang/ast/Compilation.h>
 #include <slang/ast/TimingControl.h>
 #include <slang/ast/expressions/AssertionExpr.h>
 #include <slang/ast/expressions/CallExpression.h>
 #include <slang/ast/expressions/LiteralExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
+#include <slang/ast/statements/LoopStatements.h>
 #include <slang/ast/statements/MiscStatements.h>
+#include <slang/ast/symbols/BlockSymbols.h>
 #include <slang/ast/types/Type.h>
 
 namespace kl {
@@ -55,10 +59,34 @@ void inspectPast(const Expression &operand, const SignalEventControl &event,
           {sampled->location, report.local("sampled signal", "参照する信号")}},
          invocationRange(*call).end()});
 }
+
+// IEEE 1800-2023 16.14.6. A branch around a procedural assertion gates each
+// attempt, for example until $past has valid history.
+bool unconditional(const Statement &body, const ConcurrentAssertionStatement &target) {
+    if (&body == &target)
+        return true;
+    if (auto timed = body.as_if<TimedStatement>())
+        return unconditional(timed->stmt, target);
+    if (auto block = body.as_if<BlockStatement>())
+        return unconditional(block->body, target);
+    if (auto loop = body.as_if<ForLoopStatement>())
+        return unconditional(loop->body, target);
+    if (auto list = body.as_if<StatementList>())
+        return std::any_of(list->list.begin(), list->list.end(),
+                           [&](auto item) { return unconditional(*item, target); });
+    return false;
+}
 } // namespace
 
-AdviceList inspectProperty(const ConcurrentAssertionStatement &stmt, const Report &report) {
+AdviceList inspectProperty(const ConcurrentAssertionStatement &stmt,
+                           const ProceduralBlockSymbol &block, const Report &report) {
     if (stmt.assertionKind != AssertionKind::Assert)
+        return {};
+    // IEEE 1800-2023 16.15. The default applies like an explicit disable iff.
+    auto scope = block.getParentScope();
+    if (scope && scope->getCompilation().getDefaultDisable(*scope))
+        return {};
+    if (!block.isFromAssertion && !unconditional(block.getBody(), stmt))
         return {};
     auto clocking = stmt.propertySpec.as_if<ClockingAssertionExpr>();
     if (!clocking)

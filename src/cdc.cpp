@@ -2,6 +2,7 @@
 #include "cdc.h"
 #include <algorithm>
 #include <slang/ast/ASTVisitor.h>
+#include <slang/ast/EvalContext.h>
 
 namespace kl {
 using namespace slang;
@@ -57,9 +58,8 @@ Paths findPaths(const ClockedWrites &writes) {
             next.emplace(source, target);
         } else if (previous.clock != write.clock) {
             auto &data = previous.assignment->right().unwrapImplicitConversions();
-            auto value = data.getConstant();
-            if ((value && !value->bad()) ||
-                data.kind == ExpressionKind::UnbasedUnsizedIntegerLiteral)
+            EvalContext ctx(*source);
+            if (data.eval(ctx) || data.kind == ExpressionKind::UnbasedUnsizedIntegerLiteral)
                 continue;
             paths.emplace(target, Path{source, bit, target, 1});
             queue.push_back(target);

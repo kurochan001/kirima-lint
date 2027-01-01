@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "optional.h"
+#include "evaluated.h"
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
+#include <slang/ast/ASTVisitor.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/statements/ConditionalStatements.h>
@@ -157,6 +159,17 @@ void inspectConditionalWrite(AdviceList &result, const Statement &s, const Conte
     }
 }
 
+struct FirstRead : ASTVisitor<FirstRead, VisitFlags::Expressions> {
+    const Symbol &target;
+    SourceLocation site;
+    explicit FirstRead(const Symbol &target) : target(target) {}
+    void handle(const ValueExpressionBase &expr) {
+        if (!site && &expr.symbol == &target)
+            site = expr.sourceRange.start();
+    }
+    void handle(const CallExpression &call) { visitEvaluated(call, *this); }
+};
+
 void readBeforeWrite(AdviceList &result, const Statement &s, const Report &report) {
     // Stop at the first control-flow boundary. Only an unconditional prefix
     // of whole-variable assignments has a known write order here.
@@ -168,15 +181,12 @@ void readBeforeWrite(AdviceList &result, const Statement &s, const Report &repor
         auto target = assign->left().getSymbolReference();
         if (!assigned.insert(target).second)
             return true;
-        SourceLocation read;
-        assign->right().visitSymbolReferences([&](const Expression &expr, const Symbol &sym) {
-            if (!read && target == &sym)
-                read = expr.sourceRange.start();
-        });
-        if (read) {
+        FirstRead read(*target);
+        assign->right().visit(read);
+        if (read.site) {
             result.push_back(
                 {"KL-RTL-005",
-                 read,
+                 read.site,
                  report.local("This always_comb assignment reads its target before writing it. "
                               "Check the intended default and feedback.",
                               "always_comb で代入先の値を代入前に読んでいます。"

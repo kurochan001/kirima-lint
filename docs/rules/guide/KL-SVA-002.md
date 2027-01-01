@@ -51,7 +51,7 @@ build/kirima-lint --profile tb --lang ja --check KL-SVA-002 demo.sv
 ## 検出範囲と根拠
 
 - **検出条件**　明示した単一エッジの `assert property` で、`|->` または `|=>` の単純な前件が既知の定数の真と分かる形です。
-- **対象外・限界**　定数の偽は既存の `seq-no-match` を確認します。`disable iff`、暗黙クロック、複雑なシーケンス、実際の評価回数は対象外です。
+- **対象外・限界**　定数の偽は既存の `seq-no-match` を確認します。`disable iff`（`default disable iff` を含む）、手続き内の分岐に置いたアサーション、暗黙クロック、複雑なシーケンス、実際の評価回数は対象外です。
 
 `--format json` を付けると、次の値を確認できます。
 

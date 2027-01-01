@@ -120,6 +120,23 @@ class KirimaAdapterTest(CliTestCase):
         self.inspect(grouped.replace('UVM_WRITE: return 1;', 'UVM_BURST_WRITE, UVM_WRITE: return 1;')
                      .replace('UVM_BURST_WRITE: return 3;', ''))
 
+    def test_both_kinds_in_one_condition(self):
+        single = 'op.kind == UVM_BURST_WRITE'
+        for expr in ('op.kind == UVM_WRITE || op.kind == UVM_BURST_WRITE',
+                     'UVM_BURST_WRITE == op.kind || op.n_bits > 8 || UVM_WRITE == op.kind',
+                     'op.kind != UVM_WRITE && op.kind != UVM_BURST_WRITE'):
+            with self.subTest(expr=expr):
+                self.inspect(DIRECTION.replace(single, expr))
+        for expr in ('op.kind == UVM_READ || op.kind == UVM_BURST_WRITE',
+                     'op.kind == UVM_WRITE || op.kind != UVM_BURST_WRITE',
+                     'op.kind == UVM_WRITE && op.kind != UVM_BURST_WRITE',
+                     'op.kind == UVM_WRITE || (op.n_bits > 8 && op.kind == UVM_BURST_WRITE)'):
+            with self.subTest(expr=expr):
+                (site, _), = self.inspect(DIRECTION.replace(single, expr), KIND)
+                self.assertEqual(site, 'UVM_BURST_WRITE')
+        other = DIRECTION.replace('(bus_op_t op)', '(bus_op_t op, bus_op_t last)')
+        self.inspect(other.replace(single, 'last.kind == UVM_WRITE || ' + single), KIND)
+
     def test_other_symbols(self):
         for src in (FRONT, BUS, DIRECTION, CASE):
             self.inspect(src.replace('uvm_pkg', 'local_pkg'))

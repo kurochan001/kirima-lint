@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
+#include <slang/ast/EvalContext.h>
 #include <slang/ast/TimingControl.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
 #include <slang/ast/expressions/LiteralExpressions.h>
@@ -69,8 +70,9 @@ struct Transfer {
 const char *edgeName(EdgeKind edge) { return edge == EdgeKind::PosEdge ? "posedge" : "negedge"; }
 
 // A fill literal such as '0 may not have a folded value on its own node.
-// Read the literal before conversion so a two-state target cannot hide X/Z.
-std::optional<bool> constantTruth(const Expression &expr) {
+// Read the value before conversion so a two-state target cannot hide X/Z.
+// Parameters and enumerators have no folded value either, so evaluate them.
+std::optional<bool> constantTruth(const Expression &expr, const InstanceBodySymbol &body) {
     auto &value = expr.unwrapImplicitConversions();
     if (auto fill = value.as_if<UnbasedUnsizedIntegerLiteral>()) {
         auto bit = fill->getLiteralValue();
@@ -78,10 +80,11 @@ std::optional<bool> constantTruth(const Expression &expr) {
             return {};
         return bool(bit);
     }
-    auto constant = value.getConstant();
-    if (!constant || !constant->isInteger() || constant->hasUnknown())
+    EvalContext ctx(body);
+    auto constant = value.eval(ctx);
+    if (!constant.isInteger() || constant.hasUnknown())
         return {};
-    return constant->isTrue();
+    return constant.isTrue();
 }
 
 // Recognize the control signal by its resolved symbol, never by a suffix
@@ -110,7 +113,7 @@ std::optional<ResetGuard> resetGuard(const ConditionalStatement &branch,
         condition = &cmp->left();
         if (!localSignal(condition->unwrapImplicitConversions(), body))
             std::swap(condition, value);
-        auto bit = constantTruth(*value);
+        auto bit = constantTruth(*value, body);
         if (!bit || value->type->getBitWidth() != 1)
             return {};
         activeLow = cmp->op == BinaryOperator::Equality ? !*bit : *bit;
@@ -293,7 +296,7 @@ void inspectTransfers(AdviceList &result, const InstanceBodySymbol &body, const 
             if (!clear || !clear->isNonBlocking() || !assign->isNonBlocking() ||
                 clear->left().getSymbolReference() != dest)
                 continue;
-            if (!constantTruth(clear->right()).has_value())
+            if (!constantTruth(clear->right(), body).has_value())
                 continue;
         } else if (drivers.size() != 1 || drivers.front()->path.lsp != &assign->left())
             continue;
@@ -388,7 +391,7 @@ std::optional<std::vector<Write>> branchWrites(const Statement &statement, bool 
         if (var.getInitializer() || !seen.insert(&var).second)
             return false;
         auto &rhs = assign->right().unwrapImplicitConversions();
-        bool data = !constantTruth(rhs).has_value();
+        bool data = !constantTruth(rhs, body).has_value();
         if (data && (reset || !localSignal(rhs, body) || rhs.getSymbolReference() == sym))
             return false;
 
