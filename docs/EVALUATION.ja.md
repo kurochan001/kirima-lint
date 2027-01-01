@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## 全 159 規則の掲載例を確認した結果
+## 全 170 規則の掲載例を確認した結果
 
-2027-01-01、[`3e388da`](https://github.com/kurochan001/kirima-lint/tree/3e388da5a30ba18922d68ac120408906b358a255) に今回の 10 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+2027-01-01、[`05562de`](https://github.com/kurochan001/kirima-lint/tree/05562de53103bd3fdd2753a736082be0a2b66885) に今回の 11 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
 
-| ビルド | 検出例 159 件 | 対照例 159 件 | CTest |
+| ビルド | 検出例 170 件 | 対照例 170 件 | CTest |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 144） | すべて指摘なし | 90 / 90 合格 |
-| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 144） | すべて指摘なし | 90 / 90 合格 |
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 155） | すべて指摘なし | 96 / 96 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 155） | すべて指摘なし | 96 / 96 合格 |
 
-両構成で延べ 636 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+両構成で延べ 680 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
 
-macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 538 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
+macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 578 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-### 追加 109 規則の評価資料
+### 追加 120 規則の評価資料
 
-最初の 50 規則に加えた 12 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+最初の 50 規則に加えた 13 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 109 規則の掲載例を対象にした 12 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+[ビルド](../README.ja.md#ビルドと実行)後、追加 120 規則の掲載例を対象にした 13 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -41,6 +41,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [走査・プロセス・乱数・無効な検査と測定](#runtime) | 6 | [検出条件](rules/README.ja.md#runtime) |
 | [RISC-V SoC・割り込み・バス監視](#soc) | 6 | [検出条件](rules/README.ja.md#soc) |
 | [LSI 検証手引きの不具合とツールの違い](#handbook) | 10 | [検出条件](rules/README.ja.md#handbook) |
+| [言語仕様で決まる値と実行順](#semantics) | 11 | [検出条件](rules/README.ja.md#semantics) |
 
 <a name="earlier-trials"></a>
 
@@ -713,4 +714,48 @@ kirimasim-tests の 5 件は、どれも規則の対象そのものです。`KL-
 ctest --test-dir build -R '^handbook_' --output-on-failure
 git clone https://github.com/kurochan001/lsi-verification-handbook.git ../lsi-verification-handbook
 python3 tools/evaluate_handbook.py --repo ../lsi-verification-handbook --binary build/kirima-lint
+```
+
+<a name="semantics"></a>
+
+## 言語仕様で決まる値と実行順を調べる 11 規則
+
+[検出条件と図解](rules/README.ja.md#semantics) · [RTL の設定例](../examples/rtl-semantics.toml) · [TB の設定例](../examples/tb-semantics.toml)
+
+検出条件は IEEE 1800-2023 の規定と自作の最小例から決めました。2027-01-01 に macOS で、slang `9ab65473` を使って静的に検査しました。シミュレーションは実行していません。表の件数は新しい 11 規則の指摘だけを数えています。
+
+| 入力 | 解析した範囲 | 指摘 |
+|---|---|---|
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/05445883cd0c6ef02ee66180a11a4d256b7835b1) | エラーを期待しない実行用の 5,856 ファイル。一部は `rtl` と `tb` の両方で検査し、延べ 7,152 回のうち 7,061 回で完了。残り 91 回は終了値 2 | 35 ファイルで 78 件。内訳は下の表 |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) | 2,842 ファイルから選んだ 500 件（関連する構文を含む 350 件と、残りから無作為に 150 件）。406 件で完了。UVM は Accellera 2020.3.1 | 0 件 |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template/tree/560d47cf46e8723b152ce98564b1e285263ec348) | 5 構成を `rtl` と `tb` で検査し、すべて完了 | 0 件 |
+
+| kirimasim-tests で指摘が出た規則 | 件数 | ファイル | 指摘された記述 |
+|---|---:|---:|---|
+| `KL-TB-037` | 53 | 22 | 時間精度より細かい遅延。多くは丸め自体を確かめるテスト |
+| `KL-SVA-021` | 12 | 6 | 上限のない `##[m:$]`、`[->n]`、`[=n]` |
+| `KL-TB-040` | 8 | 2 | `@(posedge clk)` の直後に読むクロッキング変数 |
+| `KL-RTL-063` | 2 | 2 | 32 ビットの変数に入れる 8 ビットと 16 ビットのストリーム |
+| `KL-TB-033` | 2 | 2 | 変数と `$time` を読む静的変数の初期値 |
+| `KL-TB-034` | 1 | 1 | 静的な関数の再帰 |
+
+78 件のソースをすべて読み、検出条件に当てはまることを確かめました。どれも言語の動作を調べるためのテストなので、不具合数には換算しません。初版の `KL-TB-035` は `release` の対象を値の読み出しと誤認していました。この測定で見つけて直し、回帰試験に加えました。
+
+**変異での確認**　UVM テンプレートの一時的なコピーに、誤りを 1 件ずつ加えました。17 件とも、狙った規則だけが 1 件ずつ指摘しました。
+
+| 加えた誤り | 件数 | 検出 |
+|---|---:|---|
+| 仮想インターフェースの `@(….cb)` をクロックのエッジに変更 | 4 | `KL-TB-040` |
+| 監視タスクを起動する `join_none` の直後に `wait fork` を追加 | 9 | `KL-TB-038` |
+| アサーションの後件を `##[1:$]` に変更 | 3 | `KL-SVA-021` |
+| クロックの半周期を整数の `5 / 2` に変更 | 1 | `KL-TB-036` |
+
+**未確認の点**　`KL-TB-035`、`KL-TB-039`、`KL-RAND-006` は上の入力と変異のどちらでも指摘がなく、自作の例を使う回帰試験だけで確認しました。実案件での誤検出率は 11 規則とも未測定です。
+
+**既存の検査への影響**　規則を追加する前の [`05562de`](https://github.com/kurochan001/kirima-lint/tree/05562de53103bd3fdd2753a736082be0a2b66885) と、`KL_WITH_TIDY=ON` のビルドで比べました。kirimasim-tests の 2,040 ファイル、2,976 構成を、既定の設定と `*-pitfalls.toml` で検査しました。延べ 5,952 回で、終了値と指摘の内容がすべて一致しました。
+
+**再現手順**　ビルド後、11 規則の検出例、対照例、図解ガイドの掲載例を含む 6 スイートを実行できます。外部リポジトリの一括測定に使ったスクリプトは収録していません。
+
+```sh
+ctest --test-dir build -R '^semantics_' --output-on-failure
 ```

@@ -57,6 +57,8 @@ add_executable(kirima-lint
     src/runtime_reset.cpp src/runtime_sampling.cpp
     src/soc_timer.cpp src/soc_vector.cpp src/soc_cvxif.cpp src/soc_monitor.cpp
     src/handbook_order.cpp src/handbook_process.cpp src/handbook_tb.cpp src/handbook_tools.cpp
+    src/semantics_rtl.cpp src/semantics_static.cpp src/semantics_time.cpp
+    src/semantics_class.cpp src/semantics_sva.cpp
     src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
@@ -98,7 +100,9 @@ if(BUILD_TESTING)
                            verification_guides
                            runtime_loops runtime_fork runtime_random runtime_reset runtime_sampling
                            runtime_guides soc_timer soc_vector soc_cvxif soc_monitor soc_guides
-                           handbook_rtl handbook_tb handbook_guides)
+                           handbook_rtl handbook_tb handbook_guides
+                           semantics_rtl semantics_static semantics_time semantics_class
+                           semantics_sva semantics_guides)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

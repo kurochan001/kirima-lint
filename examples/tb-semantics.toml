@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+version = 1
+profile = "tb"
+optionalChecks = [
+  "KL-TB-033",
+  "KL-TB-034",
+  "KL-TB-035",
+  "KL-TB-036",
+  "KL-TB-037",
+  "KL-TB-038",
+  "KL-TB-039",
+  "KL-TB-040",
+  "KL-RAND-006",
+  "KL-SVA-021",
+]

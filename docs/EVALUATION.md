@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## Reproducing the 159 reference examples
+## Reproducing the 170 reference examples
 
-On 2027-01-01 we used the ten new checks on top of [`3e388da`](https://github.com/kurochan001/kirima-lint/tree/3e388da5a30ba18922d68ac120408906b358a255) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+On 2027-01-01 we used the eleven new checks on top of [`05562de`](https://github.com/kurochan001/kirima-lint/tree/05562de53103bd3fdd2753a736082be0a2b66885) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
 
-| Build | 159 triggering examples | 159 controls | CTest suites |
+| Build | 170 triggering examples | 170 controls | CTest suites |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 144 advisories | All clean | 90 / 90 passed |
-| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 144 advisories | All clean | 90 / 90 passed |
+| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 155 advisories | All clean | 96 / 96 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 155 advisories | All clean | 96 / 96 passed |
 
-All 636 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+All 680 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 538 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 578 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 109 additional rules
+### Evaluations of the 120 additional rules
 
-The twelve groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The thirteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the twelve guide suites for the 109 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the thirteen guide suites for the 120 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -41,6 +41,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [Loops, processes, randomization, inactive assertions and coverage](#runtime) | 6 | [Detection criteria](rules/README.md#runtime) |
 | [RISC-V SoC, interrupts and bus monitors](#soc) | 6 | [Detection criteria](rules/README.md#soc) |
 | [Handbook faults and tool differences](#handbook) | 10 | [Detection criteria](rules/README.md#handbook) |
+| [Values and ordering set by the language](#semantics) | 11 | [Detection criteria](rules/README.md#semantics) |
 
 <a name="earlier-trials"></a>
 
@@ -713,4 +714,48 @@ All five findings in kirimasim-tests match the intended pattern. The four `KL-SV
 ctest --test-dir build -R '^handbook_' --output-on-failure
 git clone https://github.com/kurochan001/lsi-verification-handbook.git ../lsi-verification-handbook
 python3 tools/evaluate_handbook.py --repo ../lsi-verification-handbook --binary build/kirima-lint
+```
+
+<a name="semantics"></a>
+
+## Eleven checks for values and ordering set by the language
+
+[Rule details](rules/README.md#semantics) · [RTL configuration](../examples/rtl-semantics.toml) · [TB configuration](../examples/tb-semantics.toml)
+
+The detection criteria come from IEEE 1800-2023 and minimal examples written for this project. On 2027-01-01 we ran static analysis on macOS with slang `9ab65473`. No simulation was run. The counts below cover only the eleven new rules.
+
+| Input | Analyzed scope | Findings |
+|---|---|---|
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/05445883cd0c6ef02ee66180a11a4d256b7835b1) | 5,856 simulation files that expect no error, some checked as both `rtl` and `tb`. 7,061 of 7,152 runs completed and 91 exited with 2 | 78 in 35 files, listed below |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) | 500 of 2,842 files: 350 with related constructs and a random 150 of the rest. 406 completed. Uses Accellera UVM 2020.3.1 | None |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template/tree/560d47cf46e8723b152ce98564b1e285263ec348) | All five builds completed as `rtl` and `tb` | None |
+
+| Rule reported in kirimasim-tests | Findings | Files | Reported code |
+|---|---:|---:|---|
+| `KL-TB-037` | 53 | 22 | Delays finer than the time precision, mostly in tests of rounding itself |
+| `KL-SVA-021` | 12 | 6 | Unbounded `##[m:$]`, `[->n]` and `[=n]` |
+| `KL-TB-040` | 8 | 2 | Clocking variables read right after `@(posedge clk)` |
+| `KL-RTL-063` | 2 | 2 | Streams of 8 and 16 bits assigned to 32-bit variables |
+| `KL-TB-033` | 2 | 2 | Static initializers that read a variable and `$time` |
+| `KL-TB-034` | 1 | 1 | Recursion in a static function |
+
+We read the source of all 78 findings and confirmed that each meets its criteria. These tests exercise the language itself, so the count does not represent defects. The first version of `KL-TB-035` mistook the operand of `release` for a read. This measurement exposed the mistake, which is fixed and covered by a regression test.
+
+**Mutations.** We added one mistake at a time to a temporary copy of the UVM template. In all 17 cases, only the intended rule reported one finding.
+
+| Mistake | Count | Detected |
+|---|---:|---|
+| Replace `@(….cb)` on a virtual interface with the clock edge | 4 | `KL-TB-040` |
+| Add `wait fork` right after the `join_none` that starts a monitor | 9 | `KL-TB-038` |
+| Change the consequent of an assertion to `##[1:$]` | 3 | `KL-SVA-021` |
+| Change the half period of a clock to the integer `5 / 2` | 1 | `KL-TB-036` |
+
+**Not yet confirmed.** Neither these inputs nor the mutations produced a finding for `KL-TB-035`, `KL-TB-039` or `KL-RAND-006`. Only regression tests with examples written for this project cover them. The false positive rate on real projects is unmeasured for all eleven rules.
+
+**Compatibility.** With `KL_WITH_TIDY=ON`, we compared the build with [`05562de`](https://github.com/kurochan001/kirima-lint/tree/05562de53103bd3fdd2753a736082be0a2b66885), before these rules were added. The comparison used 2,040 files from kirimasim-tests in 2,976 configurations, each with the defaults and with `*-pitfalls.toml`. Exit codes and findings matched in all 5,952 runs.
+
+**Reproduction.** After building, run the six suites covering triggers, controls and the guide examples. The scripts used for the external measurements are not included.
+
+```sh
+ctest --test-dir build -R '^semantics_' --output-on-failure
 ```

@@ -64,4 +64,4 @@ build/kirima-lint --profile tb --check KL-RAND-005 --lang ja demo.sv
 
 ---
 
-[← KL-RAND-004](KL-RAND-004.md) · [索引](README.md) · [KL-UVM-001 →](KL-UVM-001.md)
+[← KL-RAND-004](KL-RAND-004.md) · [索引](README.md) · [KL-RAND-006 →](KL-RAND-006.md)
