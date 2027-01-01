@@ -109,6 +109,45 @@ endmodule"""
         r = self.check(1, self.write(s))
         self.assertIn('KL-RTL-003', ids(r))
 
+    def test_loop_index_is_not_a_latch(self):
+        s = """module m(input wire en, clk, input wire [7:0] a, input integer n, output reg [7:0] q);
+  integer i, j;
+  reg [7:0] r;
+  always @(*) begin q = 0; if (en) LOOP end
+  OTHER
+endmodule"""
+        loop = 'for (i = 0; i < 8; i = i + 1) q[i] = a[7-i];'
+        nested = 'for (i = 0; i < n; i = i + 1) for (j = 0; j < 4; j = j + 1) q[j] = a[i];'
+        for body, other in [(loop, ''), (nested, ''),
+                            (loop, 'always @(posedge clk) ' + loop.replace('q[i] =', 'r[i] <=')),
+                            ('for (i = 0, j = i; i < 8; i = i + 1) q[i] = a[j];', '')]:
+            with self.subTest(body=body, other=other):
+                self.inspect(s.replace('LOOP', body).replace('OTHER', other))
+        # Report the index if anything can read the value kept from an earlier run.
+        for body, other in [(f'begin {loop} q[0] = i; end', ''),
+                            (loop, 'wire [7:0] w = i;'),
+                            (loop, 'always @(posedge clk) r <= i;'),
+                            (loop, 'child u(i);'),
+                            (loop.replace('q[i] =', 'fork q[i] =') + ' join_none', ''),
+                            ('for (i = j, j = 0; j < 8; j = j + 1) q[j] = a[i];', '')]:
+            with self.subTest(body=body, other=other):
+                src = s.replace('LOOP', body).replace('OTHER', other)
+                r = self.check(1, self.write(src + '\nmodule child(input integer x); endmodule'))
+                kept = {f['evidence']['variable'] for f in r['findings'] if f['ruleId'] == 'KL-RTL-003'}
+                self.assertEqual(kept, {'j' if 'i = j' in body else 'i'})
+        # A port or a hierarchical name also exposes it.
+        port = s.replace('integer i, j;', 'integer j;').replace('q);', 'q, output integer i);')
+        self.assertIn('KL-RTL-003', ids(self.check(1, self.write(
+            port.replace('LOOP', loop).replace('OTHER', '')))))
+        top = """
+module top(input wire en, clk, input wire [7:0] a, input integer n, output wire [7:0] p, q, output integer i);
+  m u(.q(p), .*);
+  m v(.*);
+  assign i = v.i;
+endmodule"""
+        self.assertIn('KL-RTL-003', ids(self.check(1, self.write(
+            s.replace('LOOP', loop).replace('OTHER', '') + top))))
+
     def test_initializer_drivers(self):
         s = 'module m(input logic a,b, output logic q); logic t=a^b; assign q=t; endmodule'
         f, = self.inspect(s, ['KL-RTL-002'])

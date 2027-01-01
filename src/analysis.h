@@ -55,6 +55,7 @@ struct Context {
         slang::SourceLocation assignment;
     };
     std::map<const slang::ast::ProceduralBlockSymbol *, std::vector<PartialAssignment>> partial;
+    slang::Diagnostics *raw = nullptr; // analysis diagnostics before slang merges instances
 
     std::map<const slang::ast::InstanceBodySymbol *, Strings> paths;
     using PortWidths = std::pair<uint64_t, uint64_t>;
@@ -79,7 +80,9 @@ std::vector<FormatIssue> inspectFormats(const slang::ast::CallExpression &call, 
 void observeDelay(Context &ctx, const slang::ast::DelayControl &delay,
                   const slang::ast::ProceduralBlockSymbol &process, const std::string &instance);
 void compareDelays(Report &report, const Report &other);
-void trackImplicitLatches(Context &context, slang::analysis::AnalysisManager &manager);
+void trackFlow(Context &context, slang::analysis::AnalysisManager &manager);
+void ignoreLoopIndices(Context &context, const slang::ast::RootSymbol &root);
+void orderDiagnostics(Context &context, const slang::ast::RootSymbol &root);
 void runRules(Context &context, const slang::ast::RootSymbol &root,
               const slang::analysis::AnalysisManager &manager);
 } // namespace kl

@@ -140,6 +140,30 @@ endclass
         self.write(rtl + top.replace('s2', 's3'))
         self.assertEqual(self.check(1, *args)['findings'][0]['status'], 'new')
 
+    def test_same_instance_in_every_run(self):
+        # slang visits these in address order, which changes between runs.
+        ref = """module m(ref logic [3:0] a); always_comb a[3] = 1; always_comb a = 1; endmodule
+module top; logic [3:0] b; m u(b); endmodule"""
+        sizes = """module m #(parameter W = 4)(input logic clk, x, input logic [W-1:0] d);
+  BODY
+endmodule
+module top(input logic clk, x, input logic [3:0] p, input logic [7:0] q);
+  m #(4) u4(clk, x, p); m #(8) u8(clk, x, q);
+endmodule"""
+        for src, rule, instance in [
+                (ref, 'multiple-always-assigns', 'top.u'),
+                (sizes.replace('BODY', 'logic [W-1:0] a; assign a = d; assign a[W-1] = 1;'),
+                 'multiple-cont-assigns', 'top.u4'),
+                (sizes.replace('BODY', 'default disable iff (x && !x);\n'
+                                       '  assert property (@(posedge clk) d[0]);'),
+                 'tautological-negation-compare', 'top.u4')]:
+            with self.subTest(rule=rule):
+                path = self.write(src)
+                runs = [self.check(1, path)['findings'] for _ in range(12)]
+                f, = [f for f in runs[0] if f['ruleId'] == 'slang/' + rule]
+                self.assertEqual(f['evidence']['instance'], instance)
+                self.assertTrue(all(run == runs[0] for run in runs))
+
     def test_macro_changes(self):
         src = ('`define CHECK(x,y) if ((x) != (y)) $error("bad");\n'
                'module m; logic a,b; initial `CHECK(a,b) endmodule\n')

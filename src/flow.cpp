@@ -5,6 +5,9 @@
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/DataFlowAnalysis.h>
 #include <slang/ast/ASTVisitor.h>
+#include <slang/ast/Compilation.h>
+#include <slang/diagnostics/AnalysisDiags.h>
+#include <slang/diagnostics/DriverDiags.h>
 
 namespace kl {
 using namespace slang;
@@ -194,26 +197,141 @@ std::vector<Context::PartialAssignment> partialAssignments(const DefaultDFA &flo
     }
     return result;
 }
+
+// Collect the declarations that are used anywhere other than in a for loop
+// that first assigns them. The rest are plain loop indices: every read follows
+// an assignment in the same loop, so a value kept between runs has no effect.
+// Use locations to cover all instances of a module.
+struct OtherUses : ASTVisitor<OtherUses, VisitFlags::AllCanonical> {
+    std::set<SourceLocation> found;
+    std::set<const InstanceBodySymbol *> bodies;
+    Variables indices;
+
+    void handle(const InstanceBodySymbol &body) {
+        if (!body.isUninstantiated() && bodies.insert(&body).second)
+            visitDefault(body);
+    }
+    void handle(const GenerateBlockSymbol &block) {
+        if (!block.isUninstantiated)
+            visitDefault(block);
+    }
+    template <typename T>
+        requires(IsAnyOf<T, PortSymbol, ModportPortSymbol>)
+    void handle(const T &port) {
+        if (port.internalSymbol)
+            found.insert(port.internalSymbol->location);
+        if constexpr (std::is_same_v<T, PortSymbol>) {
+            if (auto expr = port.getInternalExpr())
+                expr->visit(*this);
+        } else if (port.explicitConnection)
+            port.explicitConnection->visit(*this);
+    }
+    void handle(const ValueExpressionBase &expr) {
+        if (!indices.contains(&expr.symbol))
+            found.insert(expr.symbol.location);
+    }
+    void handle(const BlockStatement &block) {
+        // A forked process can outlive the loop and read a later value.
+        Variables saved;
+        const bool forked = block.blockKind != StatementBlockKind::Sequential;
+        if (forked)
+            saved.swap(indices);
+        visitDefault(block);
+        if (forked)
+            saved.swap(indices);
+    }
+    void handle(const ForLoopStatement &loop) {
+        const auto saved = indices;
+        for (auto init : loop.initializers) {
+            auto assign = init->as_if<AssignmentExpression>();
+            if (assign && !assign->isCompound() && !assign->timingControl &&
+                assign->left().kind == ExpressionKind::NamedValue) {
+                assign->right().visit(*this);
+                indices.insert(assign->left().getSymbolReference());
+            } else
+                init->visit(*this);
+        }
+        if (loop.stopExpr)
+            loop.stopExpr->visit(*this);
+        for (auto step : loop.steps)
+            step->visit(*this);
+        loop.body.visit(*this);
+        indices = saved;
+    }
+};
 } // namespace
 
-void trackImplicitLatches(Context &ctx, AnalysisManager &manager) {
+void trackFlow(Context &ctx, AnalysisManager &manager) {
     // Keep slang's normal flow analysis and diagnostics. Inspect its final
     // assignment intervals before they go out of scope. Our manager is single-threaded.
-    manager.setCustomDFAProvider(
-        [&ctx](AnalysisContext &context, const Symbol &symbol, const AnalyzedProcedure *parent) {
-            DefaultDFA flow(context, symbol, true);
-            flow.run();
-            if (flow.bad)
-                return AnalyzedProcedure(symbol, parent);
-            AnalyzedProcedure result(context, symbol, parent, flow);
-            auto block = symbol.as_if<ProceduralBlockSymbol>();
-            if (block && block->procedureKind == ProceduralBlockKind::Always &&
-                result.getSensitivityList().kind == SensitivityList::Kind::Implicit) {
-                auto partial = partialAssignments(flow, context, *block);
-                if (!partial.empty())
-                    ctx.partial[block] = std::move(partial);
-            }
-            return result;
+    const bool latches = ctx.report.opts.selects("rtl");
+    manager.setCustomDFAProvider([&ctx, latches](AnalysisContext &context, const Symbol &symbol,
+                                                 const AnalyzedProcedure *parent) {
+        ctx.raw = &context.diagnostics;
+        DefaultDFA flow(context, symbol, true);
+        flow.run();
+        if (flow.bad)
+            return AnalyzedProcedure(symbol, parent);
+        AnalyzedProcedure result(context, symbol, parent, flow);
+        auto block = symbol.as_if<ProceduralBlockSymbol>();
+        if (latches && block && block->procedureKind == ProceduralBlockKind::Always &&
+            result.getSensitivityList().kind == SensitivityList::Kind::Implicit) {
+            auto partial = partialAssignments(flow, context, *block);
+            if (!partial.empty())
+                ctx.partial[block] = std::move(partial);
+        }
+        return result;
+    });
+}
+
+void ignoreLoopIndices(Context &ctx, const RootSymbol &root) {
+    if (ctx.partial.empty())
+        return;
+    OtherUses uses;
+    root.visit(uses);
+    for (auto &[_, assignments] : ctx.partial)
+        std::erase_if(assignments, [&](const auto &item) {
+            return !uses.found.contains(item.variable->location);
         });
+}
+
+void orderDiagnostics(Context &ctx, const RootSymbol &root) {
+    // slang checks conflicting variables and default disable conditions in the
+    // order of hash tables keyed by address, then usually keeps one instance for
+    // each source location. Fix the order so that every run keeps the same one.
+    // Prefer a variable that is assigned directly to one reached through a port.
+    // Leave other diagnostics in place, because their order is already stable.
+    if (!ctx.raw)
+        return;
+    std::set<const Symbol *> disables;
+    for (auto &[scope, _] : root.getCompilation().getDefaultDisableMap())
+        disables.insert(&scope->asSymbol());
+    static const std::set<DiagCode> codes = {
+        diag::MultipleAlwaysAssigns, diag::MultipleContAssigns,     diag::MixedVarAssigns,
+        diag::ForceMixedVarAssigns,  diag::MultipleUWireDrivers,    diag::MultipleUDNTDrivers,
+        diag::InputPortAssign,       diag::InputPortCoercion,       diag::OutputPortCoercion,
+        diag::ClockVarTargetAssign,  diag::ClockVarTargetProcAssign};
+    struct Entry {
+        bool viaPort;
+        std::string path;
+        Diagnostic diag;
+    };
+    std::vector<size_t> slots;
+    std::vector<Entry> entries;
+    for (size_t i = 0; i < ctx.raw->size(); ++i) {
+        auto &d = (*ctx.raw)[i];
+        if (!d.symbol || (!codes.contains(d.code) && !disables.contains(d.symbol)))
+            continue;
+        const bool viaPort = std::any_of(d.notes.begin(), d.notes.end(), [](const auto &note) {
+            return note.code == diag::NotePortConnHere;
+        });
+        slots.push_back(i);
+        entries.push_back({viaPort, d.symbol->getHierarchicalPath(), d});
+    }
+    std::stable_sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
+        return std::tie(a.viaPort, a.path) < std::tie(b.viaPort, b.path);
+    });
+    for (size_t i = 0; i < slots.size(); ++i)
+        (*ctx.raw)[slots[i]] = std::move(entries[i].diag);
 }
 } // namespace kl

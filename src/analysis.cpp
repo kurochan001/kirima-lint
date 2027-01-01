@@ -386,9 +386,10 @@ static void analyzeOne(Report &report) {
     if (opts.selects("rtl"))
         ao.flags |= analysis::AnalysisFlags::CheckInstanceDrivers;
     analysis::AnalysisManager manager(ao);
-    if (opts.selects("rtl"))
-        trackImplicitLatches(ctx, manager);
+    trackFlow(ctx, manager);
     manager.analyze(compilation);
+    ignoreLoopIndices(ctx, root);
+    orderDiagnostics(ctx, root);
     auto flow = manager.getDiagnostics();
     // A single constraint can have compiler warnings on its operands and a
     // flow warning on its operator. Match those exact locations across stages.
