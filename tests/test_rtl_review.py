@@ -52,15 +52,15 @@ sources = ["rtl/rack.sv"]
             count = int(rule in ('KL-RTL-028', 'KL-RTL-030'))
             self.assertEqual(row, dict(before=0, after=count, added=count, removed=0))
         self.assertEqual(probe['untested'], [])
-        self.assertEqual(probe['totals'], dict(actionable=16, intentional=4, missed=2,
+        self.assertEqual(probe['totals'], dict(actionable=18, intentional=4, missed=0,
                                                quietControl=16, controlHit=0, quietIntentional=0))
         self.assertEqual(set(probe['byRule']), set(review.RULES))
         for rule, row in probe['byRule'].items():
             with self.subTest(rule=rule):
-                self.assertEqual(len(row['actionable']), 1)
+                self.assertEqual(len(row['actionable']), 2 if rule[-3:] in ('017', '020') else 1)
                 self.assertEqual(len(row['quietControl']), 1)
                 self.assertEqual(len(row['intentional']), int(rule[-3:] in ('017', '018', '026', '030')))
-                self.assertEqual(len(row['missed']), int(rule[-3:] in ('017', '020')))
+                self.assertEqual(row['missed'], [])
                 self.assertEqual(row['controlHit'], [])
                 self.assertEqual(row['quietIntentional'], [])
         self.assertEqual(self.before, self.check(1, '--config', self.cfg))
@@ -123,7 +123,7 @@ sources = ["rtl/rack.sv"]
         result = review.score(self.bound, source, 'rack.kl_review_i')
         self.assertEqual(result['untested'], ['KL-RTL-015'])
         self.assertEqual(result['totals']['controlHit'], 1)
-        self.assertEqual(result['totals']['missed'], 2)
+        self.assertEqual(result['totals']['missed'], 0)
 
     def test_probe_cleanup_and_collisions(self):
         def fail_on_probe(cli, root, extra):
