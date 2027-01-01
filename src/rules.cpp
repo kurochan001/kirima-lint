@@ -8,6 +8,7 @@
 #include "kirima_checks.h"
 #include "optional.h"
 #include "runtime_checks.h"
+#include "semantics.h"
 #include "series_checks.h"
 #include "soc.h"
 #include "sva_formal.h"
@@ -250,6 +251,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectSeriesRtl(body, report));
         if (report.opts.enabled("KL-AMS-001"))
             addAdvice(inspectBridgeNames(body, report));
+        if (report.opts.enabled("KL-TB-035"))
+            addAdvice(inspectNetReads(body, report));
         if (report.opts.enabled("KL-RTL-053") || report.opts.enabled("KL-RTL-054"))
             addAdvice(inspectVerificationArith(body, report, manager));
         if (report.opts.enabled("KL-TB-021") || report.opts.enabled("KL-TB-023"))
@@ -322,7 +325,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             if (auto item = inspectObjection(method, ctx))
                 emitAdvice(*item);
         }
-        inspectProcess(method.getBody());
+        if (!inUvmPackage && report.opts.enabled("KL-TB-034"))
+            addAdvice(inspectStaticRecursion(method, report));
+        inspectProcess(method.getBody(), method);
         visitDefault(method);
     }
 
@@ -393,7 +398,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             }
         }
         if (!block.isFromAssertion)
-            inspectProcess(block.getBody());
+            inspectProcess(block.getBody(), *block.getParentScope());
         auto previous = process;
         auto outer = std::exchange(enclosing, &block);
         if (!block.isFromAssertion)
@@ -438,7 +443,16 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(expr);
     }
 
+    void handle(const ClassType &type) {
+        if (!inUvmPackage &&
+            (report.opts.enabled("KL-TB-039") || report.opts.enabled("KL-RAND-006")))
+            addAdvice(inspectClassMembers(type, report));
+        visitDefault(type);
+    }
+
     void handle(const ConcurrentAssertionStatement &stmt) {
+        if (report.opts.enabled("KL-SVA-021"))
+            addAdvice(inspectPendingSequence(stmt, report));
         if (report.opts.enabled("KL-COV-004") || report.opts.enabled("KL-COV-005"))
             addAdvice(inspectUnrCover(stmt, report));
         if (svaFormal)
@@ -580,6 +594,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             checkInitializer(variable);
         if (report.opts.enabled("KL-TB-010"))
             addAdvice(inspectProcessInit(variable, report));
+        if (!inUvmPackage && report.opts.enabled("KL-TB-033"))
+            addAdvice(inspectStaticInit(variable, report));
         if (report.opts.enabled("KL-TB-012") && variable.getType().isIntegral()) {
             if (auto init = variable.getInitializer())
                 addAdvice(inspectReduction(*init, variable.getType().getBitWidth(), false, report));
@@ -615,6 +631,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
     void handle(const ConversionExpression &expr) {
+        if (report.opts.enabled("KL-RTL-063"))
+            addAdvice(inspectStreamPadding(expr, report));
         if (report.opts.enabled("KL-TB-014"))
             addAdvice(inspectTimeCast(expr, report));
         if (expr.type->isIntegral()) {
@@ -787,9 +805,15 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
   private:
-    void inspectProcess(const Statement &body) {
+    void inspectProcess(const Statement &body, const Scope &scope) {
         if (inUvmPackage)
             return;
+        if (report.opts.enabled("KL-TB-036") || report.opts.enabled("KL-TB-037"))
+            addAdvice(inspectDelayValues(body, scope, report));
+        if (report.opts.enabled("KL-TB-038"))
+            addAdvice(inspectWaitFork(body, report));
+        if (report.opts.enabled("KL-TB-040"))
+            addAdvice(inspectClockvarReads(body, report));
         if (report.opts.enabled("KL-TB-027"))
             addAdvice(inspectDisableFork(body, report));
         if (report.opts.enabled("KL-TB-028"))

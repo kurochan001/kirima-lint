@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 159 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 170 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 159 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 170 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 148 checks can be selected individually, 59 for RTL and 89 for TB. See the [29 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 159 checks can be selected individually, 60 for RTL and 99 for TB. See the [31 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -46,6 +46,8 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [Order, partial loops, reevaluation and reset](#handbook) | `KL-RTL-058`–`062` | [RTL](../../examples/rtl-handbook.toml) |
 | [X, configuration changes and reset covers](#handbook) | `KL-TB-031`–`032`, `KL-COV-012` | [TB](../../examples/tb-handbook.toml) |
 | [Assertions that a tool gets wrong](#handbook) | `KL-SVA-019`, `KL-SVA-020` | [Verilator](../../examples/tb-verilator.toml), [Yosys](../../examples/tb-yosys.toml) |
+| [Stream alignment](#semantics) | `KL-RTL-063` | [RTL](../../examples/rtl-semantics.toml) |
+| [Initialization, ordering, delays, constraints and pending responses](#semantics) | `KL-TB-033`–`040`, `KL-RAND-006`, `KL-SVA-021` | [TB](../../examples/tb-semantics.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -656,6 +658,30 @@ These are optional advisories. They cover faults that remained while the regress
 `KL-RTL-058` and `KL-RTL-059` do not determine whether a run reaches the failing value. If another mechanism limits the count or the index, review the check for that limit. `KL-RTL-062` is a design policy that keeps transfers from being lost. AMBA APB does not require it.
 
 `KL-SVA-019` and `KL-SVA-020` reflect results measured with specific tools and releases. The CLI does not detect either. `KL-TB-031` leaves equality comparisons to [`KL-TB-001`](guide/KL-TB-001.md), so use both.
+
+<a name="semantics"></a>
+
+## Values and ordering set by the language
+
+[Evaluation and reproduction](../EVALUATION.md#semantics) · [One RTL check](../../examples/rtl-semantics.toml) · [Ten TB checks](../../examples/tb-semantics.toml)
+
+These checks look for legal code whose standard behavior often differs from what its author expects. All are opt-in advice. For example, use `--profile tb --check KL-TB-035` to select one. Clause numbers refer to [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/).
+
+| Guide (Japanese) | What to review | Clauses |
+|---|---|---|
+| [`KL-RTL-063`](guide/KL-RTL-063.md) | A fixed-size streaming concatenation is assigned directly to a wider fixed-size target. The value is left-aligned with zeros in the low bits. Excludes dynamically sized streams and targets. | 11.4.14 |
+| [`KL-TB-033`](guide/KL-TB-033.md) | A static variable in a procedure or subroutine reads a variable, an argument or `$time` in its initializer, which runs once before time 0. Excludes constants, type and size queries and `automatic`. | 6.21, 10.5 |
+| [`KL-TB-034`](guide/KL-TB-034.md) | A static task or function calls itself and then reads a shared argument or variable. Excludes tail recursion, values replaced before the read and class methods. | 13.3.1, 13.4.2 |
+| [`KL-TB-035`](guide/KL-TB-035.md) | An `initial` block or task writes a variable and reads the result of a continuous assignment in the same time step. Excludes `<=`, delayed assignments, `$strobe` and `$monitor`. | 4.7, 4.9.1 |
+| [`KL-TB-036`](guide/KL-TB-036.md) | An integer division in a delay has a nonzero remainder after elaboration. Excludes exact divisions, real operands and values that change at run time. | 9.4.1, 11.4.3 |
+| [`KL-TB-037`](guide/KL-TB-037.md) | A delay does not fit the time precision of its own module and is rounded. Constants other than literals are reported only if they change by at least 1%. Silent without a time scale. | 3.14.1 |
+| [`KL-TB-038`](guide/KL-TB-038.md) | `wait fork` waits for a child with an endless `forever` loop, and a statement follows it. Excludes loops that can exit, processes with `disable` or `kill`, and a final `wait fork`. | 9.6.1 |
+| [`KL-TB-039`](guide/KL-TB-039.md) | An override called from the base constructor writes a property of the derived class. Initialization then discards the value. Excludes properties set again in the derived constructor. | 8.7 |
+| [`KL-TB-040`](guide/KL-TB-040.md) | A process waits for the same raw edge as a clocking block and then reads an input clocking variable. Excludes `0(cb)`, edges with `iff` and reads after another wait. | 14.10, 14.13 |
+| [`KL-RAND-006`](guide/KL-RAND-006.md) | A derived class declares a random variable with the same name as an inherited one. The base constraint still applies only to the hidden variable. Excludes constraints replaced by name and constraints that link both through `super.`. | 8.14, 18.5.2 |
+| [`KL-SVA-021`](guide/KL-SVA-021.md) | The consequent of an `assert property` contains an unbounded `##[m:$]` or ends with `[->n]` or `[=n]`. A missing response is not reported as a failure. Excludes `strong`, explicit `weak`, `assume` and `cover`. | 16.12.2 |
+
+`KL-TB-036` and `KL-TB-037` have different causes. The first loses a fraction inside the expression, the second when the delay is rounded to the time precision. `#(5 / 2.0)` still triggers `KL-TB-037` with a precision of 1 ns. `KL-SVA-021` also reports responses that have no deadline by design. State `strong` or `weak` explicitly if that is intended.
 
 <a name="experiments"></a>
 
