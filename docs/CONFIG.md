@@ -62,7 +62,7 @@ Specifying an RTL or TB directory without any matching input makes the run incom
 
 <a name="check-sets"></a>
 
-## 22 sample configurations by task
+## 25 sample configurations by task
 
 Each TOML file in `examples/` selects a profile and additional checks. Supply sources on the command line. For example, combine the four design quality checks with the two reconvergence checks on the included CDC circuit.
 
@@ -85,6 +85,8 @@ build/kirima-lint --config examples/rtl-quality.toml \
 | `rtl` | [rtl-template.toml](../examples/rtl-template.toml) | DMA, addresses and registers | `KL-RTL-045`–`050` |
 | `rtl` | [rtl-series.toml](../examples/rtl-series.toml) | Combinational loops and consecutive requests | `KL-RTL-051`–`052` |
 | `rtl` | [rtl-verification.toml](../examples/rtl-verification.toml) | Carry loss and high impedance | `KL-RTL-053`–`054` |
+| `rtl` | [rtl-riscv.toml](../examples/rtl-riscv.toml) | RISC-V timer and PLIC thresholds | `KL-RTL-055`, `KL-RTL-057` |
+| `rtl` | [rtl-kirimasim-075.toml](../examples/rtl-kirimasim-075.toml) | Mux compatibility with kirimasim 0.7.5 VM | `KL-RTL-056` |
 | `tb` | [tb-pitfalls.toml](../examples/tb-pitfalls.toml) | Processes, arrays, randomization, SVA and coverage | `KL-TB-010`–`012`, `KL-RAND-003`–`004`, `KL-SVA-003`–`004`, `KL-COV-002`–`003` |
 | `tb` | [uvm-contracts.toml](../examples/uvm-contracts.toml) | UVM calls and conditions | `KL-UVM-004`–`009`, `KL-TB-013` |
 | `tb` | [sva-formal.toml](../examples/sva-formal.toml) | Assumptions and sampling | `KL-SVA-005`–`011` |
@@ -96,9 +98,11 @@ build/kirima-lint --config examples/rtl-quality.toml \
 | `tb` | [tb-series.toml](../examples/tb-series.toml) | Test inputs and termination, sampling, assumptions and coverage | `KL-TB-019`–`020`, `KL-COV-009`–`010`, `KL-SVA-013`–`016` |
 | `tb` | [tb-verification.toml](../examples/tb-verification.toml) | Races, file I/O, timing, streams and UVM | `KL-TB-021`–`025`, `KL-UVM-022`–`024` |
 | `tb` | [tb-runtime.toml](../examples/tb-runtime.toml) | Loops, processes, randomization, inactive assertions and coverage | `KL-TB-026`–`028`, `KL-RAND-005`, `KL-SVA-017`, `KL-COV-011` |
+| `tb` | [tb-riscv.toml](../examples/tb-riscv.toml) | CV-X-IF, test termination and fixed-latency monitors | `KL-TB-029`–`030`, `KL-SVA-018` |
 | `tb` | [tb-ams.toml](../examples/tb-ams.toml) | AMS bridge name lookup | `KL-AMS-001` |
 
-- The files cover 108 distinct checks. Both the design quality and CDC sets include `KL-RTL-017`. Expand each inclusive range into separate IDs in your configuration.
+- The files cover 114 distinct checks. Both the design quality and CDC sets include `KL-RTL-017`. Expand each inclusive range into separate IDs in your configuration.
+- For [RISC-V SoC checks](rules/README.md#soc), select `KL-SVA-018` only for a fixed one-cycle response. `KL-RTL-056` targets kirimasim 0.7.5 VM. The CLI does not detect simulator versions.
 - Select the remaining 24 optional checks from the [rule index](rules/README.md#rule-index). [`KL-TB-008`](rules/README.md#time-order) requires `timeOrder`. [`KL-SVA-012`](rules/README.md#sva-formal) targets the `kirimasim-formal` fork at `38d1670` and is excluded from the general `sva-formal.toml` set.
 - Select [`KL-TB-018`](rules/README.md#template) for kirimasim 0.7.4 and [`KL-AMS-001`](rules/README.md#series-verification) for kirimasim-ams bridge lookup. The CLI does not detect these environments automatically.
 

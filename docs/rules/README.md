@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 143 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 149 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 143 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 149 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 132 checks can be selected individually, 51 for RTL and 81 for TB. See the [22 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 138 checks can be selected individually, 54 for RTL and 84 for TB. See the [25 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -40,6 +40,9 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [AMS bridge](#series-verification) | `KL-AMS-001` | [TB for AMS](../../examples/tb-ams.toml) |
 | [Carry loss and high impedance](#verification) | `KL-RTL-053`–`054` | [RTL](../../examples/rtl-verification.toml) |
 | [Races, file I/O, timing, streams and UVM](#verification) | `KL-TB-021`–`025`, `KL-UVM-022`–`024` | [TB](../../examples/tb-verification.toml) |
+| [RISC-V interrupts](#soc) | `KL-RTL-055`, `KL-RTL-057` | [RTL](../../examples/rtl-riscv.toml) |
+| [Mux non-convergence](#soc) | `KL-RTL-056` | [kirimasim 0.7.5 VM](../../examples/rtl-kirimasim-075.toml) |
+| [CV-X-IF and bus monitoring](#soc) | `KL-TB-029`–`030`, `KL-SVA-018` | [TB](../../examples/tb-riscv.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -604,6 +607,27 @@ All checks are opt-in advice. For example, use `--profile tb --check KL-TB-027` 
 | [`KL-COV-011`](guide/KL-COV-011.md) | A constructed covergroup has no sampling event and no `sample()` call in any analyzed source. | 19.3, 19.8 |
 
 Use `KL-COV-011` when analyzing the complete testbench. It reports a false positive if the file that calls `sample()` is missing. `KL-SVA-017` does not determine the level of a synchronous reset, a reset only observed by an interface or a connection across the hierarchy. `KL-TB-026`–`028` and `KL-COV-011` skip the contents of `uvm_pkg`.
+
+<a name="soc"></a>
+
+## RISC-V SoC interrupts, CPU connections and monitors
+
+[Trials and reproduction](../EVALUATION.md#soc) · [Interrupts](../../examples/rtl-riscv.toml) · [0.7.5 VM](../../examples/rtl-kirimasim-075.toml) · [TB and SVA](../../examples/tb-riscv.toml)
+
+These are optional advisories. Use `--profile tb --check KL-TB-029` to select one. The timer and PLIC have opposite requirements at equality, so they have separate diagnostics.
+
+| Guide (Japanese) | What to review | Reference |
+|---|---|---|
+| [`KL-RTL-055`](guide/KL-RTL-055.md) | An unsigned 64-bit `mtime` and `mtimecmp` drive one-bit `timer_irq` or `mtip`. Use `>=` so the interrupt becomes pending at the deadline. | [Ibex](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/ibex/timer_tb.sv#L38-L47) |
+| [`KL-RTL-056`](guide/KL-RTL-056.md) | One `always_comb` sets a selector and reads the mux output into another variable. The other conditionally overwrites a default value. This targets a non-convergence example on kirimasim 0.7.5 VM. | [CVA6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/cva6/vector_repro.sv#L7-L21) |
+| [`KL-RTL-057`](guide/KL-RTL-057.md) | A PLIC notification compares an unsigned priority and threshold of equal width. Use `>` to mask equal priorities. | [PLIC](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/cva6/io_devices.svh#L52) |
+| [`KL-TB-029`](guide/KL-TB-029.md) | An open `cvxif_req_o` accompanies a constant zero across the entire packed `cvxif_resp_i` struct with scalar `compressed_ready` and `issue_ready`. Check how the core receives a rejection for unsupported instructions. | [CV-X-IF](https://github.com/kurochan001/kirimasim-riscv-soc/commit/49704d4a52aa0a4586cee9a3ab94d76f23c6b903) |
+| [`KL-TB-030`](guide/KL-TB-030.md) | An `always` monitor compares the same signal as a concurrent assertion on the same edge. Immediate `$finish` on a mismatch may cut off its failure report. Includes `#0` in a module. | [soc_tb](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/ibex/soc_tb.sv#L60-L72) |
+| [`KL-SVA-018`](guide/KL-SVA-018.md) | Only one half of a fixed one-cycle response check is present. Pair the response after acceptance with an idle response check after non-acceptance. Requires common prefixes for `req`, `gnt` and `valid`, matching clock events and compatible disable conditions. | [M6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/ibex/verification.svh#L139-L147) |
+
+`055` and `057` check a single comparison in an undelayed continuous assignment or net declaration. Reversed operands and simple AND enables are supported. PLIC priorities use `source_priority`, `uart_priority`, `irq_priority` or `plic_priority`. Thresholds use `threshold_value`, `threshold`, `m_threshold`, `s_threshold` or `plic_threshold`. Outputs use `machine_irq`, `supervisor_irq`, `plic_irq`, `meip` or `seip`. Both checks allow `_i` on inputs and `_o` on outputs.
+
+`KL-RTL-056` is a version-specific compatibility check. It does not determine convergence or prove a combinational loop. `KL-SVA-018` matches simple `|=>` forms. Review its applicability for variable latency, multiple outstanding requests or checks implemented in other modules.
 
 <a name="experiments"></a>
 

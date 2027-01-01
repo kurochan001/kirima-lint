@@ -10,7 +10,7 @@ kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and Syst
 
 ## Current implementation and next checks
 
-The [143 rules](rules/README.md#rule-index) include eight defaults, 132 individually selectable checks and three synthesis checks. See the [22 configurations](CONFIG.md#check-sets) and [example validation results](EVALUATION.md#guide-checks).
+The [149 rules](rules/README.md#rule-index) include eight defaults, 138 individually selectable checks and three synthesis checks. See the [25 configurations](CONFIG.md#check-sets) and [example validation results](EVALUATION.md#guide-checks).
 
 **RTL follow-up**　[Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) tracks the two misses from [the completed review in #1](https://github.com/kurochan001/kirima-lint/issues/1). The proposed extensions cover [bus transfers in multi-assignment blocks](rules/guide/KL-RTL-017.md) and [reconvergence after masking](rules/guide/KL-RTL-020.md). Both patterns remain outside current detection.
 
@@ -134,7 +134,7 @@ We reran the four examples individually with the CLI using slang `9ab65473`. The
 
 ## 4. Scope and candidate extensions
 
-The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 143 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
+The table includes possible extensions. See the [rule index](rules/README.md#rule-index) for the 149 current rules and their options, and [29 common pitfalls](PITFALLS.md) for examples and controls.
 
 Eleven [checks from kirimasim-tests](rules/README.md#suite-pitfalls) are available individually or in two configurations. The [RTL set](../examples/rtl-pitfalls.toml) covers unpacked array order and carry loss in a concatenation. The [testbench set](../examples/tb-pitfalls.toml) covers process handles, associative array traversal, reduction widths, distribution weights, constraint arithmetic, one-hot checks, deferred assertion actions, transition bins and toggle measurement. Review intentional uses on real projects before enabling these checks by default.
 
@@ -155,6 +155,8 @@ Added [eleven checks from six projects](rules/README.md#series-verification). Th
 Added [two RTL, five TB and three UVM checks](rules/README.md#verification). The [evaluation](EVALUATION.md#verification) compares revisions of an adder, a width converter and DMA examples and checks UVM examples and controls with the Accellera package.
 
 Added [six checks for inactive verification code](rules/README.md#runtime), derived from IEEE 1800-2023 and minimal examples written for this project. The [evaluation](EVALUATION.md#runtime) separates rules observed on real testbenches from those covered only by regression tests.
+
+Added [six RISC-V SoC checks](rules/README.md#soc). The [trials](EVALUATION.md#soc) distinguish the CV-X-IF fix and standalone trap-vector reproducer from mutations of interrupt comparisons and bus monitors.
 
 For future candidates, compare [closed kirimasim bugs](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) with their regression tests. Separate simulator defects from source patterns a designer can review. Check existing slang and kirima-lint diagnostics and provide a minimal example and a closely matched control for each new candidate.
 

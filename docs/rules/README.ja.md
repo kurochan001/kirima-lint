@@ -4,15 +4,15 @@
 
 [オープンソースツールと認められた用途](../OPEN_SOURCE_TOOLS.ja.md)
 
-[全 143 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 149 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 143 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 149 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 132 件のうち、51 件は RTL、81 件は TB に適用します。[設定例 22 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 138 件のうち、54 件は RTL、84 件は TB に適用します。[設定例 25 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -40,6 +40,9 @@
 | [AMS ブリッジ](#series-verification) | `KL-AMS-001` | [TB 用、AMS 連携時](../../examples/tb-ams.toml) |
 | [桁上がりと高インピーダンス](#verification) | `KL-RTL-053`〜`054` | [RTL 用](../../examples/rtl-verification.toml) |
 | [競合・入出力・タイミング・ストリーム・UVM](#verification) | `KL-TB-021`〜`025`、`KL-UVM-022`〜`024` | [TB 用](../../examples/tb-verification.toml) |
+| [RISC-V の割り込み](#soc) | `KL-RTL-055`、`KL-RTL-057` | [RTL 用](../../examples/rtl-riscv.toml) |
+| [選択回路の非収束](#soc) | `KL-RTL-056` | [kirimasim 0.7.5 VM 用](../../examples/rtl-kirimasim-075.toml) |
+| [CV-X-IF とバス監視](#soc) | `KL-TB-029`〜`030`、`KL-SVA-018` | [TB 用](../../examples/tb-riscv.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -604,6 +607,27 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-COV-011`](guide/KL-COV-011.md) | 生成された covergroup にサンプリングイベントがなく、解析した全ソースに `sample()` の呼び出しもありません。 | 19.3、19.8 |
 
 `KL-COV-011` は検証環境全体を解析する構成で使います。`sample()` を呼ぶファイルが欠けていると誤って指摘します。`KL-SVA-017` は同期リセット、インターフェースから参照するだけのリセット、階層をまたぐ接続の極性を判定しません。`KL-TB-026`〜`028` と `KL-COV-011` は `uvm_pkg` の内部を対象にしません。
+
+<a name="soc"></a>
+
+## RISC-V SoC の割り込み、CPU 接続と検証モニタ
+
+[実例と再現手順](../EVALUATION.ja.md#soc) · [割り込み](../../examples/rtl-riscv.toml) · [0.7.5 VM](../../examples/rtl-kirimasim-075.toml) · [TB・SVA](../../examples/tb-riscv.toml)
+
+すべて選択式の助言です。`--profile tb --check KL-TB-029` のように 1 件ずつ選べます。タイマと PLIC は一致時の仕様が逆になるため、別の ID で報告します。
+
+| 図解 | 確認する記述 | 検証例 |
+|---|---|---|
+| [`KL-RTL-055`](guide/KL-RTL-055.md) | 1 ビットの `timer_irq` または `mtip` を符号なし 64 ビットの `mtime` と `mtimecmp` から作ります。期限と一致した時点から保留する `>=` が必要です。 | [Ibex](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/ibex/timer_tb.sv#L38-L47) |
+| [`KL-RTL-056`](guide/KL-RTL-056.md) | 選択信号を作る `always_comb` が選択結果も別変数に読み出し、他方が既定値を条件付きで上書きします。kirimasim 0.7.5 VM の非収束例に限定した助言です。 | [CVA6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/cva6/vector_repro.sv#L7-L21) |
+| [`KL-RTL-057`](guide/KL-RTL-057.md) | PLIC の通知を同幅の符号なし優先度としきい値から作ります。優先度が等しい場合は通知しないため `>` が必要です。 | [PLIC](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/cva6/io_devices.svh#L52) |
+| [`KL-TB-029`](guide/KL-TB-029.md) | `cvxif_req_o` を開放し、スカラーの `compressed_ready` と `issue_ready` を持つ `cvxif_resp_i` の packed struct 全体を 0 に固定しています。未対応命令にも拒否応答が必要か確認します。 | [CV-X-IF](https://github.com/kurochan001/kirimasim-riscv-soc/commit/49704d4a52aa0a4586cee9a3ab94d76f23c6b903) |
+| [`KL-TB-030`](guide/KL-TB-030.md) | `always` と並行アサーションが同じエッジで同じ信号を監視します。不一致で即座に `$finish` すると、失敗時の報告前に終了し得ます。モジュール内の `#0` も対象です。 | [soc_tb](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/ibex/soc_tb.sv#L60-L72) |
+| [`KL-SVA-018`](guide/KL-SVA-018.md) | 1 サイクル固定応答を検査する一対のうち、受理後の応答、または未受理後の無応答だけを検査しています。接頭辞が共通の `req`、`gnt`、`valid` を対象にクロックと無効化条件を照合します。 | [M6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/ibex/verification.svh#L139-L147) |
+
+`055` と `057` は遅延のない連続代入とネット宣言の単一比較を調べます。左右を入れ替えた比較や単純な許可信号との論理積も扱います。PLIC の信号名は `source_priority`、`uart_priority`、`irq_priority`、`plic_priority` と、`threshold_value`、`threshold`、`m_threshold`、`s_threshold`、`plic_threshold` の組です。通知先は `machine_irq`、`supervisor_irq`、`plic_irq`、`meip`、`seip` です。両規則とも入力の `_i` と出力の `_o` を許容します。
+
+`KL-RTL-056` だけは版固有の互換性検査です。実際の収束や回路の閉路は判定しません。`KL-SVA-018` は単純な `|=>` 形式を照合します。可変レイテンシ、複数の未完了要求、別モジュールでの照合には適用範囲を見直してください。
 
 <a name="experiments"></a>
 

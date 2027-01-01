@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## 全 137 規則の掲載例を確認した結果
+## 全 149 規則の掲載例を確認した結果
 
-2027-01-01、[`311d8a1`](https://github.com/kurochan001/kirima-lint/tree/311d8a1b950863a483702d636c1260843675876a) に今回の 10 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+2027-01-01、[`550f2d1`](https://github.com/kurochan001/kirima-lint/tree/550f2d1f820f55db6dee09197921dfa4fa202fce) に今回の 6 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
 
-| ビルド | 検出例 137 件 | 対照例 137 件 | CTest |
+| ビルド | 検出例 149 件 | 対照例 149 件 | CTest |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 122） | すべて指摘なし | 76 / 76 合格 |
-| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 122） | すべて指摘なし | 76 / 76 合格 |
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 134） | すべて指摘なし | 87 / 87 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 134） | すべて指摘なし | 87 / 87 合格 |
 
-両構成で延べ 548 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+両構成で延べ 596 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
 
-Linux 上で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 448 テストを実行しました。slang-tidy なしの構成では CLI のソースに ASan と UBSan を適用し、同じビルド済みの slang をリンクしました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
+Linux 上で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 496 テストを実行しました。slang-tidy なしの構成では CLI のソースに ASan と UBSan を適用し、同じビルド済みの slang をリンクしました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-### 追加 93 規則の評価資料
+### 追加 99 規則の評価資料
 
-最初の 50 規則に加えた 10 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+最初の 50 規則に加えた 11 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 93 規則の掲載例を対象にした 10 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+[ビルド](../README.ja.md#ビルドと実行)後、追加 99 規則の掲載例を対象にした 11 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -39,6 +39,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [連続要求・観測・テスト終了・AMS 連携](#series-verification) | 11 | [検出条件](rules/README.ja.md#series-verification) |
 | [加算器・同一エッジの競合・ファイル・タイミング・UVM](#verification) | 10 | [検出条件](rules/README.ja.md#verification) |
 | [走査・プロセス・乱数・無効な検査と測定](#runtime) | 6 | [検出条件](rules/README.ja.md#runtime) |
+| [RISC-V SoC・割り込み・バス監視](#soc) | 6 | [検出条件](rules/README.ja.md#soc) |
 
 <a name="earlier-trials"></a>
 
@@ -610,4 +611,38 @@ python3 tools/evaluate_verification_uvm.py --binary build/kirima-lint --uvm-src 
 
 ```sh
 ctest --test-dir build -R '^runtime_' --output-on-failure
+```
+
+<a name="soc"></a>
+
+## RISC-V SoC の 6 規則と 18 構成の静的解析
+
+[規則ごとの条件と図解](rules/README.ja.md#soc) · [再現スクリプト](../tools/evaluate_soc.py) · [kirimasim-riscv-soc `6156193`](https://github.com/kurochan001/kirimasim-riscv-soc/tree/6156193a676473f1da41e8eac26a6f68a2cfa229)
+
+### 上流の検証記録
+
+- **Sv39 の命令ページフォルト**　実行禁止ページに分岐した試験で、未使用の CV-X-IF を全ビット 0 にしたため `compressed_ready` を待ち続け、[8,192](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/results/cva6-m7a-5.json#L128) サイクルの上限に達しました。ready を立てて命令を拒否する修正後は [936](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/results/cva6-m7a-5-cvxif.json#L141) サイクルで完了しました。`KL-TB-029` が見るのは、この違いを生んだポート接続です。
+- **例外入口の選択**　[CVA6 M7a-4](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/CVA6.ja.md#L77-L88) の単独再現例では、入力値が異なると kirimasim 0.7.5 VM が 2 ns で収束せず、1 経路 1 代入に変えた場合は 4 ns で完了しました。`KL-RTL-056` はこの版で確認されたパターンに絞りました。
+- **割り込みと監視**　[CVA6 M7a-6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/CVA6.ja.md#L122-L148) で確認したタイマの再設定と PLIC のしきい値、[Ibex M6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/IBEX.ja.md#L96-L106) の応答欠落と重複注入を対照例の根拠にしました。12 サイクル目の欠落は `d_response`、13 サイクル目の重複は `d_idle` だけが検出しています。片方だけでは両方の故障を検出できません。
+
+### kirima-lint での確認
+
+2027-01-01 に下表の全 18 構成で解析が完了しました。上流のシミュレーションは再実行していません。変異は検出力を確かめるための一時的な変更です。指摘件数は対象規則だけを数えます。
+
+| 入力と条件 | 構成 | 結果 |
+|---|---:|---|
+| CV-X-IF の接続を [225eea1](https://github.com/kurochan001/kirimasim-riscv-soc/blob/225eea1c1558e71084f52b1acd7aa01dc530ca54/sim/cva6/core.svh#L7) と [49704d4](https://github.com/kurochan001/kirimasim-riscv-soc/blob/49704d4a52aa0a4586cee9a3ab94d76f23c6b903/sim/cva6/core.svh#L8-L10) から抽出し、ポート宣言を補った例 | 2 | `KL-TB-029` は修正前 1 件、修正後 0 件。未接続出力に対する slang の警告は別集計 |
+| [vector_repro.sv](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/cva6/vector_repro.sv) 全体、`VECTOR_MUX` の定義なし・あり | 2 | `KL-RTL-056` は 20 行目に 1 件、定義時は 0 件 |
+| Ibex の `soc_bus.sv` と `uart.sv` 全体、CVA6 の `config.svh` から取り出した許可付きタイマ比較 | 5 | 元の 2 構成は 0 件。Ibex の `>` と `==`、CVA6 の `>` は `KL-RTL-055` が各 1 件 |
+| `io_devices.svh` と `linux_devices.svh` の割り込み通知式 | 5 | 元の 2 構成は 0 件。`>=` にした場合、`KL-RTL-057` は S 側のみの 2 例で各 1 件、M・S 両方の例で 2 件 |
+| `verification.svh` の 4 プロパティと `soc_tb.sv` の終了処理を抜粋 | 4 | 元の監視は 0 件。`d_response` または `d_idle` を取り除くと `KL-SVA-018` が各 1 件。プロパティを残し `#1` だけを除くと `KL-TB-030` が 1 件 |
+
+**互換性**　[同じ 2,040 ファイルの 2,976 構成](#suite-pitfalls)で、既定設定と既存の `rtl-verification.toml`・`tb-verification.toml` を [`550f2d1`](https://github.com/kurochan001/kirima-lint/tree/550f2d1f820f55db6dee09197921dfa4fa202fce) と比較しました。終了値、規則 ID、行、重大度、記録された `fingerprint` が一致しました。新規則を該当プロファイルごとに 3 件ずつ選択しても、新たな指摘や終了値の差はありませんでした。従来から 6 構成が解析未完了です。
+
+**再現手順**　先頭のコマンドで今回追加した 5 組の回帰テストを実行できます。次の 2 行は固定したリビジョンでの比較用です。既に履歴を取得している場合はクローンを省略できます。抽出例の行番号はスクリプトで作った入力内の位置です。
+
+```sh
+ctest --test-dir build -R '^soc_' --output-on-failure
+git clone https://github.com/kurochan001/kirimasim-riscv-soc.git ../kirimasim-riscv-soc
+python3 tools/evaluate_soc.py --repo ../kirimasim-riscv-soc --binary build/kirima-lint
 ```

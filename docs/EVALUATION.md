@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## Reproducing the 137 reference examples
+## Reproducing the 149 reference examples
 
-On 2027-01-01 we used the ten new checks on top of [`311d8a1`](https://github.com/kurochan001/kirima-lint/tree/311d8a1b950863a483702d636c1260843675876a) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+On 2027-01-01 we used the six new checks on top of [`550f2d1`](https://github.com/kurochan001/kirima-lint/tree/550f2d1f820f55db6dee09197921dfa4fa202fce) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
 
-| Build | 137 triggering examples | 137 controls | CTest suites |
+| Build | 149 triggering examples | 149 controls | CTest suites |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 122 advisories | All clean | 76 / 76 passed |
-| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 122 advisories | All clean | 76 / 76 passed |
+| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 134 advisories | All clean | 87 / 87 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 134 advisories | All clean | 87 / 87 passed |
 
-All 548 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+All 596 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both Linux runs used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 448 tests. The build without slang-tidy instrumented the CLI sources with ASan and UBSan and linked the same prebuilt slang library. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both Linux runs used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 496 tests. The build without slang-tidy instrumented the CLI sources with ASan and UBSan and linked the same prebuilt slang library. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 93 additional rules
+### Evaluations of the 99 additional rules
 
-The ten groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The eleven groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the ten guide suites for the 93 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the eleven guide suites for the 99 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -39,6 +39,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [Consecutive requests, sampling, test termination and AMS bridges](#series-verification) | 11 | [Detection criteria](rules/README.md#series-verification) |
 | [Adder, same-edge races, files, timing and UVM](#verification) | 10 | [Detection criteria](rules/README.md#verification) |
 | [Loops, processes, randomization, inactive assertions and coverage](#runtime) | 6 | [Detection criteria](rules/README.md#runtime) |
+| [RISC-V SoC, interrupts and bus monitors](#soc) | 6 | [Detection criteria](rules/README.md#soc) |
 
 <a name="earlier-trials"></a>
 
@@ -610,4 +611,38 @@ The last two are outside the scope of `KL-SVA-017`. It derives the level from an
 
 ```sh
 ctest --test-dir build -R '^runtime_' --output-on-failure
+```
+
+<a name="soc"></a>
+
+## Six RISC-V SoC checks across 18 configurations
+
+[Detection criteria and guides](rules/README.md#soc) · [Reproduction script](../tools/evaluate_soc.py) · [kirimasim-riscv-soc `6156193`](https://github.com/kurochan001/kirimasim-riscv-soc/tree/6156193a676473f1da41e8eac26a6f68a2cfa229)
+
+### Upstream observations
+
+- **Sv39 instruction page fault.** A jump to a non-executable page reached the [8,192](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/results/cva6-m7a-5.json#L128)-cycle limit while the compressed interface waited on `compressed_ready` in an all-zero CV-X-IF response. After the testbench asserted readiness and rejected the offload, the test finished in [936](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/results/cva6-m7a-5-cvxif.json#L141) cycles. `KL-TB-029` checks the port connection behind this change.
+- **Trap vector selection.** In the [CVA6 M7a-4](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/CVA6.ja.md#L77-L88) reproducer, kirimasim 0.7.5 VM failed to settle at 2 ns when the inputs differed. Writing the mux output once per path allowed completion at 4 ns. `KL-RTL-056` targets this specific compatibility case.
+- **Interrupts and monitoring.** Controls reflect the timer rearming and PLIC threshold checks in [CVA6 M7a-6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/CVA6.ja.md#L122-L148), and the fault injections in [Ibex M6](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/docs/IBEX.ja.md#L96-L106). Only `d_response` detected the missing response at cycle 12. Only `d_idle` detected the duplicate at cycle 13. Each property covers a separate failure mode.
+
+### Static checks with kirima-lint
+
+All 18 configurations below completed analysis on 2027-01-01. We did not rerun upstream simulations. Mutations are temporary changes to test detection. Counts cover only the specified rules.
+
+| Inputs and conditions | Configurations | Findings |
+|---|---:|---|
+| CV-X-IF connections from [225eea1](https://github.com/kurochan001/kirimasim-riscv-soc/blob/225eea1c1558e71084f52b1acd7aa01dc530ca54/sim/cva6/core.svh#L7) and [49704d4](https://github.com/kurochan001/kirimasim-riscv-soc/blob/49704d4a52aa0a4586cee9a3ab94d76f23c6b903/sim/cva6/core.svh#L8-L10) with a minimal port declaration | 2 | One `KL-TB-029` before the fix and none afterwards. Separate slang warnings for open outputs are excluded |
+| Complete [vector_repro.sv](https://github.com/kurochan001/kirimasim-riscv-soc/blob/6156193a676473f1da41e8eac26a6f68a2cfa229/sim/cva6/vector_repro.sv) with and without `VECTOR_MUX` | 2 | One `KL-RTL-056` on line 20, none with the define |
+| Complete Ibex `soc_bus.sv` and `uart.sv`, plus the gated timer expression from CVA6 `config.svh` | 5 | Both originals clean. One `KL-RTL-055` each for Ibex `>`, Ibex `==` and CVA6 `>` |
+| Interrupt equations from `io_devices.svh` and `linux_devices.svh` | 5 | Both originals clean. Replacing `>` with `>=` produced one `KL-RTL-057` in each S-only mutation and two for the M and S mutation |
+| Four properties from `verification.svh` and the monitor exit from `soc_tb.sv` | 4 | Original clean. Removing either `d_response` or `d_idle` yielded one `KL-SVA-018` each. Retaining the assertions while removing `#1` gave one `KL-TB-030` |
+
+**Compatibility.** For the [same 2,040 files in 2,976 configurations](#suite-pitfalls), defaults and the existing `rtl-verification.toml` and `tb-verification.toml` profiles matched [`550f2d1`](https://github.com/kurochan001/kirima-lint/tree/550f2d1f820f55db6dee09197921dfa4fa202fce) on exit status, rule ID, line, severity and recorded `fingerprint`. Selecting all three new checks per profile produced no additional findings or exit status changes. Six configurations remained incomplete.
+
+**Reproduction.** The first command runs the five new suites. The next two reproduce the pinned trials. Skip cloning if the Git history is already available. Locations for extracted examples refer to the generated input.
+
+```sh
+ctest --test-dir build -R '^soc_' --output-on-failure
+git clone https://github.com/kurochan001/kirimasim-riscv-soc.git ../kirimasim-riscv-soc
+python3 tools/evaluate_soc.py --repo ../kirimasim-riscv-soc --binary build/kirima-lint
 ```

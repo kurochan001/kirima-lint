@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc" width="960" height="292" viewBox="0 0 960 292">
+  <title id="title">KL-RTL-056　選択結果を一度だけ書き込めるか</title>
+  <desc id="desc">既定＋上書き の場合は redirect = 1 → vector = base → vector = alt。if / else の場合は redirect = 1 → vector = alt → なし。base と alt が異なる例です。最終値が同じでも途中で書き込む回数が違います。</desc>
+  <style>text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif }</style>
+  <rect x="1" y="1" width="958" height="290" rx="12" fill="#fafcfe" stroke="#c8d5df"/>
+  <text x="26" y="40" text-anchor="start" fill="#173b5d" font-size="23" font-weight="600">選択結果を一度だけ書き込めるか</text>
+  <text x="930" y="40" text-anchor="end" fill="#173b5d" font-size="17" font-weight="600">KL-RTL-056</text>
+  <text x="301" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">選択条件</text>
+  <text x="551" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">最初の代入</text>
+  <text x="801" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">次の代入</text>
+  <text x="24" y="132" text-anchor="start" fill="#173b5d" font-size="18" font-weight="600">既定＋上書き</text>
+  <rect x="186" y="98" width="230" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="301" y="133" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">redirect = 1</text>
+  <rect x="436" y="98" width="230" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="551" y="133" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">vector = base</text>
+  <rect x="686" y="98" width="230" height="55" rx="8" fill="#fff1db"/>
+  <text x="801" y="133" text-anchor="middle" fill="#813f10" font-size="19" font-weight="600">vector = alt</text>
+  <text x="24" y="200" text-anchor="start" fill="#173b5d" font-size="18" font-weight="600">if / else</text>
+  <rect x="186" y="166" width="230" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="301" y="201" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">redirect = 1</text>
+  <rect x="436" y="166" width="230" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="551" y="201" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">vector = alt</text>
+  <rect x="686" y="166" width="230" height="55" rx="8" fill="#d9f4ea"/>
+  <text x="801" y="201" text-anchor="middle" fill="#135d51" font-size="19" font-weight="600">なし</text>
+  <text x="26" y="265" text-anchor="start" fill="#395878" font-size="16" font-weight="600">base と alt が異なる例です。最終値が同じでも途中で書き込む回数が違います。</text>
+</svg>

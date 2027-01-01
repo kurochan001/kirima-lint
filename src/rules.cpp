@@ -8,6 +8,7 @@
 #include "optional.h"
 #include "runtime_checks.h"
 #include "series_checks.h"
+#include "soc.h"
 #include "sva_formal.h"
 #include "template_checks.h"
 #include "unr.h"
@@ -252,6 +253,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectVerificationEdges(body, report, manager));
         if (report.opts.enabled("KL-TB-024"))
             addAdvice(inspectVerificationSetup(body, report, manager));
+        if (report.opts.enabled("KL-RTL-055") || report.opts.enabled("KL-RTL-057"))
+            addAdvice(inspectSocTimer(body, report));
+        if (report.opts.enabled("KL-RTL-056"))
+            addAdvice(inspectSocVector(body, report));
+        if (report.opts.enabled("KL-TB-029"))
+            addAdvice(inspectSocCvxif(symbol, report));
+        if (report.opts.enabled("KL-TB-030") || report.opts.enabled("KL-SVA-018"))
+            addAdvice(inspectSocMonitor(body, report));
         if (svaConstraints)
             addAdvice(inspectSvaConstraints(body, report));
         if (report.opts.enabled("KL-RTL-018"))

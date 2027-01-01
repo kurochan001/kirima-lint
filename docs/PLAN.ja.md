@@ -10,7 +10,7 @@ kirima-lint は合成用の Verilog / SystemVerilog RTL と検証用 SystemVeril
 
 ## 現在地と次の確認
 
-[全 143 規則](rules/guide/README.md#families)の内訳は既定 8 件、選択式 132 件、合成方針 3 件です。[設定例 22 件](CONFIG.ja.md#check-sets)と[掲載例の再現結果](EVALUATION.ja.md#guide-checks)を確認できます。
+[全 149 規則](rules/guide/README.md#families)の内訳は既定 8 件、選択式 138 件、合成方針 3 件です。[設定例 25 件](CONFIG.ja.md#check-sets)と[掲載例の再現結果](EVALUATION.ja.md#guide-checks)を確認できます。
 
 **次の RTL 検討項目**　[評価を完了した Issue #1](https://github.com/kurochan001/kirima-lint/issues/1) で見逃した 2 形式を [Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) で追跡しています。対象は[同一ブロックで別の値も更新するバス転送](rules/guide/KL-RTL-017.md)と[マスクを通した後の再収束](rules/guide/KL-RTL-020.md)です。検出範囲の拡張は未実装です。
 
@@ -134,7 +134,7 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 
 ## 4. 検査の対象と今後の候補
 
-この表には今後の拡張候補も含みます。現在の 143 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
+この表には今後の拡張候補も含みます。現在の 149 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
 
 [kirimasim-tests 由来の 11 規則](rules/README.ja.md#suite-pitfalls)は個別に選択できます。[RTL の設定例](../examples/rtl-pitfalls.toml)は配列代入と連結内の加算、[TB の設定例](../examples/tb-pitfalls.toml)はプロセス、配列の走査と集約、乱数制約、アサーション、カバレッジを対象とします。[修正前後の比較](EVALUATION.ja.md#suite-pitfalls)に加え、実案件で意図的な記述への指摘を確認してから、既定で有効にするか判断します。
 
@@ -155,6 +155,8 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 [RTL 2 件、TB 5 件、UVM 3 件](rules/README.ja.md#verification)を選択式で追加しました。[評価](EVALUATION.ja.md#verification)では加算器、幅変換、DMA などの修正前後を比較し、実際の UVM パッケージでも検出例と対照例を確認しました。
 
 [検証環境の動作漏れを調べる 6 規則](rules/README.ja.md#runtime)を追加しました。IEEE 1800-2023 の規定と自作の最小例から検出条件を決めています。[評価](EVALUATION.ja.md#runtime)では、実際の検証環境で確認できた規則と、回帰試験だけで確認した規則を分けました。
+
+[RISC-V SoC 由来の 6 規則](rules/README.ja.md#soc)を追加しました。[評価](EVALUATION.ja.md#soc)は CV-X-IF の修正前後、例外入口の単独再現例、割り込みの境界と故障注入用モニタの変異を区別しています。
 
 今後の規則候補を探すときは、[本体で解決済みの Bug](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) と修正時の回帰テストを照合します。シミュレータ側の不具合を切り分け、記述者が見直せる箇所について既存の slang と kirima-lint の診断を確認します。新しい候補には最小の検出例と、似ていても指摘しない対照例を用意します。
 
