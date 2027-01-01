@@ -33,7 +33,7 @@ void usage() {
   --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
-                           rtl: KL-RTL-004 through KL-RTL-063
+                           rtl: KL-RTL-004 through KL-RTL-063, KL-RTL-066 through KL-RTL-069
                                 KL-RTL-015 through KL-RTL-018 cover design quality
                                 CDC: KL-RTL-017 (multi-bit), KL-RTL-019 (single-source
                                 reconvergence), KL-RTL-020 (multi-source reconvergence)
@@ -50,7 +50,11 @@ void usage() {
                                 KL-RTL-058 through KL-RTL-062 check order numbers, partial loops,
                                 function inputs, always @* at time 0 and PREADY during reset
                                 KL-RTL-063 checks the alignment of narrow streams
-                           tb: KL-TB-004 through KL-TB-040, KL-UVM-001 through KL-UVM-024,
+                                KL-RTL-066 and KL-RTL-067 check stale reads and fill parameters
+                                KL-RTL-068 targets Icarus Verilog 13.0
+                                KL-RTL-069 targets Verilator 5.052 and 5.054
+                           tb: KL-TB-004 through KL-TB-040, KL-TB-047 through KL-TB-053,
+                               KL-UVM-001 through KL-UVM-024,
                                KL-RAND-003 through KL-RAND-006, KL-SVA-001 through KL-SVA-021,
                                KL-COV-001 through KL-COV-012, KL-AMS-001
                                KL-TB-019 and KL-TB-020 review test inputs and termination
@@ -71,6 +75,10 @@ void usage() {
                                KL-TB-038 through KL-TB-040 check wait fork, constructors, clocking
                                KL-RAND-006 finds hidden random variables
                                KL-SVA-021 finds sequences that stay pending
+                               KL-TB-047 through KL-TB-049 check termination, lost events and drives
+                               KL-TB-050 targets Icarus Verilog 13.0
+                               KL-TB-051 targets Verilator 5.052 and 5.054
+                               KL-TB-052 and KL-TB-053 check program exit and ignored casts
                                KL-UVM-022 through KL-UVM-024 review test exclusions, queues and arbitration
                                KL-SVA-013 through KL-SVA-016 review sampling and assumptions
                                KL-COV-009 and KL-COV-010 review embedded covergroups
@@ -331,7 +339,7 @@ void parse(Options &o, const Strings &args) {
             "KL-RTL-046", "KL-RTL-047", "KL-RTL-048", "KL-RTL-049", "KL-RTL-050", "KL-RTL-051",
             "KL-RTL-052", "KL-RTL-053", "KL-RTL-054", "KL-RTL-055", "KL-RTL-056", "KL-RTL-057",
             "KL-RTL-058", "KL-RTL-059", "KL-RTL-060", "KL-RTL-061", "KL-RTL-062",
-            "KL-RTL-063"};
+            "KL-RTL-063", "KL-RTL-066", "KL-RTL-067", "KL-RTL-068", "KL-RTL-069"};
         static const std::set<std::string> tb = {
             "KL-TB-004",  "KL-TB-005",  "KL-TB-006",  "KL-TB-007",   "KL-TB-008",   "KL-TB-009",
             "KL-UVM-001", "KL-UVM-002", "KL-UVM-003", "KL-SVA-001",  "KL-SVA-002",  "KL-COV-001",
@@ -349,7 +357,9 @@ void parse(Options &o, const Strings &args) {
             "KL-TB-028",  "KL-SVA-017", "KL-COV-011", "KL-TB-029",   "KL-TB-030",   "KL-SVA-018",
             "KL-TB-031",  "KL-TB-032",  "KL-COV-012", "KL-SVA-019",  "KL-SVA-020",
             "KL-TB-033",  "KL-TB-034",  "KL-TB-035",  "KL-TB-036",   "KL-TB-037",   "KL-TB-038",
-            "KL-TB-039",  "KL-TB-040",  "KL-RAND-006", "KL-SVA-021"};
+            "KL-TB-039",  "KL-TB-040",  "KL-RAND-006", "KL-SVA-021",
+            "KL-TB-047",  "KL-TB-048",  "KL-TB-049",  "KL-TB-050",   "KL-TB-051",   "KL-TB-052",
+            "KL-TB-053"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

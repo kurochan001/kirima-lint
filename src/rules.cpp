@@ -11,6 +11,7 @@
 #include "semantics.h"
 #include "series_checks.h"
 #include "soc.h"
+#include "suite_checks.h"
 #include "sva_formal.h"
 #include "template_checks.h"
 #include "unr.h"
@@ -206,6 +207,14 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         root.visit(*this);
         if (report.opts.enabled("KL-COV-011"))
             addAdvice(inspectSampling(root, report));
+        if (report.opts.enabled("KL-TB-047"))
+            addAdvice(inspectEndlessRun(root, ctx));
+        if (report.opts.enabled("KL-RTL-068"))
+            addAdvice(inspectIcarusRtl(root, report));
+        if (report.opts.enabled("KL-TB-050"))
+            addAdvice(inspectIcarusTb(root, report));
+        if (report.opts.enabled("KL-RTL-069") || report.opts.enabled("KL-TB-051"))
+            addAdvice(inspectVerilatorForms(root, report));
     }
 
     void handle(const InstanceSymbol &symbol) {
@@ -253,6 +262,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectBridgeNames(body, report));
         if (report.opts.enabled("KL-TB-035"))
             addAdvice(inspectNetReads(body, report));
+        if (report.opts.enabled("KL-TB-048"))
+            addAdvice(inspectHiddenChanges(body, report));
+        if (report.opts.enabled("KL-TB-052"))
+            addAdvice(inspectProgramForks(body, report));
         if (report.opts.enabled("KL-RTL-053") || report.opts.enabled("KL-RTL-054"))
             addAdvice(inspectVerificationArith(body, report, manager));
         if (report.opts.enabled("KL-TB-021") || report.opts.enabled("KL-TB-023"))
@@ -374,6 +387,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectReadback(block, report));
         if (report.opts.enabled("KL-COV-003"))
             addAdvice(inspectMeasurement(block, report, instance));
+        if (report.opts.enabled("KL-RTL-066"))
+            addAdvice(inspectStaleReads(block, report));
         if (report.opts.enabled("KL-RTL-027"))
             addAdvice(inspectSensitivity(block, report));
         if (!report.opts.optionalChecks.empty())
@@ -633,6 +648,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const ConversionExpression &expr) {
         if (report.opts.enabled("KL-RTL-063"))
             addAdvice(inspectStreamPadding(expr, report));
+        if (report.opts.enabled("KL-RTL-067"))
+            addAdvice(inspectFillParameter(expr, report));
         if (report.opts.enabled("KL-TB-014"))
             addAdvice(inspectTimeCast(expr, report));
         if (expr.type->isIntegral()) {
@@ -814,6 +831,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectWaitFork(body, report));
         if (report.opts.enabled("KL-TB-040"))
             addAdvice(inspectClockvarReads(body, report));
+        if (report.opts.enabled("KL-TB-049"))
+            addAdvice(inspectDriveReads(body, scope, report));
+        if (report.opts.enabled("KL-TB-053"))
+            addAdvice(inspectIgnoredCasts(body, report));
         if (report.opts.enabled("KL-TB-027"))
             addAdvice(inspectDisableFork(body, report));
         if (report.opts.enabled("KL-TB-028"))
