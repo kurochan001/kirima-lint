@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 181 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 188 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 181 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 188 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 170 checks can be selected individually, 64 for RTL and 106 for TB. See the [33 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 177 checks can be selected individually, 64 for RTL and 113 for TB. See the [34 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -50,6 +50,7 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [Initialization, ordering, delays, constraints and pending responses](#semantics) | `KL-TB-033`–`040`, `KL-RAND-006`, `KL-SVA-021` | [TB](../../examples/tb-semantics.toml) |
 | [Later assignments, untyped parameters and tool differences](#suite-findings) | `KL-RTL-066`–`069` | [RTL](../../examples/rtl-suite.toml) |
 | [Termination, missed events, synchronous drives, casts and tool differences](#suite-findings) | `KL-TB-047`–`053` | [TB](../../examples/tb-suite.toml) |
+| [UVM library behavior from kirimasim-uvm-tests](#uvm-suite) | `KL-TB-054`, `KL-UVM-025`–`030` | TB with `--check` or the [seven-check configuration](../../examples/tb-uvm-suite.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -708,6 +709,26 @@ These checks build on mistakes fixed in [kirimasim-tests](https://github.com/kur
 | [`KL-TB-053`](guide/KL-TB-053.md) | `void'($cast(…))` discards the result that reports a failure. Excludes destinations compared with `null` in the same process. | 6.24.2, 8.16. [#47](https://github.com/kurochan001/kirimasim-tests/issues/47) |
 
 The four rules named after a tool cover only the measured forms and releases. The CLI does not detect the simulator, so select the rules for the tools that you use. To review a single form in a large design, filter by `evidence.form` in the JSON report.
+
+<a name="uvm-suite"></a>
+
+## UVM library behavior found by kirimasim-uvm-tests
+
+[Evaluation and reproduction](../EVALUATION.md#uvm-suite) · [Seven-check configuration](../../examples/tb-uvm-suite.toml)
+
+[kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) derives its expected results from IEEE 1800.2-2020 and runs them with several UVM libraries. These checks come from the differences it found. All are opt-in. Select one with `--profile tb --check KL-UVM-026`. `KL-TB-054` is a warning because the code is outside the grammar of [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/). The six `KL-UVM` checks are advice: the code is legal, but Accellera UVM 2020.3.2 does not behave as the clause of [IEEE 1800.2-2020](https://standards.ieee.org/ieee/1800.2/7567/) states.
+
+| Guide (Japanese) | What to review | Clauses |
+|---|---|---|
+| [`KL-TB-054`](guide/KL-TB-054.md) | A property or structure member is selected from a parenthesized expression, such as `(this.r).owner`. Excludes method calls such as `(x).get()`. Also inspects library code, so a macro expanded inside `uvm_pkg` is reported as external with `--external-dir`. | 1800-2023 A.8.4, A.8.5 |
+| [`KL-UVM-025`](guide/KL-UVM-025.md) | A class outside `uvm_pkg` declares a method with the same name as a non-virtual method of a base class in `uvm_pkg`. A call through a base handle still runs the library method. Excludes static, local, built-in and constructor methods, and methods that a macro declares. | C.2.4.4.7, C.2.4.4.8, 5.5.2.9, 5.5.2.10 |
+| [`KL-UVM-026`](guide/KL-UVM-026.md) | `reset_report_handler()` follows a severity-and-ID override, action or verbosity setting on the same object in the same statement list. Accellera 2020.3.2 keeps those settings. Stops tracking an object that is assigned between the calls. | 6.3.7, 6.3.8.3 |
+| [`KL-UVM-027`](guide/KL-UVM-027.md) | An override of `uvm_component::end_of_elaboration_phase` calls `uvm_report_error`, directly or through a method of the same object. Accellera 2020.3.2 counts errors when the phase starts, so the run continues. Excludes `super` calls and branches that are constant false. | F.7.3.6 |
+| [`KL-UVM-028`](guide/KL-UVM-028.md) | A class overrides `uvm_reg_cbs::encode` or `decode`. Accellera 2020.3.2 passes each callback a copy and discards the result. | 18.11.2.7, 18.11.2.8 |
+| [`KL-UVM-029`](guide/KL-UVM-029.md) | Code refers to `THRIFTY` or `NEARBY` of `uvm_mem_mam`. The default allocation policy of Accellera 2020.3.2 does not read `mode` or `locality`. | 18.12.2.1, 18.12.2.2 |
+| [`KL-UVM-030`](guide/KL-UVM-030.md) | A class overrides `uvm_run_test_callback::pre_abort`. Accellera 2020.3.2 calls it before the `pre_abort` methods of the components. | F.7.3.2 |
+
+Only `KL-UVM-025` reads the library being analyzed. It is silent when that library declares the method virtual. The other five KL-UVM checks report the same code with any library, because the behavior they describe is not visible in declarations. Their findings describe the library, not a defect in the user code. If the library in use follows the clause, or the code does not depend on the difference, record a waiver. The KL-UVM checks skip code inside `uvm_pkg`.
 
 <a name="experiments"></a>
 

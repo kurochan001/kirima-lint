@@ -13,15 +13,15 @@
 | `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 166） | すべて指摘なし | 100 / 100 合格 |
 | `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 166） | すべて指摘なし | 100 / 100 合格 |
 
-両構成で延べ 724 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+両構成で延べ 724 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。[kirimasim-uvm-tests の評価](#uvm-suite)の 7 規則は後から追加したため、この測定に含みません。掲載例はガイド用テストで確認しています。
 
 macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 621 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-### 追加 131 規則の評価資料
+### 追加 138 規則の評価資料
 
-最初の 50 規則に加えた 14 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+最初の 50 規則に加えた 15 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 131 規則の掲載例を対象にした 14 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+[ビルド](../README.ja.md#ビルドと実行)後、追加 138 規則の掲載例を対象にした 15 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -43,6 +43,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [LSI 検証手引きの不具合とツールの違い](#handbook) | 10 | [検出条件](rules/README.ja.md#handbook) |
 | [言語仕様で決まる値と実行順](#semantics) | 11 | [検出条件](rules/README.ja.md#semantics) |
 | [修正履歴とツールの差](#suite-findings) | 11 | [検出条件](rules/README.ja.md#suite-findings) |
+| [kirimasim-uvm-tests で見つかった UVM の動作](#uvm-suite) | 7 | [検出条件](rules/README.ja.md#uvm-suite) |
 
 <a name="earlier-trials"></a>
 
@@ -842,4 +843,50 @@ Icarus Verilog と Verilator の形は、それぞれ別の最小例でも確か
 
 ```sh
 ctest --test-dir build -R '^suite_' --output-on-failure
+```
+
+<a name="uvm-suite"></a>
+
+## kirimasim-uvm-tests から得た 7 規則
+
+[検出条件と図解](rules/README.ja.md#uvm-suite) · [設定例](../examples/tb-uvm-suite.toml) · [評価スクリプト](../tools/evaluate_uvm.py)
+
+**根拠**　検出条件は IEEE 1800-2023、IEEE 1800.2-2020、Apache-2.0 で公開された [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) のソースと、自作の最小例から決めました。調べる箇所は [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) の結果から選びました。その[公開結果](https://github.com/kurochan001/kirimasim-uvm-tests/actions/runs/53046942322)は参考情報です。2026-12-31 の kirimasim 0.7.5 による実行で、Accellera UVM 2020.3.2 と [Kirima UVM v2020.3.2-1](https://github.com/kurochan001/kirima-uvm/tree/7260efe885abf9a58dcc9ae7b0da41b5ad2b9734) の fix モードの結果を含みます。この評価ではシミュレーションを実行していません。
+
+**静的解析**　2027-01-02 に macOS arm64 で、[`3852513`](https://github.com/kurochan001/kirima-lint/tree/3852513cd10271a176a243fc8ed1316489c43767) に 7 規則を加えた版を使いました。[`801e229`](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) のスイートにある 2,829 個のテストファイルすべてを、ライブラリごとに解析しました。Release ビルド、`KL_WITH_TIDY=ON`、slang `9ab65473` です。Kirima UVM の 2 版は、fix モードとして `KIRIMA_UVM_FIX_ALL` を定義しました。
+
+| ライブラリ | 完了 | 未完了（展開での失敗を期待） | 未完了（その他） |
+|---|---:|---:|---:|
+| Accellera 2020.3.2 | 2,647 | 99 | 83 |
+| [Kirima v2020.3.2-1](https://github.com/kurochan001/kirima-uvm/tree/7260efe885abf9a58dcc9ae7b0da41b5ad2b9734) の fix モード | 2,703 | 100 | 26 |
+| [Kirima v2020.3.2-2](https://github.com/kurochan001/kirima-uvm/tree/ea64f614826a57aedfca7a62e0f690b1ccb32e29) の fix モード | 2,703 | 100 | 26 |
+
+slang のエラーがあるファイルを未完了としました。異常系のテストには、virtual クラスの生成や抽象クラスの継承を意図して書いたものがあります。その他の多くは、ライブラリが宣言していないメンバーを使うテストです。
+
+箇所は重複を除いて数えました。箇所を含むテストと、箇所を含む補助ファイルを読み込むテストを数えています。最後の列は、それらのテストの公開結果です。左が Accellera で不合格・fix モードで合格、右が両方で合格の件数です。
+
+| 規則 | Accellera の箇所 | v2020.3.2-1 / -2 の箇所 | Accellera のテスト | 公開結果 |
+|---|---:|---:|---:|---:|
+| [`KL-TB-054`](rules/guide/KL-TB-054.md) | 0 | 外部 8 / 0 | 0 | – |
+| [`KL-UVM-025`](rules/guide/KL-UVM-025.md) | 8 | 6 / 6 | 4 | 2 / 2 |
+| [`KL-UVM-026`](rules/guide/KL-UVM-026.md) | 3 | 3 / 3 | 3 | 3 / 0 |
+| [`KL-UVM-027`](rules/guide/KL-UVM-027.md) | 1 | 1 / 1 | 1 | 1 / 0 |
+| [`KL-UVM-028`](rules/guide/KL-UVM-028.md) | 16 | 16 / 16 | 4 | 4 / 0 |
+| [`KL-UVM-029`](rules/guide/KL-UVM-029.md) | 24 | 24 / 24 | 15 | 8 / 7 |
+| [`KL-UVM-030`](rules/guide/KL-UVM-030.md) | 1 | 1 / 1 | 1 | 1 / 0 |
+
+- 箇所を含む 28 テストのうち 19 件は、Accellera で不合格、fix モードで合格です。残る 9 件は両方で合格でした。指摘した記述を使いますが、違いには依存しません。たとえば `test_mam_cfg_modes_forward_89.sv` は、`mode` の値が保持されることを調べ、割り当てへの効果は調べません。規則は記述を指摘するため、これらの指摘は想定どおりです。
+- `KL-UVM-025` は、`uvm_port_base` の派生クラスにある `get_connected_to` と `get_provided_to` を、3 ライブラリすべてで指摘しました。IEEE 1800.2-2020 5.5.2.9、5.5.2.10 はこれらを `pure virtual` と宣言していますが、3 ライブラリとも virtual ではありません。`uvm_resource_pool` の 2 箇所は、該当メソッドを fix モードで virtual と宣言する Kirima UVM では出ません。
+- `KL-TB-054` は、スイート自身の記述には指摘がありません。Kirima v2020.3.2-1 の fix モードでは、`KIRIMA_UVM_*` マクロを展開した外部の 8 箇所を指摘しました。`uvm_vreg.svh` の書き込み 4 箇所、`uvm_mem_mam.svh` の読み出し 1 箇所、`uvm_reg_adapter.svh` の読み出し 3 箇所です。Accellera と v2020.3.2-2 では指摘がありません。
+- 初版の `KL-UVM-025` は、`uvm_sequence_library_utils` マクロが宣言するメソッド 21 箇所も指摘していました。初版の `KL-UVM-027` は、補助メソッドでエラーを報告するスイートのテストを見逃していました。どちらもこの測定の前に直し、回帰試験に加えました。
+
+**既存の検査への影響**　同じスクリプトの [UVM 呼び出し](#uvm-contracts)と [Kirima UVM](#kirima-uvm) の評価で、[`3852513`](https://github.com/kurochan001/kirima-lint/tree/3852513cd10271a176a243fc8ed1316489c43767) と比べました。どちらも JSON の出力が一致しました。前者は 2 ライブラリで 293 ファイル、後者は 2 ライブラリでスイートの 311 ファイルと対照例 97 ファイルです。CTest は 102 スイートすべて合格しました。
+
+**未測定の点**　`KL_WITH_TIDY=OFF`、ASan、UBSan の構成と Linux では再実行していません。スイート以外の案件での誤検出率は、7 規則とも未測定です。[冒頭の掲載例の結果](#guide-checks)は 2027-01-01 の測定で、この 7 規則を含みません。7 規則の掲載例は、下のガイド用テストで確認しています。
+
+**再現手順**　ビルド後、2 スイートを実行します。2 行目は、3 ライブラリを含むスイートのローカルクローンを使い、2 分ほどかかります。
+
+```sh
+ctest --test-dir build -R '^uvm_suite' --output-on-failure
+python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --suite-checks --jobs 8
 ```

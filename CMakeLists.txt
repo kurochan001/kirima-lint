@@ -105,7 +105,7 @@ if(BUILD_TESTING)
                            semantics_rtl semantics_static semantics_time semantics_class
                            semantics_sva semantics_guides
                            suite_rtl suite_run suite_tools suite_guides
-                           uvm_suite)
+                           uvm_suite uvm_suite_guides)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)

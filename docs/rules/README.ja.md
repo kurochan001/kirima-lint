@@ -4,15 +4,15 @@
 
 [オープンソースツールと認められた用途](../OPEN_SOURCE_TOOLS.ja.md)
 
-[全 181 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 188 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 181 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 188 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 170 件のうち、64 件は RTL、106 件は TB に適用します。[設定例 33 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 177 件のうち、64 件は RTL、113 件は TB に適用します。[設定例 34 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -50,6 +50,7 @@
 | [初期化・更新順・遅延・制約・応答待ち](#semantics) | `KL-TB-033`〜`040`、`KL-RAND-006`、`KL-SVA-021` | [TB 用](../../examples/tb-semantics.toml) |
 | [後にある代入、型のないパラメーター、ツールの差](#suite-findings) | `KL-RTL-066`〜`069` | [RTL 用](../../examples/rtl-suite.toml) |
 | [終了、見逃し、同期駆動、型変換、ツールの差](#suite-findings) | `KL-TB-047`〜`053` | [TB 用](../../examples/tb-suite.toml) |
+| [kirimasim-uvm-tests で見つかった UVM の動作](#uvm-suite) | `KL-TB-054`、`KL-UVM-025`〜`030` | TB の `--check` または [7 規則の設定](../../examples/tb-uvm-suite.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -708,6 +709,26 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-TB-053`](guide/KL-TB-053.md) | `void'($cast(…))` で失敗を示す戻り値を捨てています。同じ処理で代入先を `null` と比べる場合は除きます。 | 6.24.2、8.16。[#47](https://github.com/kurochan001/kirimasim-tests/issues/47) |
 
 ツールの名前が付いた 4 規則は、実測した形と版に限った助言です。CLI はシミュレータの種類や版を判別しないので、使うツールの規則だけを選んでください。大きな設計で一つの形だけを調べる場合は、JSON の `evidence.form` で絞り込めます。
+
+<a name="uvm-suite"></a>
+
+## kirimasim-uvm-tests で見つかった UVM ライブラリの動作
+
+[評価と再現手順](../EVALUATION.ja.md#uvm-suite) · [7 規則の設定](../../examples/tb-uvm-suite.toml)
+
+[kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) は IEEE 1800.2-2020 から期待値を導き、複数の UVM ライブラリで実行しています。ここに挙げる規則は、その結果で分かった違いに基づきます。すべて選択式です。1 件ずつ調べるには `--profile tb --check KL-UVM-026` のように指定します。`KL-TB-054` は [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) の文法にない記述なので警告です。6 件の `KL-UVM` は助言です。記述は正しいものの、Accellera UVM 2020.3.2 が [IEEE 1800.2-2020](https://standards.ieee.org/ieee/1800.2/7567/) の節のとおりに動きません。
+
+| 図解 | 確認する記述 | 根拠 |
+|---|---|---|
+| [`KL-TB-054`](guide/KL-TB-054.md) | `(this.r).owner` のように、括弧で囲んだ式からプロパティや構造体のメンバーを選びます。`(x).get()` のようなメソッド呼び出しは除きます。ライブラリ内の記述も調べるため、`uvm_pkg` 内で展開したマクロは `--external-dir` で外部として区別できます。 | 1800-2023 A.8.4、A.8.5 |
+| [`KL-UVM-025`](guide/KL-UVM-025.md) | `uvm_pkg` 外のクラスが、`uvm_pkg` 内の基底クラスにある virtual でないメソッドと同じ名前のメソッドを宣言します。基底クラスのハンドルから呼ぶと、ライブラリのメソッドが実行されます。static、local、組み込みメソッド、コンストラクタ、マクロが宣言するメソッドは除きます。 | C.2.4.4.7、C.2.4.4.8、5.5.2.9、5.5.2.10 |
+| [`KL-UVM-026`](guide/KL-UVM-026.md) | 同じ文の並びで、重大度と ID ごとの上書き・動作・詳細度を設定した後に、同じオブジェクトの `reset_report_handler()` を呼びます。Accellera 2020.3.2 はこれらの設定を保持します。途中で代入したオブジェクトは追跡をやめます。 | 6.3.7、6.3.8.3 |
+| [`KL-UVM-027`](guide/KL-UVM-027.md) | `uvm_component::end_of_elaboration_phase` の上書きで、直接または同じオブジェクトのメソッドを通じて `uvm_report_error` を呼びます。Accellera 2020.3.2 はフェーズの開始時にエラー数を数えるため、実行が続きます。`super` の呼び出しと、定数で無効と分かる分岐は除きます。 | F.7.3.6 |
+| [`KL-UVM-028`](guide/KL-UVM-028.md) | `uvm_reg_cbs::encode` または `decode` を上書きします。Accellera 2020.3.2 は各コールバックにコピーを渡し、結果を捨てます。 | 18.11.2.7、18.11.2.8 |
+| [`KL-UVM-029`](guide/KL-UVM-029.md) | `uvm_mem_mam` の `THRIFTY` または `NEARBY` を参照します。Accellera 2020.3.2 の既定の割り当てポリシーは `mode` と `locality` を読みません。 | 18.12.2.1、18.12.2.2 |
+| [`KL-UVM-030`](guide/KL-UVM-030.md) | `uvm_run_test_callback::pre_abort` を上書きします。Accellera 2020.3.2 は、コンポーネントの `pre_abort` より先にこれを呼びます。 | F.7.3.2 |
+
+解析するライブラリを読むのは `KL-UVM-025` だけです。そのライブラリがメソッドを virtual と宣言していれば指摘しません。残る 5 件は、宣言から動作が分からないため、どのライブラリでも同じ記述を指摘します。指摘はライブラリの動作を示すもので、利用者の記述の誤りではありません。使うライブラリが節のとおりに動く場合や、記述がその違いに依存しない場合は、waiver に記録してください。KL-UVM の 6 件は `uvm_pkg` 内の記述を調べません。
 
 <a name="experiments"></a>
 

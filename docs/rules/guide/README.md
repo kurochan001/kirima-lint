@@ -4,7 +4,7 @@
 
 診断に出た **`KL-` で始まる ID** をこのページで検索し、表から開いてください。各ページでは、短い診断文の背景を、**値の変化を追う図、再現用コード、設計意図ごとの判断表**で説明します。ページ名は ID と同じです。たとえば `KL-RTL-019` の解説は [KL-RTL-019.md](KL-RTL-019.md) です。
 
-[分野別の内訳](#families) · [全 181 規則](#by-id) · [例の実行と読み方](#how-to) · [検証した版](#verification)
+[分野別の内訳](#families) · [全 188 規則](#by-id) · [例の実行と読み方](#how-to) · [検証した版](#verification)
 
 ## 症状から探す
 
@@ -56,6 +56,8 @@
 | 出力が X でも、構成を変えても合格する | [上限の判定](KL-TB-031.md) · [期待値の幅](KL-TB-032.md) |
 | アサーションの結果がツールによって違う | [Verilator のシーケンス](KL-SVA-019.md) · [Yosys の階層参照](KL-SVA-020.md) |
 | 演算やテストベンチの結果がツールによって違う | Icarus Verilog の [RTL](KL-RTL-068.md) と[テストベンチ](KL-TB-050.md) · Verilator の [RTL](KL-RTL-069.md) と[テストベンチ](KL-TB-051.md) |
+| 別のツールで構文エラーになる | [括弧で囲んだ式のメンバー](KL-TB-054.md) |
+| UVM ライブラリを替えると動作が変わる | [virtual でないメソッド](KL-UVM-025.md) · [リセット後の設定](KL-UVM-026.md) · [展開後のエラー](KL-UVM-027.md) · [encode と decode](KL-UVM-028.md) · [MAM の割り当て](KL-UVM-029.md) · [pre_abort の順序](KL-UVM-030.md) |
 
 <a name="families"></a>
 
@@ -65,9 +67,9 @@
 |---|---:|---|---|
 | [RTL](#rtl) | 67 | `KL-RTL-001`〜`003` | `004`〜`063`、`066`〜`069` |
 | [合成方針](#synth) | 3 | — | `KL-SYNTH-001`〜`003` を `--synthesis portable` で一括指定 |
-| [テストベンチ](#tb) | 47 | `KL-TB-001`〜`003` | `004`〜`040`、`047`〜`053`。`008` は [ファイル順の指定](KL-TB-008.md)が必要 |
+| [テストベンチ](#tb) | 48 | `KL-TB-001`〜`003` | `004`〜`040`、`047`〜`054`。`008` は [ファイル順の指定](KL-TB-008.md)が必要 |
 | [乱数生成と制約](#rand) | 6 | `KL-RAND-001`〜`002` | `003`〜`006` |
-| [UVM](#uvm) | 24 | — | `KL-UVM-001`〜`024` |
+| [UVM](#uvm) | 30 | — | `KL-UVM-001`〜`030` |
 | [SVA](#sva) | 21 | — | `KL-SVA-001`〜`021` |
 | [カバレッジ](#cov) | 12 | — | `KL-COV-001`〜`012` |
 | [AMS 接続](#ams) | 1 | — | `KL-AMS-001` |
@@ -78,7 +80,7 @@ RTL と合成方針は `--profile rtl`、それ以外は `--profile tb` を使�
 
 <a name="by-id"></a>
 
-## 全 181 規則
+## 全 188 規則
 
 [RTL の既定検査](#rtl) · [組み合わせ回路・型・ビット配置](#types) · [クロック・リセット・接続](#clocks) · [CDC と同期化経路](#cdc) · [更新順・条件・添字](#updates) · [コードカバレッジの未達](#unr) · [アドレス・状態更新・バス制御](#ddr-rtl) · [DMA 転送・レジスタ・連続代入](#template-rtl) · [合成方針](#synth) · [テストベンチ](#tb) · [時刻・判定式・入出力・配列とプロセスの操作](#ddr-tb) · [乱数生成と制約](#rand) · [UVM](#uvm) · [アサーション（SVA）](#sva) · [機能カバレッジと測定条件](#cov) · [AMS 接続](#ams)
 
@@ -296,6 +298,7 @@ RTL と合成方針は `--profile rtl`、それ以外は `--profile tb` を使�
 | [KL-TB-051](KL-TB-051.md) | **Verilator が誤計算するテストベンチの形**<br>失敗時のまとめが実際に表示されるか | `--check` | 助言 |
 | [KL-TB-052](KL-TB-052.md) | **program の終了と同時に消える join_none**<br>起動した処理の完了を待っているか | `--check` | 助言 |
 | [KL-TB-053](KL-TB-053.md) | **捨てられた $cast の失敗**<br>変換できなかったときに気付けるか | `--check` | 助言 |
+| [KL-TB-054](KL-TB-054.md) | **括弧で囲んだ式からのメンバー選択**<br>ほかのツールでも受け付ける文法か | `--check` | 警告 |
 
 <a name="rand"></a>
 
@@ -342,6 +345,12 @@ RTL と合成方針は `--profile rtl`、それ以外は `--profile tb` を使�
 | [KL-UVM-022](KL-UVM-022.md) | **レジスタ試験の一括除外**<br>必要な組込み試験まで外していないか | `--check` | 助言 |
 | [KL-UVM-023](KL-UVM-023.md) | **期待値の照合を残して終了するテスト**<br>最後に投入した期待値まで照合したか | `--check` | 助言 |
 | [KL-UVM-024](KL-UVM-024.md) | **FIFO 仲裁で効かないシーケンス優先度**<br>待ち行列の選択に優先度が反映されるか | `--check` | 助言 |
+| [KL-UVM-025](KL-UVM-025.md) | **virtual でないライブラリのメソッドを隠す定義**<br>基底クラスのハンドルから呼んでも届くか | `--check` | 助言 |
+| [KL-UVM-026](KL-UVM-026.md) | **重大度と ID ごとの設定の後のリセット**<br>リセットで前の設定が消えるか | `--check` | 助言 |
+| [KL-UVM-027](KL-UVM-027.md) | **end_of_elaboration_phase で報告するエラー**<br>エラーを報告した後で実行が止まるか | `--check` | 助言 |
+| [KL-UVM-028](KL-UVM-028.md) | **uvm_reg_cbs の encode と decode の上書き**<br>変換した値がバックドアに届くか | `--check` | 助言 |
+| [KL-UVM-029](KL-UVM-029.md) | **使われない MAM の割り当て設定**<br>THRIFTY と NEARBY が割り当てに効くか | `--check` | 助言 |
+| [KL-UVM-030](KL-UVM-030.md) | **コンポーネントより先に呼ばれる pre_abort コールバック**<br>後始末の後の状態を読めるか | `--check` | 助言 |
 
 <a name="sva"></a>
 
@@ -420,6 +429,7 @@ RTL と合成方針は `--profile rtl`、それ以外は `--profile tb` を使�
 
 - [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) の節番号は SystemVerilog の言語上の背景です。設計上の推奨や検出範囲は kirima-lint 独自の判断です。UVM のメソッド名は [Accellera UVM 2020.3.2](https://www.accellera.org/downloads/standards/uvm) を参照しています。
 - [LSI 検証手引きでの評価](../../EVALUATION.ja.md#handbook)では、修正前後のソースで確かめた規則と、Verilator、Yosys の実測結果を掲載しています。
+- [kirimasim-uvm-tests から得た規則の評価](../../EVALUATION.ja.md#uvm-suite)では、KL-TB-054、KL-UVM-025〜030 を 3 種類の UVM ライブラリで解析した結果と未測定の点を説明します。
 - [修正履歴とツールの差の評価](../../EVALUATION.ja.md#suite-findings)では KL-RTL-066〜069、KL-TB-047〜053 の修正前後の比較、変異、各ツールでの実行結果を説明します。
 - [言語仕様で決まる値と実行順の評価](../../EVALUATION.ja.md#semantics)では KL-RTL-063、KL-TB-033〜040、KL-RAND-006、KL-SVA-021 の測定範囲と未確認の点を説明します。
 - [RISC-V SoC での評価](../../EVALUATION.ja.md#soc)では、CVA6 の修正前後と Ibex の故障注入を基にした検出条件を確認できます。
@@ -433,5 +443,5 @@ RTL と合成方針は `--profile rtl`、それ以外は `--profile tb` を使�
 - [SVA の実測例](../../EVALUATION.ja.md#sva-formal)には、到達不能のうち静的に分かる範囲と KL-SVA-012 の対象版を記載しました。
 - [kirimasim-tests の比較](../../EVALUATION.ja.md#suite-pitfalls)では配列、桁上がり、乱数制約など 11 規則の検出例と対照例を確認できます。
 - [UVM の実測例](../../EVALUATION.ja.md#uvm-contracts)と [IEEE 1800.2-2020](https://www.accellera.org/downloads/standards/uvm) を KL-UVM-004〜009 の検出条件に使いました。
-- 2027-01-02 に [固定版 slang](https://github.com/kurochan001/slang/tree/9ab65473c609d8795d266ed3d085b7756dca42c5) で全 181 規則の掲載例を個別に静的解析しました。検出例は各 1 件、差分を適用した対照例は全件で指摘なしでした。[検証条件と内訳](../../EVALUATION.ja.md#guide-checks)を参照してください。図中の時刻や信号値は説明用の例です。回路の物理特性、実行時の到達性、合成結果は検証していません。
+- 2027-01-02 に [固定版 slang](https://github.com/kurochan001/slang/tree/9ab65473c609d8795d266ed3d085b7756dca42c5) で全 181 規則の掲載例を個別に静的解析しました。検出例は各 1 件、差分を適用した対照例は全件で指摘なしでした。その後に追加した 7 規則の掲載例は、[ガイド用テスト](../../../tests/test_uvm_suite_guides.py)で同じ条件を確認しています。[検証条件と内訳](../../EVALUATION.ja.md#guide-checks)を参照してください。図中の時刻や信号値は説明用の例です。回路の物理特性、実行時の到達性、合成結果は検証していません。
 - 同じファイルに複数の例をまとめるとモジュール名やパッケージ名が衝突します。各例を独立に試し、任意検査は必要な ID ごとに `--check` を指定します。`mixed` の分類は[設定ガイド](../../CONFIG.ja.md)を参照してください。
