@@ -10,7 +10,7 @@ kirima-lint は合成用の Verilog / SystemVerilog RTL と検証用 SystemVeril
 
 ## 現在地と次の確認
 
-[全 188 規則](rules/guide/README.md#families)の内訳は既定 8 件、選択式 177 件、合成方針 3 件です。[設定例 34 件](CONFIG.ja.md#check-sets)と[掲載例の再現結果](EVALUATION.ja.md#guide-checks)を確認できます。
+[全 203 規則](rules/guide/README.md#families)の内訳は既定 8 件、選択式 192 件、合成方針 3 件です。[設定例 36 件](CONFIG.ja.md#check-sets)と[掲載例の再現結果](EVALUATION.ja.md#guide-checks)を確認できます。
 
 **RTL の検出範囲の拡張**　[Issue #1 の評価](https://github.com/kurochan001/kirima-lint/issues/1)で見逃した 2 形式に [Issue #2](https://github.com/kurochan001/kirima-lint/issues/2) で対応しました。[同一ブロックで別の値も更新するバス転送](rules/guide/KL-RTL-017.md)と、[片側にマスクを通した後の再収束](rules/guide/KL-RTL-020.md)を検出します。両側にマスクがある合流や条件付きの取り込みは対象外です。
 
@@ -134,7 +134,7 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 
 ## 4. 検査の対象と今後の候補
 
-この表には今後の拡張候補も含みます。現在の 188 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
+この表には今後の拡張候補も含みます。現在の 203 規則と有効化の方法は[規則一覧](rules/README.ja.md#rule-index)、事例ごとの検出条件と対照例は[29 項目の検査状況](PITFALLS.ja.md)を参照してください。
 
 [kirimasim-tests 由来の 11 規則](rules/README.ja.md#suite-pitfalls)は個別に選択できます。[RTL の設定例](../examples/rtl-pitfalls.toml)は配列代入と連結内の加算、[TB の設定例](../examples/tb-pitfalls.toml)はプロセス、配列の走査と集約、乱数制約、アサーション、カバレッジを対象とします。[修正前後の比較](EVALUATION.ja.md#suite-pitfalls)に加え、実案件で意図的な記述への指摘を確認してから、既定で有効にするか判断します。
 
@@ -165,6 +165,8 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 [kirimasim-tests の修正履歴とツールの差から得た 11 規則](rules/README.ja.md#suite-findings)を追加しました。[評価](EVALUATION.ja.md#suite-findings)では、修正前のソースで検出できた規則と、変異や最小例だけで確認した規則を分けています。
 
 [UVM ライブラリの動作の違いを調べる 7 規則](rules/README.ja.md#uvm-suite)を追加しました。[評価](EVALUATION.ja.md#uvm-suite)では、3 種類のライブラリでの指摘箇所と、公開テスト結果との対応を記載しています。
+
+[kirimasim の検証と Issue から得た 15 規則](rules/README.ja.md#issues)を追加しました。シミュレータの報告や回帰試験に現れた記述のうち、書く側で直せるものを対象にしています。[評価](EVALUATION.ja.md#issues)では、公開テスト群での指摘、検証環境に加えた変異、回帰試験だけで確認した規則を分けました。
 
 今後の規則候補を探すときは、[本体で解決済みの Bug](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) と修正時の回帰テストを照合します。シミュレータ側の不具合を切り分け、記述者が見直せる箇所について既存の slang と kirima-lint の診断を確認します。新しい候補には最小の検出例と、似ていても指摘しない対照例を用意します。
 

@@ -33,7 +33,7 @@ void usage() {
   --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
-                           rtl: KL-RTL-004 through KL-RTL-063, KL-RTL-066 through KL-RTL-069
+                           rtl: KL-RTL-004 through KL-RTL-069
                                 KL-RTL-015 through KL-RTL-018 cover design quality
                                 CDC: KL-RTL-017 (multi-bit), KL-RTL-019 (single-source
                                 reconvergence), KL-RTL-020 (multi-source reconvergence)
@@ -50,13 +50,14 @@ void usage() {
                                 KL-RTL-058 through KL-RTL-062 check order numbers, partial loops,
                                 function inputs, always @* at time 0 and PREADY during reset
                                 KL-RTL-063 checks the alignment of narrow streams
+                                KL-RTL-064 and KL-RTL-065 check waits and loop variables in always @*
                                 KL-RTL-066 and KL-RTL-067 check stale reads and fill parameters
                                 KL-RTL-068 targets Icarus Verilog 13.0
                                 KL-RTL-069 targets Verilator 5.052 and 5.054
-                           tb: KL-TB-004 through KL-TB-040, KL-TB-047 through KL-TB-054,
+                           tb: KL-TB-004 through KL-TB-054,
                                KL-UVM-001 through KL-UVM-030,
-                               KL-RAND-003 through KL-RAND-006, KL-SVA-001 through KL-SVA-021,
-                               KL-COV-001 through KL-COV-012, KL-AMS-001
+                               KL-RAND-003 through KL-RAND-010, KL-SVA-001 through KL-SVA-023,
+                               KL-COV-001 through KL-COV-013, KL-AMS-001
                                KL-TB-019 and KL-TB-020 review test inputs and termination
                                KL-TB-021 through KL-TB-025 check races, file I/O, setup and streams
                                KL-TB-026 through KL-TB-028 check loops, disable fork and handles
@@ -75,10 +76,15 @@ void usage() {
                                KL-TB-038 through KL-TB-040 check wait fork, constructors, clocking
                                KL-RAND-006 finds hidden random variables
                                KL-SVA-021 finds sequences that stay pending
+                               KL-TB-041 and KL-TB-042 check arguments of tasks that wait
+                               KL-TB-043 through KL-TB-046 check sensitivity, disable, $feof, clocks
                                KL-TB-047 through KL-TB-049 check termination, lost events and drives
                                KL-TB-050 targets Icarus Verilog 13.0
                                KL-TB-051 targets Verilator 5.052 and 5.054
                                KL-TB-052 and KL-TB-053 check program exit and ignored casts
+                               KL-RAND-007 through KL-RAND-010 check indexes, guards, weights, sizes
+                               KL-COV-013 finds bins that other bins leave empty
+                               KL-SVA-022 and KL-SVA-023 check pass actions and $assertoff
                                KL-UVM-022 through KL-UVM-024 review test exclusions, queues and arbitration
                                KL-TB-054 finds members selected from parenthesized expressions
                                KL-UVM-025 through KL-UVM-030 review library behavior found by
@@ -342,7 +348,8 @@ void parse(Options &o, const Strings &args) {
             "KL-RTL-046", "KL-RTL-047", "KL-RTL-048", "KL-RTL-049", "KL-RTL-050", "KL-RTL-051",
             "KL-RTL-052", "KL-RTL-053", "KL-RTL-054", "KL-RTL-055", "KL-RTL-056", "KL-RTL-057",
             "KL-RTL-058", "KL-RTL-059", "KL-RTL-060", "KL-RTL-061", "KL-RTL-062",
-            "KL-RTL-063", "KL-RTL-066", "KL-RTL-067", "KL-RTL-068", "KL-RTL-069"};
+            "KL-RTL-063", "KL-RTL-064", "KL-RTL-065", "KL-RTL-066", "KL-RTL-067", "KL-RTL-068",
+            "KL-RTL-069"};
         static const std::set<std::string> tb = {
             "KL-TB-004",  "KL-TB-005",  "KL-TB-006",  "KL-TB-007",   "KL-TB-008",   "KL-TB-009",
             "KL-UVM-001", "KL-UVM-002", "KL-UVM-003", "KL-SVA-001",  "KL-SVA-002",  "KL-COV-001",
@@ -361,6 +368,9 @@ void parse(Options &o, const Strings &args) {
             "KL-TB-031",  "KL-TB-032",  "KL-COV-012", "KL-SVA-019",  "KL-SVA-020",
             "KL-TB-033",  "KL-TB-034",  "KL-TB-035",  "KL-TB-036",   "KL-TB-037",   "KL-TB-038",
             "KL-TB-039",  "KL-TB-040",  "KL-RAND-006", "KL-SVA-021",
+            "KL-TB-041",  "KL-TB-042",  "KL-TB-043",  "KL-TB-044",   "KL-TB-045",   "KL-TB-046",
+            "KL-RAND-007", "KL-RAND-008", "KL-RAND-009", "KL-RAND-010", "KL-COV-013",
+            "KL-SVA-022", "KL-SVA-023",
             "KL-TB-047",  "KL-TB-048",  "KL-TB-049",  "KL-TB-050",   "KL-TB-051",   "KL-TB-052",
             "KL-TB-053",  "KL-TB-054",  "KL-UVM-025", "KL-UVM-026", "KL-UVM-027",  "KL-UVM-028",
             "KL-UVM-029", "KL-UVM-030"};

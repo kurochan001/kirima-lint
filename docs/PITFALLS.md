@@ -2,7 +2,7 @@
 
 [日本語](PITFALLS.ja.md) · [Development plan](PLAN.md) · [README](../README.md)
 
-**Development build `0.1.0-dev` · 2027-01-02**  Items 01–29 identify cases related to the [first four rules](PLAN.md#2-four-diagnostics-to-try-first). For checks added since that review, see the [188-rule index](rules/README.md#rule-index) and [34 sample configurations](CONFIG.md#check-sets).
+**Development build `0.1.0-dev` · 2027-01-02**  Items 01–29 identify cases related to the [first four rules](PLAN.md#2-four-diagnostics-to-try-first). For checks added since that review, see the [203-rule index](rules/README.md#rule-index) and [36 sample configurations](CONFIG.md#check-sets).
 
 ## Choosing checks
 

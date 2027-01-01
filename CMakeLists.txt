@@ -60,6 +60,8 @@ add_executable(kirima-lint
     src/semantics_rtl.cpp src/semantics_static.cpp src/semantics_time.cpp
     src/semantics_class.cpp src/semantics_sva.cpp
     src/suite_rtl.cpp src/suite_run.cpp src/suite_tools.cpp src/uvm_suite.cpp
+    src/issues_rtl.cpp src/issues_task.cpp src/issues_process.cpp
+    src/issues_rand.cpp src/issues_cov.cpp src/issues_sva.cpp
     src/timing.cpp src/sva.cpp src/coverage.cpp src/uvm.cpp)
 # Match the pinned slang target. Inconsistent visibility can break type-erased
 # option lookup on arm64 macOS, silently ignoring the top or parameter overrides.
@@ -105,7 +107,9 @@ if(BUILD_TESTING)
                            semantics_rtl semantics_static semantics_time semantics_class
                            semantics_sva semantics_guides
                            suite_rtl suite_run suite_tools suite_guides
-                           uvm_suite uvm_suite_guides)
+                           uvm_suite uvm_suite_guides
+                           issues_rtl issues_task issues_process issues_rand issues_cov issues_sva
+                           issues_guides)
         add_test(NAME ${suite} COMMAND ${CMAKE_COMMAND} -E env
             KL_BIN=$<TARGET_FILE:kirima-lint> KL_TIDY=$<BOOL:${KL_WITH_TIDY}>
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py" -v)
