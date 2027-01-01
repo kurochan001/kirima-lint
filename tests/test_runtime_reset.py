@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Compare the level in disable iff with the asynchronous reset of the registers."""
+import unittest
+
+from harness import CliTestCase, ids
+from test_editor import span
+
+RULE = 'KL-SVA-017'
+LOW = 'always_ff @(posedge clk or negedge rst) if (!rst) q <= 0; else q <= req;'
+HIGH = 'always_ff @(posedge clk or posedge rst) if (rst) q <= 0; else q <= req;'
+
+
+class RuntimeResetTest(CliTestCase):
+    def inspect(self, body, *conditions):
+        source = f"""module demo(input logic clk, rst, off, req, ack, output logic q);
+  {body}
+endmodule
+"""
+        path = self.write(source)
+        self.assertEqual(ids(self.check(0, '--profile', 'tb', path)), [])
+        result = self.check(0, '--profile', 'tb', '--check', RULE, path)
+        self.assertEqual(ids(result), [RULE] * len(conditions))
+        for f, text in zip(result['findings'], conditions):
+            self.assertEqual(f['severity'], 'advice')
+            self.assertEqual(span(source.encode(), f['location']), text)
+            self.assertEqual(f['evidence']['reset'], 'rst')
+            self.assertEqual(len(f['relatedLocations']), 2)
+        return [f['evidence'] for f in result['findings']]
+
+    def test_opposite_level(self):
+        check = 'assert property (@(posedge clk) disable iff ({}) req |=> ack);'
+        e, = self.inspect(f'{LOW} {check.format("rst")}', 'rst')
+        self.assertEqual(e, dict(reset='rst', activeLow=True, disabledWhen='1'))
+        for condition in ('!rst', '~rst'):
+            e, = self.inspect(f'{HIGH} {check.format(condition)}', condition)
+            self.assertEqual(e, dict(reset='rst', activeLow=False, disabledWhen='0'))
+        self.inspect(f'{LOW} {check.format("off || rst")}', 'rst')
+        self.inspect(f'{LOW} {check.replace("assert", "assume").format("rst")}', 'rst')
+        self.inspect(f'{LOW} cover property (@(posedge clk) disable iff (rst) req ##1 ack);', 'rst')
+
+    def test_matching_or_unproven_level(self):
+        check = 'assert property (@(posedge clk) disable iff ({}) req |=> ack);'
+        for reset, condition in ((LOW, '!rst'), (LOW, '!rst || off'), (HIGH, 'rst'),
+                                 (LOW, 'off'), (LOW, 'rst && off'),
+                                 ('always_ff @(posedge clk) if (!rst) q <= 0; else q <= req;', 'rst'),
+                                 ('assign q = req;', 'rst')):
+            with self.subTest(reset=reset, condition=condition):
+                self.inspect(f'{reset} {check.format(condition)}')
+        other = HIGH.replace('q <=', 'r <=')
+        self.inspect(f'logic r; {LOW} {other} {check.format("rst")}')
+
+    def test_named_property_and_default(self):
+        # The condition is in the property. The related location is the assertion.
+        self.inspect(f'{LOW} property p(x); @(posedge clk) disable iff (x) req |=> ack; '
+                     'endproperty assert property (p(rst));', 'x')
+        default = 'default clocking @(posedge clk); endclocking default disable iff (rst);'
+        self.inspect(f'{default} {LOW} assert property (req |=> ack); '
+                     'assert property (req |-> !q);', 'rst')
+        self.inspect(f'{default} {LOW} assert property (disable iff (!rst) req |=> ack);')
+        self.inspect(f'{default} {LOW}')
+
+
+if __name__ == '__main__':
+    unittest.main()

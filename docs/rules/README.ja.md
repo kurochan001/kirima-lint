@@ -4,15 +4,15 @@
 
 [オープンソースツールと認められた用途](../OPEN_SOURCE_TOOLS.ja.md)
 
-[全 137 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 143 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 137 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 143 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 126 件のうち、51 件は RTL、75 件は TB に適用します。[設定例 21 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 132 件のうち、51 件は RTL、81 件は TB に適用します。[設定例 22 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -36,6 +36,7 @@
 | [Kirima UVM](#kirima-uvm) | `KL-UVM-010`〜`021` | TB の `--check` または [12 規則の設定](../../examples/tb-kirima-uvm.toml) |
 | [ビット依存と連続要求](#series-verification) | `KL-RTL-051`〜`052` | [RTL 用](../../examples/rtl-series.toml) |
 | [検証条件と実行制御](#series-verification) | `KL-COV-009`〜`010`、`KL-SVA-013`〜`016`、`KL-TB-019`〜`020` | [TB 用](../../examples/tb-series.toml) |
+| [検証環境の動作漏れ](#runtime) | `KL-TB-026`〜`028`、`KL-RAND-005`、`KL-SVA-017`、`KL-COV-011` | TB の `--check` または [6 規則の設定例](../../examples/tb-runtime.toml) |
 | [AMS ブリッジ](#series-verification) | `KL-AMS-001` | [TB 用、AMS 連携時](../../examples/tb-ams.toml) |
 | [桁上がりと高インピーダンス](#verification) | `KL-RTL-053`〜`054` | [RTL 用](../../examples/rtl-verification.toml) |
 | [競合・入出力・タイミング・ストリーム・UVM](#verification) | `KL-TB-021`〜`025`、`KL-UVM-022`〜`024` | [TB 用](../../examples/tb-verification.toml) |
@@ -584,6 +585,25 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-UVM-024`](guide/KL-UVM-024.md) | `fork` 内で同じシーケンサに異なる定数優先度を渡しています。直前に FIFO を設定した場合、または生成直後で既定の FIFO を確認できる場合に限ります。 | [UVM layering](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-layering/README.ja.md#L152-L161) |
 
 競合やセットアップ時間の助言は、静的に追える記述に限ります。実行順や物理タイミングは検証しません。UVM では別プロセスによる照合、条件付きの登録が実際に行われたか、実行時の仲裁設定は別途確認してください。
+
+<a name="runtime"></a>
+
+## 検証環境の動作漏れ
+
+[評価と再現手順](../EVALUATION.ja.md#runtime) · [6 規則の設定例](../../examples/tb-runtime.toml)
+
+すべて選択式の助言です。1 件ずつ調べるには `--profile tb --check KL-TB-027` のように指定します。節番号は [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) です。
+
+| 図解 | 確認する記述 | 根拠 |
+|---|---|---|
+| [`KL-TB-026`](guide/KL-TB-026.md) | `foreach` の本体で、走査中の配列自身に `delete`、`insert`、`push_*`、`pop_*` を呼びます。呼び出し後に `break` や `return` で抜ける形、別の配列、`q[i].delete()` のような要素側の操作は除きます。 | 12.7.3 |
+| [`KL-TB-027`](guide/KL-TB-027.md) | 同じプロセスで `join_none`、`join_any`、`disable fork` がこの順に並び、先に起動した処理まで止めます。競争の部分を別の `fork…join` で囲む形と、直後に `$finish` などで終える形は除きます。 | 9.3.2、9.6.3 |
+| [`KL-TB-028`](guide/KL-TB-028.md) | 一度だけ `new` したハンドルを、ループ内で `randomize()` しながら `mailbox` やキューに繰り返し渡します。ループ内の生成・代入・時間制御・タスク呼び出しがあれば除きます。 | 8.12、15.4.3 |
+| [`KL-RAND-005`](guide/KL-RAND-005.md) | `$random % 10` のような符号付きの剰余が負になります。`{$random}`、`$urandom`、符号なしの除数は除きます。 | 11.4.3、11.8.1、20.14 |
+| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` の極性が、同じモジュールの `always_ff` の非同期リセットと逆です。通常動作の間、検査が無効になります。 | 9.2.2.4、16.12 |
+| [`KL-COV-011`](guide/KL-COV-011.md) | 生成された covergroup にサンプリングイベントがなく、解析した全ソースに `sample()` の呼び出しもありません。 | 19.3、19.8 |
+
+`KL-COV-011` は検証環境全体を解析する構成で使います。`sample()` を呼ぶファイルが欠けていると誤って指摘します。`KL-SVA-017` は同期リセット、インターフェースから参照するだけのリセット、階層をまたぐ接続の極性を判定しません。`KL-TB-026`〜`028` と `KL-COV-011` は `uvm_pkg` の内部を対象にしません。
 
 <a name="experiments"></a>
 

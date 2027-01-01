@@ -17,11 +17,11 @@ All 548 static analyses completed. Rule IDs, locations, severities and exit code
 
 Both Linux runs used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 448 tests. The build without slang-tidy instrumented the CLI sources with ASan and UBSan and linked the same prebuilt slang library. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 87 additional rules
+### Evaluations of the 93 additional rules
 
-The nine groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The ten groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the nine guide suites for the 87 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the ten guide suites for the 93 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -38,6 +38,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [UVM configuration, responses, registers and recording](#kirima-uvm) | 12 | [Detection criteria](rules/README.md#kirima-uvm) |
 | [Consecutive requests, sampling, test termination and AMS bridges](#series-verification) | 11 | [Detection criteria](rules/README.md#series-verification) |
 | [Adder, same-edge races, files, timing and UVM](#verification) | 10 | [Detection criteria](rules/README.md#verification) |
+| [Loops, processes, randomization, inactive assertions and coverage](#runtime) | 6 | [Detection criteria](rules/README.md#runtime) |
 
 <a name="earlier-trials"></a>
 
@@ -570,4 +571,43 @@ For the UVM trials, extract the distribution archive (SHA-256 `4664ac015f23c7210
 src=../1800.2-2020.3.2/src
 python3 tools/evaluate_verification.py --binary build/kirima-lint --uvm-src "$src"
 python3 tools/evaluate_verification_uvm.py --binary build/kirima-lint --uvm-src "$src"
+```
+
+<a name="runtime"></a>
+
+## Six checks for inactive verification code
+
+[Rule details](rules/README.md#runtime) · [Configuration](../examples/tb-runtime.toml)
+
+The detection criteria come from IEEE 1800-2023 and minimal examples written for this project. On 2027-01-01 we ran static analysis on macOS with slang `9ab65473`. No simulation was run. The counts below cover only the six new rules.
+
+| Input | Analyzed scope | Findings |
+|---|---|---|
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/eea292de2aa6fb107127ade39b060a96949d2185) | 24,896 files checked one at a time. 21,575 completed and 3,321 exited with 2 | 24 `KL-COV-011` in 20 files, none from the other five rules |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template/tree/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820) | All five builds completed | None |
+| [kirimasim-uvm-ddr](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/7ebb1c962f49276fe19670221043f298e0581467) | The first build completed | None |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/e5ea8120bea68376c005914488476633c1e0b90a) | 568 of 2,829 files contain related constructs. 555 completed | None |
+| [Reproduction of deletion during traversal](https://github.com/kurochan001/kirimasim-uvm-tests/blob/e5ea8120bea68376c005914488476633c1e0b90a/docs/repro/2026-12-04/unregister_foreach_delete.sv) | One file | One `KL-TB-026` |
+
+All 24 `KL-COV-011` findings are covergroups that are never sampled in the same file. These tests exercise options, syntax or invalid code, so the count does not represent defects. The UVM template and DDR projects contain `foreach` loops that find an element, delete it and immediately `break` or `return`. The checks leave them alone as designed.
+
+**Mutations.** We added one mistake at a time to a temporary copy of the UVM template.
+
+| Mistake | Count | Detected |
+|---|---:|---|
+| Remove `break` or `return` after `delete` | 3 | `KL-TB-026` in all three |
+| Remove the `cg_next.sample(...)` call | 1 | `KL-COV-011` |
+| Add `join_any` and `disable fork` after `join_none` | 1 | `KL-TB-027` |
+| Invert the level in an interface's `default disable iff` | 2 | None |
+
+The last two are outside the scope of `KL-SVA-017`. It derives the level from an asynchronous reset in an `always_ff` of the same module. In this template the reset registers are in other modules.
+
+**Not yet confirmed.** Neither these inputs nor the mutations produced a finding for `KL-TB-028`, `KL-RAND-005` or `KL-SVA-017`. Only regression tests with examples written for this project cover them. The false positive rate on real projects is unmeasured for all six rules.
+
+**Compatibility.** With `KL_WITH_TIDY=OFF`, we compared the build with [`483382f`](https://github.com/kurochan001/kirima-lint/tree/483382fa3447a78faeeae4c9eb28bfe1bced698c), before these rules were added. Files selected at a fixed interval from kirimasim-tests were checked with the `rtl` and `tb` defaults, and again with the 102 existing optional rules in the sample configurations. Exit codes and findings matched in all 14,940 runs.
+
+**Reproduction.** After building, run the six suites covering triggers, controls and the guide examples. The scripts used for the external measurements are not included.
+
+```sh
+ctest --test-dir build -R '^runtime_' --output-on-failure
 ```

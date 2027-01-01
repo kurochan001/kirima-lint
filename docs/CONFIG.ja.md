@@ -62,7 +62,7 @@ RTL または TB のディレクトリを指定しても、その分類の入力
 
 <a name="check-sets"></a>
 
-## 用途別の設定例 21 件
+## 用途別の設定例 22 件
 
 `examples/` の TOML はプロファイルと追加検査を指定します。入力ファイルはコマンドで渡します。たとえば設計品質の 4 規則に再収束の 2 規則を加えて、同梱の CDC 回路を調べられます。
 
@@ -95,9 +95,10 @@ build/kirima-lint --config examples/rtl-quality.toml \
 | `tb` | [tb-kirima-uvm.toml](../examples/tb-kirima-uvm.toml) | UVM 設定・応答・レジスタ・記録 | `KL-UVM-010`〜`021` |
 | `tb` | [tb-series.toml](../examples/tb-series.toml) | テストの入出力・観測と前提・カバレッジ | `KL-TB-019`〜`020`、`KL-COV-009`〜`010`、`KL-SVA-013`〜`016` |
 | `tb` | [tb-verification.toml](../examples/tb-verification.toml) | 競合・入出力・タイミング・ストリーム・UVM | `KL-TB-021`〜`025`、`KL-UVM-022`〜`024` |
+| `tb` | [tb-runtime.toml](../examples/tb-runtime.toml) | 走査・プロセス・乱数・無効な検査と測定 | `KL-TB-026`〜`028`、`KL-RAND-005`、`KL-SVA-017`、`KL-COV-011` |
 | `tb` | [tb-ams.toml](../examples/tb-ams.toml) | AMS ブリッジの名前照合 | `KL-AMS-001` |
 
-- 全 21 ファイルで重複を除くと 102 規則です。`KL-RTL-017` は設計品質と CDC の両方に含まれます。表の範囲表記を設定に使う際は、両端を含めて ID を 1 件ずつ列挙してください。
+- 全 22 ファイルで重複を除くと 108 規則です。`KL-RTL-017` は設計品質と CDC の両方に含まれます。表の範囲表記を設定に使う際は、両端を含めて ID を 1 件ずつ列挙してください。
 - 設定例に含まれない選択式検査 24 件は[規則一覧](rules/README.ja.md#rule-index)から選びます。[`KL-TB-008`](rules/guide/KL-TB-008.md) には `timeOrder` が必要です。[`KL-SVA-012`](rules/guide/KL-SVA-012.md) は `kirimasim-formal` フォーク `38d1670` 向けのため、一般向けの `sva-formal.toml` から外しています。
 - [`KL-TB-018`](rules/guide/KL-TB-018.md) は kirimasim 0.7.4、[`KL-AMS-001`](rules/guide/KL-AMS-001.md) は kirimasim-ams のブリッジに限定して選びます。対象環境は自動判定しません。
 

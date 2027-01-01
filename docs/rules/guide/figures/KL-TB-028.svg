@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="960" height="283" viewBox="0 0 960 283">
+  <title id="title">KL-TB-028　送るたびに別のオブジェクトを作っているか</title>
+  <desc id="desc">1 個を再利用 → tr を 1 回 new → 4 回 put → 4 件とも同じ。毎回生成 → 毎回 new → 4 回 put → 4 件が独立。mailbox に入るのはハンドルです。中身は複製されません</desc>
+  <style>text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }</style>
+  <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#6b8298"/></marker></defs>
+  <rect x="1" y="1" width="958" height="281" rx="15" fill="#fbfdff" stroke="#d2dfed" stroke-width="1.5"/>
+  <text x="30" y="39" fill="#183451" font-size="23" text-anchor="start" font-weight="700">送るたびに別のオブジェクトを作っているか</text>
+  <text x="931" y="37" fill="#425b73" font-size="17" text-anchor="end" font-weight="700">KL-TB-028</text>
+  <text x="30" y="115" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">1 個を再利用</text>
+  <rect x="180" y="79" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="278" y="115" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">tr を 1 回 new</text>
+  <rect x="420" y="79" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="518" y="115" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">4 回 put</text>
+  <path d="M377 108 H412" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="660" y="79" width="196" height="58" rx="9" fill="#fff1d6" stroke="#d28a30" stroke-width="1.5"/>
+  <text x="758" y="115" fill="#874009" font-size="21" text-anchor="middle" font-weight="700">4 件とも同じ</text>
+  <path d="M617 108 H652" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="198" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">毎回生成</text>
+  <rect x="180" y="162" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="278" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">毎回 new</text>
+  <rect x="420" y="162" width="196" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="518" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">4 回 put</text>
+  <path d="M377 191 H412" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="660" y="162" width="196" height="58" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="758" y="198" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">4 件が独立</text>
+  <path d="M617 191 H652" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="261" fill="#425b73" font-size="19" text-anchor="start" font-weight="400">mailbox に入るのはハンドルです。中身は複製されません</text>
+</svg>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "cdc.h"
+#include "runtime_checks.h"
 #include <algorithm>
 #include <slang/analysis/AnalysisManager.h>
 #include <slang/analysis/ValueDriver.h>
@@ -625,6 +626,31 @@ void inspectReset(AdviceList &result, const InstanceBodySymbol &body, const Cont
     }
 }
 } // namespace
+
+std::optional<AsyncReset> asyncReset(const ProceduralBlockSymbol &proc,
+                                     const InstanceBodySymbol &body) {
+    if (proc.isFromAssertion || (proc.procedureKind != ProceduralBlockKind::AlwaysFF &&
+                                 proc.procedureKind != ProceduralBlockKind::Always))
+        return {};
+    auto timed = sequenceBody(proc.getBody()).as_if<TimedStatement>();
+    auto events = timed ? timed->timing.as_if<EventListControl>() : nullptr;
+    auto branch = timed ? sequenceBody(timed->stmt).as_if<ConditionalStatement>() : nullptr;
+    if (!events || events->events.size() != 2 || !branch || !branch->ifFalse)
+        return {};
+    auto guard = resetGuard(*branch, body);
+    if (!guard)
+        return {};
+    for (auto event : events->events) {
+        auto trigger = edgeOf(*event, body);
+        if (!trigger)
+            return {};
+        // A mismatched edge leaves the intended polarity open (KL-RTL-016).
+        if (trigger->clock == guard->signal &&
+            guard->activeLow == (trigger->edge == EdgeKind::NegEdge))
+            return AsyncReset{guard->signal, guard->site, guard->activeLow};
+    }
+    return {};
+}
 
 AdviceList inspectSequential(const InstanceBodySymbol &body, const Context &ctx,
                              const analysis::AnalysisManager &manager) {

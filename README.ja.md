@@ -4,7 +4,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 137 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 143 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -72,15 +72,15 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
 
 既定の時間単位と精度は `--timescale 1ns/1ps` で指定できます。`--external-dir vendor` を指定すると、外部の指摘を JSON の `scope` と `counts` で分けます。警告・エラーは合否にも反映されます。
 
-### 137 規則から検査を選ぶ
+### 143 規則から検査を選ぶ
 
 | 対象 | 既定 | 個別に選択 | 合成方針 | 合計 |
 |---|---:|---:|---:|---:|
 | 設計 `rtl` | 3 | 51 | 3 | 57 |
-| 検証 `tb` | 5 | 75 | 0 | 80 |
-| 両方の合計 | 8 | 126 | 3 | **137** |
+| 検証 `tb` | 5 | 81 | 0 | 86 |
+| 両方の合計 | 8 | 132 | 3 | **143** |
 
-[規則 ID と検出例](docs/rules/guide/README.md)から必要な検査を選びます。複数の検査をまとめて試すには、[用途別の設定例 21 件](docs/CONFIG.ja.md#check-sets)を使えます。`mixed` ではディレクトリごとに役割を指定します。`KL-TB-008` のファイル順比較は `tb` 専用です。
+[規則 ID と検出例](docs/rules/guide/README.md)から必要な検査を選びます。複数の検査をまとめて試すには、[用途別の設定例 22 件](docs/CONFIG.ja.md#check-sets)を使えます。`mixed` ではディレクトリごとに役割を指定します。`KL-TB-008` のファイル順比較は `tb` 専用です。
 
 各欄は kirima-lint 独自の規則数です。slang の共通診断と slang-tidy の検査は集計に含みません。
 
@@ -225,11 +225,23 @@ build/kirima-lint --config examples/tb-verification.toml --lang ja -f tb.f
 
 各規則は選択式です。リセット解除だけを調べるには `--profile tb --check KL-TB-023` を指定します。
 
+### 検証環境の動作漏れを調べる 6 規則
+
+[検出条件と図解](docs/rules/README.ja.md#runtime) · [評価と再現手順](docs/EVALUATION.ja.md#runtime)
+
+検証環境が実行されても、監視や測定が働いていない記述を調べます。監視処理まで止める `disable fork`、リセット解除後に無効になるアサーション、一度もサンプルされない covergroup などです。すべて選択式の助言です。
+
+```sh
+build/kirima-lint --config examples/tb-runtime.toml --lang ja -f tb.f
+```
+
+`KL-COV-011` は解析した全ソースから `sample()` を探します。`tb.f` には検証環境全体を含めてください。
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 137 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 143 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

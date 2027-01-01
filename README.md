@@ -72,15 +72,15 @@ In `mixed` mode, unclassified files receive only common checks. Inspect `inputs[
 
 Use `--timescale 1ns/1ps` to supply a default time unit and precision. With `--external-dir vendor`, JSON distinguishes external findings in `scope` and `counts`. External warnings and errors still affect the gate.
 
-### Choosing among 137 rules
+### Choosing among 143 rules
 
 | Profile | Default | Individually selectable | Synthesis policy | Total |
 |---|---:|---:|---:|---:|
 | Design (`rtl`) | 3 | 51 | 3 | 57 |
-| Verification (`tb`) | 5 | 75 | 0 | 80 |
-| Both profiles | 8 | 126 | 3 | **137** |
+| Verification (`tb`) | 5 | 81 | 0 | 86 |
+| Both profiles | 8 | 132 | 3 | **143** |
 
-Look up a [rule ID](docs/rules/README.md#rule-index) or choose one of the [21 sample configurations](docs/CONFIG.md#check-sets). In `mixed` mode, assign roles by directory. The file-order comparison for `KL-TB-008` requires `tb`.
+Look up a [rule ID](docs/rules/README.md#rule-index) or choose one of the [22 sample configurations](docs/CONFIG.md#check-sets). In `mixed` mode, assign roles by directory. The file-order comparison for `KL-TB-008` requires `tb`.
 
 These counts cover kirima-lint rules. They exclude common slang diagnostics and slang-tidy checks.
 
@@ -96,7 +96,7 @@ Add any of these options to the default checks. Repeat `--check` and `--tidy` to
 | Check `$past` history and crosses driven by random values | `--check KL-SVA-001 --check KL-COV-001` | Testbench |
 | Find `casex` | `--tidy NoCaseX` | Builds with slang-tidy |
 
-The [rule index](docs/rules/README.md#rule-index) lists all 137 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
+The [rule index](docs/rules/README.md#rule-index) lists all 143 rules and how to enable them. Advice alone passes. Original slang and slang-tidy messages remain in English. Configure with `-DKL_WITH_TIDY=OFF` to omit slang-tidy.
 
 Try the [four RTL design quality checks](docs/rules/README.md#rtl-quality) together with the [sample configuration](examples/rtl-quality.toml) and [example design](examples/rtl-quality.sv). Expect one advisory each for clock generation, reset polarity, bus transfer across clocks and input port order. The command exits with 0.
 
@@ -225,11 +225,23 @@ build/kirima-lint --config examples/tb-verification.toml -f tb.f
 
 All ten checks are optional. Use `--profile tb --check KL-TB-023` to select just the reset check.
 
+### Six checks for inactive verification code
+
+[Rule details](docs/rules/README.md#runtime) · [Evaluation and reproduction](docs/EVALUATION.md#runtime)
+
+Look for testbench code that runs without monitoring or measuring what it should. Examples include a `disable fork` that also ends a monitor, an assertion disabled after reset is released and a covergroup that is never sampled. All six checks are opt-in advice.
+
+```sh
+build/kirima-lint --config examples/tb-runtime.toml -f tb.f
+```
+
+`KL-COV-011` searches every analyzed source for `sample()` calls. Include the whole testbench in `tb.f`.
+
 ### Using the results
 
 | Goal | Guide |
 |---|---|
-| Look up a diagnostic by ID or symptom | [Illustrated examples and controls for all 137 rules (Japanese)](docs/rules/guide/README.md) |
+| Look up a diagnostic by ID or symptom | [Illustrated examples and controls for all 143 rules (Japanese)](docs/rules/guide/README.md) |
 | Distinguish known debt from time-limited exceptions | [`--baseline` and `--waivers`](docs/POLICY.md) |
 | Check source ranges and preview changes for an editor | [Verify a saved report](docs/EDITOR.md) · [JSON schema](schemas/report.schema.json) |
 | Decide whether to start a regression | [Run and recheck the lint gate](docs/GATE.md) |

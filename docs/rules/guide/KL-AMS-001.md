@@ -55,4 +55,4 @@ build/kirima-lint --profile tb --check KL-AMS-001 --lang ja demo.sv
 
 ---
 
-[← KL-COV-010](KL-COV-010.md) · [索引](README.md)
+[← KL-COV-011](KL-COV-011.md) · [索引](README.md)

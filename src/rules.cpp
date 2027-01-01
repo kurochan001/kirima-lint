@@ -6,6 +6,7 @@
 #include "expression_pitfalls.h"
 #include "kirima_checks.h"
 #include "optional.h"
+#include "runtime_checks.h"
 #include "series_checks.h"
 #include "sva_formal.h"
 #include "template_checks.h"
@@ -159,6 +160,9 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     const bool kirimaPatterns, kirimaReporting, kirimaBus, kirimaState;
     const Statement *parallelList = nullptr;
     FirstUses *fileUses = nullptr;
+    // The bits that the conversions around one operand preserve.
+    const Expression *converted = nullptr;
+    uint64_t keptBits = 0;
     bool inUvmPackage = false;
     CoverageFindings coverage, toggles, states;
 
@@ -195,6 +199,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                 states = inspectUnrStates(writes, report, manager);
         }
         root.visit(*this);
+        if (report.opts.enabled("KL-COV-011"))
+            addAdvice(inspectSampling(root, report));
     }
 
     void handle(const InstanceSymbol &symbol) {
@@ -232,6 +238,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         if (report.opts.enabled("KL-SVA-013") || report.opts.enabled("KL-SVA-016"))
             addAdvice(inspectSeriesSva(body, report));
+        if (report.opts.enabled("KL-SVA-017"))
+            addAdvice(inspectResetPolarity(body, report));
         if (report.opts.enabled("KL-SVA-015"))
             addAdvice(inspectChildAssumptions(symbol, report));
         if (report.opts.enabled("KL-RTL-051") || report.opts.enabled("KL-RTL-052"))
@@ -284,6 +292,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             if (auto item = inspectObjection(method, ctx))
                 emitAdvice(*item);
         }
+        inspectProcess(method.getBody());
         visitDefault(method);
     }
 
@@ -353,6 +362,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                            report.local("combinational process", "組み合わせ回路のプロセス"));
             }
         }
+        if (!block.isFromAssertion)
+            inspectProcess(block.getBody());
         auto previous = process;
         if (!block.isFromAssertion)
             process = &block;
@@ -570,6 +581,11 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const ConversionExpression &expr) {
         if (report.opts.enabled("KL-TB-014"))
             addAdvice(inspectTimeCast(expr, report));
+        if (expr.type->isIntegral()) {
+            const uint64_t width = expr.type->getBitWidth();
+            keptBits = converted == &expr ? std::min(keptBits, width) : width;
+            converted = &expr.operand();
+        }
         visitDefault(expr);
     }
 
@@ -582,6 +598,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const BinaryExpression &expr) {
         if (!inUvmPackage && kirimaBus)
             addAdvice(inspectKirimaBus(expr, report));
+        if (report.opts.enabled("KL-RAND-005"))
+            addAdvice(inspectRandomModulo(expr, converted == &expr ? keptBits : 0, report));
         if (report.opts.enabled("KL-RTL-046"))
             addAdvice(inspectAddressOr(expr, report));
         if (report.opts.enabled("KL-RTL-039"))
@@ -655,6 +673,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         visitDefault(stmt);
     }
 
+    void handle(const ForeachLoopStatement &stmt) {
+        if (!inUvmPackage && report.opts.enabled("KL-TB-026"))
+            addAdvice(inspectForeachResize(stmt, report));
+        visitDefault(stmt);
+    }
+
     void handle(const ForLoopStatement &stmt) {
         if (stmt.stopExpr)
             checkCondition(*stmt.stopExpr);
@@ -706,6 +730,15 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     }
 
   private:
+    void inspectProcess(const Statement &body) {
+        if (inUvmPackage)
+            return;
+        if (report.opts.enabled("KL-TB-027"))
+            addAdvice(inspectDisableFork(body, report));
+        if (report.opts.enabled("KL-TB-028"))
+            addAdvice(inspectHandleReuse(body, report));
+    }
+
     void checkCondition(const Expression &cond) {
         if (report.opts.enabled("KL-TB-013")) {
             if (auto item = inspectBooleanGuard(cond, report))

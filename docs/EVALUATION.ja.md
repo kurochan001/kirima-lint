@@ -17,11 +17,11 @@
 
 Linux 上で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 448 テストを実行しました。slang-tidy なしの構成では CLI のソースに ASan と UBSan を適用し、同じビルド済みの slang をリンクしました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-### 追加 87 規則の評価資料
+### 追加 93 規則の評価資料
 
-最初の 50 規則に加えた 9 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+最初の 50 規則に加えた 10 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 87 規則の掲載例を対象にした 9 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+[ビルド](../README.ja.md#ビルドと実行)後、追加 93 規則の掲載例を対象にした 10 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -38,6 +38,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [UVM の設定・応答・レジスタ・記録](#kirima-uvm) | 12 | [検出条件](rules/README.ja.md#kirima-uvm) |
 | [連続要求・観測・テスト終了・AMS 連携](#series-verification) | 11 | [検出条件](rules/README.ja.md#series-verification) |
 | [加算器・同一エッジの競合・ファイル・タイミング・UVM](#verification) | 10 | [検出条件](rules/README.ja.md#verification) |
+| [走査・プロセス・乱数・無効な検査と測定](#runtime) | 6 | [検出条件](rules/README.ja.md#runtime) |
 
 <a name="earlier-trials"></a>
 
@@ -570,4 +571,43 @@ python3 tools/evaluate_verification.py --binary build/kirima-lint
 src=../1800.2-2020.3.2/src
 python3 tools/evaluate_verification.py --binary build/kirima-lint --uvm-src "$src"
 python3 tools/evaluate_verification_uvm.py --binary build/kirima-lint --uvm-src "$src"
+```
+
+<a name="runtime"></a>
+
+## 検証環境の動作漏れを調べる 6 規則
+
+[検出条件と図解](rules/README.ja.md#runtime) · [設定例](../examples/tb-runtime.toml)
+
+検出条件は IEEE 1800-2023 の規定と自作の最小例から決めました。2027-01-01 に macOS で、slang `9ab65473` を使って静的に検査しました。シミュレーションは実行していません。表の件数は新しい 6 規則の指摘だけを数えています。
+
+| 入力 | 解析した範囲 | 指摘 |
+|---|---|---|
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/eea292de2aa6fb107127ade39b060a96949d2185) | 24,896 ファイルを 1 件ずつ検査し、21,575 件で解析が完了。残り 3,321 件は終了値 2 | `KL-COV-011` が 20 ファイルで 24 件。ほかの 5 規則は 0 件 |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template/tree/55ec4bfe2ed9bcbec9ee26702ca7c55c459ee820) | 5 構成すべて完了 | 0 件 |
+| [kirimasim-uvm-ddr](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/7ebb1c962f49276fe19670221043f298e0581467) | 先頭の 1 構成が完了 | 0 件 |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/e5ea8120bea68376c005914488476633c1e0b90a) | 2,829 ファイルのうち、関連する構文を含む 568 件を検査し、555 件で完了 | 0 件 |
+| [走査中の削除の再現例](https://github.com/kurochan001/kirimasim-uvm-tests/blob/e5ea8120bea68376c005914488476633c1e0b90a/docs/repro/2026-12-04/unregister_foreach_delete.sv) | 1 ファイル | `KL-TB-026` が 1 件 |
+
+`KL-COV-011` の 24 件は、どれも同じファイル内で一度もサンプルされない covergroup です。オプション、文法、不正な記述を確かめるテストなので、不具合数には換算しません。UVM テンプレートと DDR には、該当する要素を見つけて削除し、すぐ `break` または `return` する `foreach` があります。これらは設計どおり指摘しませんでした。
+
+**変異での確認**　UVM テンプレートの一時的なコピーに、誤りを 1 件ずつ加えました。
+
+| 加えた誤り | 件数 | 検出 |
+|---|---:|---|
+| `delete` 直後の `break` または `return` を削除 | 3 | 3 件とも `KL-TB-026` |
+| `cg_next.sample(...)` の呼び出しを削除 | 1 | `KL-COV-011` |
+| `join_none` の直後に `join_any` と `disable fork` を追加 | 1 | `KL-TB-027` |
+| インターフェースの `default disable iff` を逆極性に変更 | 2 | 0 件 |
+
+最後の 2 件は `KL-SVA-017` の対象外です。この規則は同じモジュールの `always_ff` にある非同期リセットから極性を決めます。このテンプレートではリセットするレジスタが別のモジュールにあります。
+
+**未確認の点**　`KL-TB-028`、`KL-RAND-005`、`KL-SVA-017` は上の入力と変異のどちらでも指摘がなく、自作の例を使う回帰試験だけで確認しました。実案件での誤検出率は 6 規則とも未測定です。
+
+**既存の検査への影響**　`KL_WITH_TIDY=OFF` のビルドで、規則を追加する前の [`483382f`](https://github.com/kurochan001/kirima-lint/tree/483382fa3447a78faeeae4c9eb28bfe1bced698c) と比べました。kirimasim-tests から一定間隔で選んだファイルを、`rtl` と `tb` の既定設定、および設定例にある従来の選択式 102 規則を加えた設定で検査しました。延べ 14,940 回で、終了値と指摘の内容がすべて一致しました。
+
+**再現手順**　ビルド後、6 規則の検出例、対照例、図解ガイドの掲載例を含む 6 スイートを実行できます。外部リポジトリの一括測定に使ったスクリプトは収録していません。
+
+```sh
+ctest --test-dir build -R '^runtime_' --output-on-failure
 ```

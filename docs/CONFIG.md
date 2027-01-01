@@ -62,7 +62,7 @@ Specifying an RTL or TB directory without any matching input makes the run incom
 
 <a name="check-sets"></a>
 
-## 21 sample configurations by task
+## 22 sample configurations by task
 
 Each TOML file in `examples/` selects a profile and additional checks. Supply sources on the command line. For example, combine the four design quality checks with the two reconvergence checks on the included CDC circuit.
 
@@ -95,9 +95,10 @@ build/kirima-lint --config examples/rtl-quality.toml \
 | `tb` | [tb-kirima-uvm.toml](../examples/tb-kirima-uvm.toml) | UVM configuration, responses, registers and recording | `KL-UVM-010`–`021` |
 | `tb` | [tb-series.toml](../examples/tb-series.toml) | Test inputs and termination, sampling, assumptions and coverage | `KL-TB-019`–`020`, `KL-COV-009`–`010`, `KL-SVA-013`–`016` |
 | `tb` | [tb-verification.toml](../examples/tb-verification.toml) | Races, file I/O, timing, streams and UVM | `KL-TB-021`–`025`, `KL-UVM-022`–`024` |
+| `tb` | [tb-runtime.toml](../examples/tb-runtime.toml) | Loops, processes, randomization, inactive assertions and coverage | `KL-TB-026`–`028`, `KL-RAND-005`, `KL-SVA-017`, `KL-COV-011` |
 | `tb` | [tb-ams.toml](../examples/tb-ams.toml) | AMS bridge name lookup | `KL-AMS-001` |
 
-- The files cover 102 distinct checks. Both the design quality and CDC sets include `KL-RTL-017`. Expand each inclusive range into separate IDs in your configuration.
+- The files cover 108 distinct checks. Both the design quality and CDC sets include `KL-RTL-017`. Expand each inclusive range into separate IDs in your configuration.
 - Select the remaining 24 optional checks from the [rule index](rules/README.md#rule-index). [`KL-TB-008`](rules/README.md#time-order) requires `timeOrder`. [`KL-SVA-012`](rules/README.md#sva-formal) targets the `kirimasim-formal` fork at `38d1670` and is excluded from the general `sva-formal.toml` set.
 - Select [`KL-TB-018`](rules/README.md#template) for kirimasim 0.7.4 and [`KL-AMS-001`](rules/README.md#series-verification) for kirimasim-ams bridge lookup. The CLI does not detect these environments automatically.
 

@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 137 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 143 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 137 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 143 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 126 checks can be selected individually, 51 for RTL and 75 for TB. See the [21 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 132 checks can be selected individually, 51 for RTL and 81 for TB. See the [22 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -36,6 +36,7 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [Kirima UVM](#kirima-uvm) | `KL-UVM-010`–`021` | TB `--check` or [twelve-check configuration](../../examples/tb-kirima-uvm.toml) |
 | [Bit dependencies and consecutive requests](#series-verification) | `KL-RTL-051`–`052` | [RTL](../../examples/rtl-series.toml) |
 | [Verification and run control](#series-verification) | `KL-COV-009`–`010`, `KL-SVA-013`–`016`, `KL-TB-019`–`020` | [TB](../../examples/tb-series.toml) |
+| [Inactive verification code](#runtime) | `KL-TB-026`–`028`, `KL-RAND-005`, `KL-SVA-017`, `KL-COV-011` | `--check` for TB or the [six-check sample](../../examples/tb-runtime.toml) |
 | [AMS bridge](#series-verification) | `KL-AMS-001` | [TB for AMS](../../examples/tb-ams.toml) |
 | [Carry loss and high impedance](#verification) | `KL-RTL-053`–`054` | [RTL](../../examples/rtl-verification.toml) |
 | [Races, file I/O, timing, streams and UVM](#verification) | `KL-TB-021`–`025`, `KL-UVM-022`–`024` | [TB](../../examples/tb-verification.toml) |
@@ -584,6 +585,25 @@ All ten checks are optional advisories. A `KL-RTL-053` finding merged with a wid
 | [`KL-UVM-024`](guide/KL-UVM-024.md) | Concurrent sequences specify different constant priorities on one sequencer. The check requires an explicit FIFO selection immediately before the fork or a fresh sequencer with a known FIFO default. | [UVM layering](https://github.com/kurochan001/lsi-verification-handbook/blob/51825af1da9a60316ea4d1a7bcf5bb78c1f4d3e9/examples/local-uvm-layering/README.ja.md#L152-L161) |
 
 Race and setup findings cover statically traceable code. They do not establish a simulation order or verify physical timing. For UVM, separately verify concurrent queue drains, conditional resource registration and any run-time arbitration changes.
+
+<a name="runtime"></a>
+
+## Inactive verification code
+
+[Evaluation and reproduction](../EVALUATION.md#runtime) · [Six-check configuration](../../examples/tb-runtime.toml)
+
+All checks are opt-in advice. For example, use `--profile tb --check KL-TB-027` to select the process check alone. Clause numbers refer to [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/).
+
+| Guide (Japanese) | What to review | Clauses |
+|---|---|---|
+| [`KL-TB-026`](guide/KL-TB-026.md) | A `foreach` body calls `delete`, `insert`, `push_*` or `pop_*` on the array it is visiting. Excludes calls followed by `break` or `return`, other arrays and element operations such as `q[i].delete()`. | 12.7.3 |
+| [`KL-TB-027`](guide/KL-TB-027.md) | One process runs `join_none`, `join_any` and `disable fork` in that order, which also ends the earlier background process. Excludes a race wrapped in its own `fork…join` and code that ends the simulation next. | 9.3.2, 9.6.3 |
+| [`KL-TB-028`](guide/KL-TB-028.md) | A loop randomizes one object constructed before it and repeatedly sends the same handle to a mailbox or queue. Excludes loops with a construction, assignment, timing control or task call. | 8.12, 15.4.3 |
+| [`KL-RAND-005`](guide/KL-RAND-005.md) | A signed remainder such as `$random % 10` can be negative. Excludes `{$random}`, `$urandom` and unsigned divisors. | 11.4.3, 11.8.1, 20.14 |
+| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` uses the opposite level from the asynchronous reset of an `always_ff` in the same module. The assertion is disabled during normal operation. | 9.2.2.4, 16.12 |
+| [`KL-COV-011`](guide/KL-COV-011.md) | A constructed covergroup has no sampling event and no `sample()` call in any analyzed source. | 19.3, 19.8 |
+
+Use `KL-COV-011` when analyzing the complete testbench. It reports a false positive if the file that calls `sample()` is missing. `KL-SVA-017` does not determine the level of a synchronous reset, a reset only observed by an interface or a connection across the hierarchy. `KL-TB-026`–`028` and `KL-COV-011` skip the contents of `uvm_pkg`.
 
 <a name="experiments"></a>
 

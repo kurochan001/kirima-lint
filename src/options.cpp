@@ -45,11 +45,15 @@ void usage() {
                                 KL-RTL-045 through KL-RTL-050 check masks, addresses and registers
                                 KL-RTL-051 and KL-RTL-052 review loops and request handling
                                 KL-RTL-053 and KL-RTL-054 check carry loss and high impedance
-                           tb: KL-TB-004 through KL-TB-025, KL-UVM-001 through KL-UVM-024,
-                               KL-RAND-003, KL-RAND-004, KL-SVA-001 through KL-SVA-016,
-                               KL-COV-001 through KL-COV-010, KL-AMS-001
+                           tb: KL-TB-004 through KL-TB-028, KL-UVM-001 through KL-UVM-024,
+                               KL-RAND-003 through KL-RAND-005, KL-SVA-001 through KL-SVA-017,
+                               KL-COV-001 through KL-COV-011, KL-AMS-001
                                KL-TB-019 and KL-TB-020 review test inputs and termination
                                KL-TB-021 through KL-TB-025 check races, file I/O, setup and streams
+                               KL-TB-026 through KL-TB-028 check loops, disable fork and handles
+                               KL-RAND-005 checks signed remainders of $random
+                               KL-SVA-017 compares disable iff with the register reset
+                               KL-COV-011 finds covergroups that are never sampled
                                KL-UVM-022 through KL-UVM-024 review test exclusions, queues and arbitration
                                KL-SVA-013 through KL-SVA-016 review sampling and assumptions
                                KL-COV-009 and KL-COV-010 review embedded covergroups
@@ -322,7 +326,8 @@ void parse(Options &o, const Strings &args) {
             "KL-UVM-018", "KL-UVM-019", "KL-UVM-020", "KL-UVM-021",  "KL-TB-019",   "KL-TB-020",
             "KL-SVA-013", "KL-SVA-014", "KL-SVA-015", "KL-SVA-016",  "KL-COV-009",  "KL-COV-010",
             "KL-AMS-001", "KL-TB-021",  "KL-TB-022",  "KL-TB-023",   "KL-TB-024",   "KL-TB-025",
-            "KL-UVM-022", "KL-UVM-023", "KL-UVM-024"};
+            "KL-UVM-022", "KL-UVM-023", "KL-UVM-024", "KL-RAND-005", "KL-TB-026",   "KL-TB-027",
+            "KL-TB-028",  "KL-SVA-017", "KL-COV-011"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";
