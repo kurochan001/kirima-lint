@@ -2,6 +2,8 @@
 
 [日本語](README.ja.md) · [Plan](../PLAN.md) · [Cases](../../tests/cases/) · [JSON schema](../../schemas/report.schema.json)
 
+[Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
+
 The [illustrated guide to all 137 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
