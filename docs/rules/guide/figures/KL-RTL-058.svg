@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc" width="960" height="292" viewBox="0 0 960 292">
+  <title id="title">KL-RTL-058　番号が 0 に戻った後も古い項目を先に選べるか</title>
+  <desc id="desc">大小で比較 の場合は 13 が先 → 14 が先 → 0 が先　逆転。差の符号で比較 の場合は 13 が先 → 14 が先 → 15 が先。4 ビットの番号です。どの組も左側が先に到着しています。</desc>
+  <style>text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif }</style>
+  <rect x="1" y="1" width="958" height="290" rx="12" fill="#fafcfe" stroke="#c8d5df"/>
+  <text x="26" y="40" text-anchor="start" fill="#173b5d" font-size="23" font-weight="600">番号が 0 に戻った後も古い項目を先に選べるか</text>
+  <text x="930" y="40" text-anchor="end" fill="#173b5d" font-size="17" font-weight="600">KL-RTL-058</text>
+  <text x="306" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">番号 13 と 14</text>
+  <text x="556" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">番号 14 と 15</text>
+  <text x="806" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">番号 15 と 0</text>
+  <text x="24" y="132" text-anchor="start" fill="#173b5d" font-size="18" font-weight="600">大小で比較</text>
+  <rect x="186" y="98" width="240" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="306" y="133" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">13 が先</text>
+  <rect x="436" y="98" width="240" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="556" y="133" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">14 が先</text>
+  <rect x="686" y="98" width="240" height="55" rx="8" fill="#fff1db"/>
+  <text x="806" y="133" text-anchor="middle" fill="#813f10" font-size="19" font-weight="600">0 が先　逆転</text>
+  <text x="24" y="200" text-anchor="start" fill="#173b5d" font-size="18" font-weight="600">差の符号で比較</text>
+  <rect x="186" y="166" width="240" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="306" y="201" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">13 が先</text>
+  <rect x="436" y="166" width="240" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="556" y="201" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">14 が先</text>
+  <rect x="686" y="166" width="240" height="55" rx="8" fill="#d9f4ea"/>
+  <text x="806" y="201" text-anchor="middle" fill="#135d51" font-size="19" font-weight="600">15 が先</text>
+  <text x="26" y="265" text-anchor="start" fill="#395878" font-size="16" font-weight="600">4 ビットの番号です。どの組も左側が先に到着しています。</text>
+</svg>

@@ -4,6 +4,7 @@
 #include "cov_pitfalls.h"
 #include "ddr.h"
 #include "expression_pitfalls.h"
+#include "handbook.h"
 #include "kirima_checks.h"
 #include "optional.h"
 #include "runtime_checks.h"
@@ -263,6 +264,24 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectSocCvxif(symbol, report));
         if (report.opts.enabled("KL-TB-030") || report.opts.enabled("KL-SVA-018"))
             addAdvice(inspectSocMonitor(body, report));
+        if (report.opts.enabled("KL-RTL-058"))
+            addAdvice(inspectTicketOrder(body, report));
+        if (report.opts.enabled("KL-RTL-059"))
+            addAdvice(inspectPartialLoop(body, report));
+        if (report.opts.enabled("KL-RTL-060"))
+            addAdvice(inspectHiddenInputs(body, report, manager));
+        if (report.opts.enabled("KL-RTL-061"))
+            addAdvice(inspectTimeZero(body, report, manager));
+        if (report.opts.enabled("KL-RTL-062"))
+            addAdvice(inspectResetReady(body, report, manager));
+        if (report.opts.enabled("KL-TB-031"))
+            addAdvice(inspectUnknownLimit(body, report));
+        if (report.opts.enabled("KL-TB-032"))
+            addAdvice(inspectFixedVector(body, report));
+        if (report.opts.enabled("KL-COV-012"))
+            addAdvice(inspectStartupCover(body, report));
+        if (report.opts.enabled("KL-SVA-020"))
+            addAdvice(inspectYosysPath(body, report));
         if (svaConstraints)
             addAdvice(inspectSvaConstraints(body, report));
         if (report.opts.enabled("KL-RTL-018"))
@@ -424,6 +443,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectUnrCover(stmt, report));
         if (svaFormal)
             addAdvice(inspectSvaFormal(stmt, report));
+        if (report.opts.enabled("KL-SVA-019"))
+            addAdvice(inspectVerilatorSequence(stmt, report));
         if (enclosing && (report.opts.enabled("KL-SVA-001") || report.opts.enabled("KL-SVA-002")))
             addAdvice(inspectProperty(stmt, *enclosing, report));
         if (report.opts.enabled("KL-SVA-003"))

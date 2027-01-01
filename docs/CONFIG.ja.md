@@ -62,7 +62,7 @@ RTL または TB のディレクトリを指定しても、その分類の入力
 
 <a name="check-sets"></a>
 
-## 用途別の設定例 25 件
+## 用途別の設定例 29 件
 
 `examples/` の TOML はプロファイルと追加検査を指定します。入力ファイルはコマンドで渡します。たとえば設計品質の 4 規則に再収束の 2 規則を加えて、同梱の CDC 回路を調べられます。
 
@@ -87,6 +87,7 @@ build/kirima-lint --config examples/rtl-quality.toml \
 | `rtl` | [rtl-verification.toml](../examples/rtl-verification.toml) | 桁上がりと高インピーダンス | `KL-RTL-053`〜`054` |
 | `rtl` | [rtl-riscv.toml](../examples/rtl-riscv.toml) | RISC-V のタイマと PLIC の境界 | `KL-RTL-055`、`KL-RTL-057` |
 | `rtl` | [rtl-kirimasim-075.toml](../examples/rtl-kirimasim-075.toml) | kirimasim 0.7.5 VM の選択回路 | `KL-RTL-056` |
+| `rtl` | [rtl-handbook.toml](../examples/rtl-handbook.toml) | 順序番号・部分的な集計・再評価・リセット中の転送 | `KL-RTL-058`〜`062` |
 | `tb` | [tb-pitfalls.toml](../examples/tb-pitfalls.toml) | プロセス・配列・乱数・SVA・カバレッジ | `KL-TB-010`〜`012`、`KL-RAND-003`〜`004`、`KL-SVA-003`〜`004`、`KL-COV-002`〜`003` |
 | `tb` | [uvm-contracts.toml](../examples/uvm-contracts.toml) | UVM 呼び出し・条件式 | `KL-UVM-004`〜`009`、`KL-TB-013` |
 | `tb` | [sva-formal.toml](../examples/sva-formal.toml) | 前提条件・サンプル時点 | `KL-SVA-005`〜`011` |
@@ -99,10 +100,14 @@ build/kirima-lint --config examples/rtl-quality.toml \
 | `tb` | [tb-verification.toml](../examples/tb-verification.toml) | 競合・入出力・タイミング・ストリーム・UVM | `KL-TB-021`〜`025`、`KL-UVM-022`〜`024` |
 | `tb` | [tb-runtime.toml](../examples/tb-runtime.toml) | 走査・プロセス・乱数・無効な検査と測定 | `KL-TB-026`〜`028`、`KL-RAND-005`、`KL-SVA-017`、`KL-COV-011` |
 | `tb` | [tb-riscv.toml](../examples/tb-riscv.toml) | CV-X-IF・終了処理・固定応答の監視 | `KL-TB-029`〜`030`、`KL-SVA-018` |
+| `tb` | [tb-handbook.toml](../examples/tb-handbook.toml) | X を通す判定・固定幅の期待値・リセットの cover | `KL-TB-031`〜`032`、`KL-COV-012` |
+| `tb` | [tb-verilator.toml](../examples/tb-verilator.toml) | Verilator 5.052 と 5.054 のシーケンス | `KL-SVA-019` |
+| `tb` | [tb-yosys.toml](../examples/tb-yosys.toml) | Yosys 0.70 の階層参照 | `KL-SVA-020` |
 | `tb` | [tb-ams.toml](../examples/tb-ams.toml) | AMS ブリッジの名前照合 | `KL-AMS-001` |
 
-- 全 25 ファイルで重複を除くと 114 規則です。`KL-RTL-017` は設計品質と CDC の両方に含まれます。表の範囲表記を設定に使う際は、両端を含めて ID を 1 件ずつ列挙してください。
+- 全 29 ファイルで重複を除くと 124 規則です。`KL-RTL-017` は設計品質と CDC の両方に含まれます。表の範囲表記を設定に使う際は、両端を含めて ID を 1 件ずつ列挙してください。
 - [RISC-V SoC 用の設定](rules/README.ja.md#soc)では、`KL-SVA-018` の対象が 1 サイクル固定応答であることを確認してください。`KL-RTL-056` は kirimasim 0.7.5 VM 用で、ツールの版を自動判別しません。
+- `tb-verilator.toml` と `tb-yosys.toml` は、表に示した版で測った動作を基にしています。別の版では[実測した形](rules/guide/KL-SVA-019.md)を確認してから選んでください。
 - 設定例に含まれない選択式検査 24 件は[規則一覧](rules/README.ja.md#rule-index)から選びます。[`KL-TB-008`](rules/guide/KL-TB-008.md) には `timeOrder` が必要です。[`KL-SVA-012`](rules/guide/KL-SVA-012.md) は `kirimasim-formal` フォーク `38d1670` 向けのため、一般向けの `sva-formal.toml` から外しています。
 - [`KL-TB-018`](rules/guide/KL-TB-018.md) は kirimasim 0.7.4、[`KL-AMS-001`](rules/guide/KL-AMS-001.md) は kirimasim-ams のブリッジに限定して選びます。対象環境は自動判定しません。
 

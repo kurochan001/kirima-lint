@@ -62,4 +62,4 @@ build/kirima-lint --profile rtl --lang ja --synthesis portable demo.sv
 
 ---
 
-[← KL-RTL-057](KL-RTL-057.md) · [索引](README.md) · [KL-SYNTH-002 →](KL-SYNTH-002.md)
+[← KL-RTL-062](KL-RTL-062.md) · [索引](README.md) · [KL-SYNTH-002 →](KL-SYNTH-002.md)

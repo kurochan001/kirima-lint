@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## 全 149 規則の掲載例を確認した結果
+## 全 159 規則の掲載例を確認した結果
 
-2027-01-01、[`550f2d1`](https://github.com/kurochan001/kirima-lint/tree/550f2d1f820f55db6dee09197921dfa4fa202fce) に今回の 6 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+2027-01-01、[`3e388da`](https://github.com/kurochan001/kirima-lint/tree/3e388da5a30ba18922d68ac120408906b358a255) に今回の 10 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
 
-| ビルド | 検出例 149 件 | 対照例 149 件 | CTest |
+| ビルド | 検出例 159 件 | 対照例 159 件 | CTest |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 134） | すべて指摘なし | 87 / 87 合格 |
-| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 134） | すべて指摘なし | 87 / 87 合格 |
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 144） | すべて指摘なし | 90 / 90 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 144） | すべて指摘なし | 90 / 90 合格 |
 
-両構成で延べ 596 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+両構成で延べ 636 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
 
-Linux 上で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 496 テストを実行しました。slang-tidy なしの構成では CLI のソースに ASan と UBSan を適用し、同じビルド済みの slang をリンクしました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
+macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 538 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-### 追加 99 規則の評価資料
+### 追加 109 規則の評価資料
 
-最初の 50 規則に加えた 11 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+最初の 50 規則に加えた 12 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 99 規則の掲載例を対象にした 11 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+[ビルド](../README.ja.md#ビルドと実行)後、追加 109 規則の掲載例を対象にした 12 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -40,6 +40,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [加算器・同一エッジの競合・ファイル・タイミング・UVM](#verification) | 10 | [検出条件](rules/README.ja.md#verification) |
 | [走査・プロセス・乱数・無効な検査と測定](#runtime) | 6 | [検出条件](rules/README.ja.md#runtime) |
 | [RISC-V SoC・割り込み・バス監視](#soc) | 6 | [検出条件](rules/README.ja.md#soc) |
+| [LSI 検証手引きの不具合とツールの違い](#handbook) | 10 | [検出条件](rules/README.ja.md#handbook) |
 
 <a name="earlier-trials"></a>
 
@@ -645,4 +646,71 @@ ctest --test-dir build -R '^runtime_' --output-on-failure
 ctest --test-dir build -R '^soc_' --output-on-failure
 git clone https://github.com/kurochan001/kirimasim-riscv-soc.git ../kirimasim-riscv-soc
 python3 tools/evaluate_soc.py --repo ../kirimasim-riscv-soc --binary build/kirima-lint
+```
+
+<a name="handbook"></a>
+
+## LSI 検証手引きから得た 10 規則と修正前後の比較
+
+[規則ごとの条件と図解](rules/README.ja.md#handbook) · [再現スクリプト](../tools/evaluate_handbook.py) · [lsi-verification-handbook `81480a8`](https://github.com/kurochan001/lsi-verification-handbook/tree/81480a8a83a6ce6660d64795eb1ca3ef5bddae85)
+
+### 修正前後のソースでの確認
+
+2027-01-01 に macOS で、slang `9ab65473` を使って静的に検査しました。下表は再現スクリプトの全 25 構成です。件数は対象規則だけを数えます。
+
+| 入力 | 構成 | 結果 |
+|---|---:|---|
+| AXI 応答の並べ替え（[修正](https://github.com/kurochan001/lsi-verification-handbook/commit/980d87cea08fcfe1c9522c309f130363b19db5f3)の前後） | 2 | `KL-RTL-058` は修正前に書き込み用と読み出し用で計 2 件、修正後 0 件 |
+| 性能計測（[修正](https://github.com/kurochan001/lsi-verification-handbook/commit/45f853d93a9cd7a8a6976bd0c51b14ac0d35842f)の前後、`SLOTS` は 2 と既定の 4） | 4 | `KL-RTL-059` は修正前の `SLOTS=2` だけで 1 件。全要素を数える `SLOTS=4` と修正後は 0 件 |
+| APB レジスタと APB UART（[修正](https://github.com/kurochan001/lsi-verification-handbook/commit/0c037651409e49317409a4bbba2622878dbd89c5)の前後） | 4 | `KL-RTL-062` は修正前に各 1 件、修正後 0 件 |
+| 活性化関数の誤差判定（[修正](https://github.com/kurochan001/lsi-verification-handbook/commit/3dfd03a9cd96391a17005cd4d36efecbdf35bc49)の前後） | 2 | `KL-TB-031` は修正前 1 件、修正後 0 件 |
+| MXFP4 の期待値（[修正](https://github.com/kurochan001/lsi-verification-handbook/commit/7cc489cf593dc71090f0cc595aa260e86130154d)の前後） | 2 | `KL-TB-032` は修正前 1 件、修正後 0 件 |
+| [スキャン回路](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-scan-atpg/rtl/scan_logic.sv)と、故障の入力を関数の引数から外した変異 | 2 | `KL-RTL-060` は現行版 0 件、変異では 7 本の配線に各 1 件 |
+| [SVA の評価用 6 例](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-sva-patterns/probes/eval.sv)と[順序の検査](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-sva-patterns/sva/pat_order.sv) | 7 | `KL-SVA-019` は誤判定が記録された 5 例で各 1 件、正しく判定する 2 例は 0 件 |
+| 現行版に残る記述（[画像 DMA](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-image-soc/rtl/image_dma.sv#L31) と[上位 K 件の検証用コード](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-topk/topk_formal.sv#L35)） | 2 | `KL-RTL-062` と `KL-RTL-060` が各 1 件 |
+
+画像 DMA は、単体のシミュレーションでも指摘どおりに動きました。リセット中に書いた値は `pready = 1` で受理され、解除後のレジスタには残りません。この DMA を組み込んだ例では CPU のリセット解除が後になるため、同じ書き込みは起こりません。上位 K 件のコードは Yosys での証明だけに使われています。
+
+`KL-RTL-061`、`KL-SVA-020`、`KL-COV-012` には修正前のソースが残っていません。[検証の記録](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/PROVENANCE.ja.md)と自作の最小例から条件を決めました。`KL-COV-012` の元の事例はアナログ回路の試験で、起動時のリセットを動作中のリセットとして数えていたものです。
+
+### 掲載例の動作
+
+図解に載せた 10 組を実際に動かし、検出例で問題が起き、対照例で起きないことを確かめました。Icarus Verilog 14.0 開発版で `KL-RTL-058`〜`062`、`KL-TB-031`〜`032`、Verilator 5.052 と 5.054 で `KL-SVA-019` と `KL-COV-012`、Yosys 0.70 で `KL-SVA-020` を実行しました。
+
+### Verilator のシーケンスの実測
+
+規格から求めた違反サイクルと、各版の報告を比べました。両版で同じ波形を使い、値は規格どおりに判定すべき時刻を手計算で決めています。
+
+| 形 | 期待する違反 | 5.052 | 5.054 |
+|---|---|---|---|
+| `a \|=> !c[*0:6] ##1 (c && w==1)` | 10 | 4、9、10 | 4、9、10 |
+| `a \|=> !c[*0:$] ##1 (c && w==1)` | 10 | なし | なし |
+| `a \|=> c[->1] ##0 (w==1)` | 10 | なし | なし |
+| `a \|=> (!a) throughout c[->1]`、次のサイクルで完了 | なし | 6 | 6 |
+| `(a, x = v) ##1 c \|-> w == x` | 11 | 11 | 11 |
+| `(a, x = v) ##2 c \|-> w == x` | 12 | 4、12 | 4、12 |
+| `(a, x = v) ##1 c[->1] \|-> w == x` | 10 | 5、10 | 5、10 |
+| `a ##[1:5] c \|-> w==1` | 10 | なし | 10 |
+| `a \|-> ##[1:5] c ##1 b` | 7、12 | なし | 未対応のエラー |
+| `a \|=> c[->1]`、`a ##1 c[->1] \|-> w==1`、`a \|-> ##[1:$] (c && w==1)`、`a \|=> (!a) until_with c` | 各波形の規格値 | 一致 | 一致 |
+
+`##2` の例は、`v` を同じ値に保つと正しく判定されました。取り込んだ値の代わりに、後の `v` を使っていると考えられます。原因のソースは調べていません。
+
+### 指摘の量
+
+| 入力 | 解析した範囲 | 指摘 |
+|---|---|---|
+| lsi-verification-handbook `81480a8` の全 `.sv`・`.v` | 設計の検査対象と各ファイルの最上位モジュールから作った 1,119 構成。1,070 構成で完了し、49 構成は UVM や生成ファイルがないため未完了 | 上の表にある 3 件のほか、JTAG の試験用モデルで `KL-RTL-062` が 1 件 |
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/eea292de2aa6fb107127ade39b060a96949d2185) | 24,896 ファイルを 1 件ずつ、`rtl` と `tb` の両方で検査。どちらも 21,575 件で解析が完了し、残り 3,321 件は終了値 2 | `KL-SVA-019` が 3 ファイルで 4 件、`KL-RTL-060` が 1 件。ほかの 8 規則は 0 件 |
+
+kirimasim-tests の 5 件は、どれも規則の対象そのものです。`KL-SVA-019` の 4 件は 5.052 で違反を見逃す範囲付き遅延、`KL-RTL-060` の 1 件は関数が直接読む信号への追従を確かめるテストでした。これらのファイルは単独で検査しており、設計全体での誤検出率は測定していません。
+
+**既存の検査への影響**　規則を追加する前の [`3e388da`](https://github.com/kurochan001/kirima-lint/tree/3e388da5a30ba18922d68ac120408906b358a255) と比べました。kirimasim-tests から一定間隔で選んだ 2,075 ファイルを、`rtl` と `tb` の既定設定、および従来の選択式 137 規則を加えた設定で検査しました。延べ 8,300 構成で、終了値と JSON の出力がすべて一致しました。ファイル順の指定が必要な `KL-TB-008` は含みません。
+
+**再現手順**　ビルド後、先頭のコマンドで 3 組の回帰試験を実行できます。次の 2 行は、固定したリビジョンでの比較用です。
+
+```sh
+ctest --test-dir build -R '^handbook_' --output-on-failure
+git clone https://github.com/kurochan001/lsi-verification-handbook.git ../lsi-verification-handbook
+python3 tools/evaluate_handbook.py --repo ../lsi-verification-handbook --binary build/kirima-lint
 ```

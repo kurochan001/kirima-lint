@@ -655,6 +655,28 @@ std::optional<AsyncReset> asyncReset(const ProceduralBlockSymbol &proc,
     return {};
 }
 
+std::optional<AsyncReset> clockedReset(const ProceduralBlockSymbol &proc,
+                                       const InstanceBodySymbol &body) {
+    if (auto reset = asyncReset(proc, body))
+        return reset;
+    if (proc.isFromAssertion || (proc.procedureKind != ProceduralBlockKind::AlwaysFF &&
+                                 proc.procedureKind != ProceduralBlockKind::Always))
+        return {};
+    auto timed = sequenceBody(proc.getBody()).as_if<TimedStatement>();
+    auto branch = timed ? sequenceBody(timed->stmt).as_if<ConditionalStatement>() : nullptr;
+    if (!branch || !branch->ifFalse || !edgeOf(timed->timing, body))
+        return {};
+    auto guard = resetGuard(*branch, body);
+    if (!guard)
+        return {};
+    std::string name(guard->signal->name);
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char c) { return char(std::tolower(c)); });
+    if (name.find("rst") == std::string::npos && name.find("reset") == std::string::npos)
+        return {};
+    return AsyncReset{guard->signal, guard->site, guard->activeLow};
+}
+
 AdviceList inspectSequential(const InstanceBodySymbol &body, const Context &ctx,
                              const analysis::AnalysisManager &manager) {
     AdviceList result;

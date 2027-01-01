@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 149 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 159 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 149 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 159 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 138 checks can be selected individually, 54 for RTL and 84 for TB. See the [25 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 148 checks can be selected individually, 59 for RTL and 89 for TB. See the [29 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -43,6 +43,9 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [RISC-V interrupts](#soc) | `KL-RTL-055`, `KL-RTL-057` | [RTL](../../examples/rtl-riscv.toml) |
 | [Mux non-convergence](#soc) | `KL-RTL-056` | [kirimasim 0.7.5 VM](../../examples/rtl-kirimasim-075.toml) |
 | [CV-X-IF and bus monitoring](#soc) | `KL-TB-029`–`030`, `KL-SVA-018` | [TB](../../examples/tb-riscv.toml) |
+| [Order, partial loops, reevaluation and reset](#handbook) | `KL-RTL-058`–`062` | [RTL](../../examples/rtl-handbook.toml) |
+| [X, configuration changes and reset covers](#handbook) | `KL-TB-031`–`032`, `KL-COV-012` | [TB](../../examples/tb-handbook.toml) |
+| [Assertions that a tool gets wrong](#handbook) | `KL-SVA-019`, `KL-SVA-020` | [Verilator](../../examples/tb-verilator.toml), [Yosys](../../examples/tb-yosys.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -628,6 +631,31 @@ These are optional advisories. Use `--profile tb --check KL-TB-029` to select on
 `055` and `057` check a single comparison in an undelayed continuous assignment or net declaration. Reversed operands and simple AND enables are supported. PLIC priorities use `source_priority`, `uart_priority`, `irq_priority` or `plic_priority`. Thresholds use `threshold_value`, `threshold`, `m_threshold`, `s_threshold` or `plic_threshold`. Outputs use `machine_irq`, `supervisor_irq`, `plic_irq`, `meip` or `seip`. Both checks allow `_i` on inputs and `_o` on outputs.
 
 `KL-RTL-056` is a version-specific compatibility check. It does not determine convergence or prove a combinational loop. `KL-SVA-018` matches simple `|=>` forms. Review its applicability for variable latency, multiple outstanding requests or checks implemented in other modules.
+
+<a name="handbook"></a>
+
+## Checks from the LSI verification handbook
+
+[Trials and reproduction](../EVALUATION.md#handbook) · [RTL](../../examples/rtl-handbook.toml) · [TB](../../examples/tb-handbook.toml) · [Verilator](../../examples/tb-verilator.toml) · [Yosys](../../examples/tb-yosys.toml)
+
+These are optional advisories. They cover faults that remained while the regression passed and mistakes that a tool accepts without an error.
+
+| Guide (Japanese) | What to review | Reference |
+|---|---|---|
+| [`KL-RTL-058`](guide/KL-RTL-058.md) | A count that only reset clears is stored in an array, and a relational operator orders two entries. After the count wraps, a new entry looks older. | [AXI reorder](https://github.com/kurochan001/lsi-verification-handbook/commit/980d87cea08fcfe1c9522c309f130363b19db5f3) |
+| [`KL-RTL-059`](guide/KL-RTL-059.md) | A loop with a constant limit reads part of an array, while a write index can select beyond it. Applies only if nothing compares that index. | [Performance monitor](https://github.com/kurochan001/lsi-verification-handbook/commit/45f853d93a9cd7a8a6976bd0c51b14ac0d35842f) |
+| [`KL-RTL-060`](guide/KL-RTL-060.md) | A function called from a continuous assignment, a net declaration or `always @*` reads a changing signal that is not an argument. | [Scan logic](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-scan-atpg/rtl/scan_logic.sv#L13-L22) |
+| [`KL-RTL-061`](guide/KL-RTL-061.md) | Every signal read by `always @*` has a declared initial value, and the block determines a four-state output without one. | [8b/10b](https://github.com/kurochan001/lsi-verification-handbook/tree/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-linecode-8b10b) |
+| [`KL-RTL-062`](guide/KL-RTL-062.md) | A continuous assignment does not hold `pready` low during the register reset. Applies if the reset process uses `pready` to accept a transfer. | [APB](https://github.com/kurochan001/lsi-verification-handbook/commit/0c037651409e49317409a4bbba2622878dbd89c5) |
+| [`KL-TB-031`](guide/KL-TB-031.md) | A relational test on a four-state instance output decides a failure, and nothing else rejects X on that output. | [Activation](https://github.com/kurochan001/lsi-verification-handbook/commit/3dfd03a9cd96391a17005cd4d36efecbdf35bc49) |
+| [`KL-TB-032`](guide/KL-TB-032.md) | An index that grows with overridable parameters reaches the end of a vector declared with a literal width. | [MXFP4](https://github.com/kurochan001/lsi-verification-handbook/commit/7cc489cf593dc71090f0cc595aa260e86130154d) |
+| [`KL-SVA-019`](guide/KL-SVA-019.md) | Six measured sequence forms that Verilator 5.052 or 5.054 accepts, with results that differ from the standard. | [SVA probes](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-sva-patterns/probes/eval.sv) |
+| [`KL-SVA-020`](guide/KL-SVA-020.md) | A procedural immediate `assert`, `assume` or `cover` reads a signal inside an instance. Yosys 0.70 turns the name into an undriven wire. | [Register proof](https://github.com/kurochan001/lsi-verification-handbook/tree/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-register-formal) |
+| [`KL-COV-012`](guide/KL-COV-012.md) | A cover that matches the register reset alone or only its release. | [Startup reset](https://github.com/kurochan001/lsi-verification-handbook/commit/05e957ff9eb4c7dcbbc89bd0ee2a6a6bc79fc179) |
+
+`KL-RTL-058` and `KL-RTL-059` do not determine whether a run reaches the failing value. If another mechanism limits the count or the index, review the check for that limit. `KL-RTL-062` is a design policy that keeps transfers from being lost. AMBA APB does not require it.
+
+`KL-SVA-019` and `KL-SVA-020` reflect results measured with specific tools and releases. The CLI does not detect either. `KL-TB-031` leaves equality comparisons to [`KL-TB-001`](guide/KL-TB-001.md), so use both.
 
 <a name="experiments"></a>
 

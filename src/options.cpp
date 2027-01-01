@@ -33,7 +33,7 @@ void usage() {
   --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
-                           rtl: KL-RTL-004 through KL-RTL-057
+                           rtl: KL-RTL-004 through KL-RTL-062
                                 KL-RTL-015 through KL-RTL-018 cover design quality
                                 CDC: KL-RTL-017 (multi-bit), KL-RTL-019 (single-source
                                 reconvergence), KL-RTL-020 (multi-source reconvergence)
@@ -47,9 +47,11 @@ void usage() {
                                 KL-RTL-053 and KL-RTL-054 check carry loss and high impedance
                                 KL-RTL-055 and KL-RTL-057 check RISC-V timer and PLIC comparisons
                                 KL-RTL-056 checks an always_comb pattern for kirimasim 0.7.5 VM
-                           tb: KL-TB-004 through KL-TB-030, KL-UVM-001 through KL-UVM-024,
-                               KL-RAND-003 through KL-RAND-005, KL-SVA-001 through KL-SVA-018,
-                               KL-COV-001 through KL-COV-011, KL-AMS-001
+                                KL-RTL-058 through KL-RTL-062 check order numbers, partial loops,
+                                function inputs, always @* at time 0 and PREADY during reset
+                           tb: KL-TB-004 through KL-TB-032, KL-UVM-001 through KL-UVM-024,
+                               KL-RAND-003 through KL-RAND-005, KL-SVA-001 through KL-SVA-020,
+                               KL-COV-001 through KL-COV-012, KL-AMS-001
                                KL-TB-019 and KL-TB-020 review test inputs and termination
                                KL-TB-021 through KL-TB-025 check races, file I/O, setup and streams
                                KL-TB-026 through KL-TB-028 check loops, disable fork and handles
@@ -59,6 +61,10 @@ void usage() {
                                KL-TB-029 checks unused CV-X-IF connections
                                KL-TB-030 checks test termination before assertion reporting
                                KL-SVA-018 checks one-cycle bus response properties
+                               KL-TB-031 and KL-TB-032 check limits with X and fixed vector widths
+                               KL-COV-012 finds covers that the initial reset already matches
+                               KL-SVA-019 targets sequences on Verilator 5.052 and 5.054
+                               KL-SVA-020 targets hierarchical names in checks on Yosys 0.70
                                KL-UVM-022 through KL-UVM-024 review test exclusions, queues and arbitration
                                KL-SVA-013 through KL-SVA-016 review sampling and assumptions
                                KL-COV-009 and KL-COV-010 review embedded covergroups
@@ -317,7 +323,8 @@ void parse(Options &o, const Strings &args) {
             "KL-RTL-034", "KL-RTL-035", "KL-RTL-036", "KL-RTL-037", "KL-RTL-038", "KL-RTL-039",
             "KL-RTL-040", "KL-RTL-041", "KL-RTL-042", "KL-RTL-043", "KL-RTL-044", "KL-RTL-045",
             "KL-RTL-046", "KL-RTL-047", "KL-RTL-048", "KL-RTL-049", "KL-RTL-050", "KL-RTL-051",
-            "KL-RTL-052", "KL-RTL-053", "KL-RTL-054", "KL-RTL-055", "KL-RTL-056", "KL-RTL-057"};
+            "KL-RTL-052", "KL-RTL-053", "KL-RTL-054", "KL-RTL-055", "KL-RTL-056", "KL-RTL-057",
+            "KL-RTL-058", "KL-RTL-059", "KL-RTL-060", "KL-RTL-061", "KL-RTL-062"};
         static const std::set<std::string> tb = {
             "KL-TB-004",  "KL-TB-005",  "KL-TB-006",  "KL-TB-007",   "KL-TB-008",   "KL-TB-009",
             "KL-UVM-001", "KL-UVM-002", "KL-UVM-003", "KL-SVA-001",  "KL-SVA-002",  "KL-COV-001",
@@ -332,7 +339,8 @@ void parse(Options &o, const Strings &args) {
             "KL-SVA-013", "KL-SVA-014", "KL-SVA-015", "KL-SVA-016",  "KL-COV-009",  "KL-COV-010",
             "KL-AMS-001", "KL-TB-021",  "KL-TB-022",  "KL-TB-023",   "KL-TB-024",   "KL-TB-025",
             "KL-UVM-022", "KL-UVM-023", "KL-UVM-024", "KL-RAND-005", "KL-TB-026",   "KL-TB-027",
-            "KL-TB-028",  "KL-SVA-017", "KL-COV-011", "KL-TB-029",   "KL-TB-030",   "KL-SVA-018"};
+            "KL-TB-028",  "KL-SVA-017", "KL-COV-011", "KL-TB-029",   "KL-TB-030",   "KL-SVA-018",
+            "KL-TB-031",  "KL-TB-032",  "KL-COV-012", "KL-SVA-019",  "KL-SVA-020"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";

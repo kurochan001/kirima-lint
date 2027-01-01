@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## Reproducing the 149 reference examples
+## Reproducing the 159 reference examples
 
-On 2027-01-01 we used the six new checks on top of [`550f2d1`](https://github.com/kurochan001/kirima-lint/tree/550f2d1f820f55db6dee09197921dfa4fa202fce) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+On 2027-01-01 we used the ten new checks on top of [`3e388da`](https://github.com/kurochan001/kirima-lint/tree/3e388da5a30ba18922d68ac120408906b358a255) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
 
-| Build | 149 triggering examples | 149 controls | CTest suites |
+| Build | 159 triggering examples | 159 controls | CTest suites |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 134 advisories | All clean | 87 / 87 passed |
-| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 134 advisories | All clean | 87 / 87 passed |
+| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 144 advisories | All clean | 90 / 90 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 144 advisories | All clean | 90 / 90 passed |
 
-All 596 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+All 636 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both Linux runs used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 496 tests. The build without slang-tidy instrumented the CLI sources with ASan and UBSan and linked the same prebuilt slang library. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 538 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 99 additional rules
+### Evaluations of the 109 additional rules
 
-The eleven groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The twelve groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the eleven guide suites for the 99 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the twelve guide suites for the 109 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -40,6 +40,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [Adder, same-edge races, files, timing and UVM](#verification) | 10 | [Detection criteria](rules/README.md#verification) |
 | [Loops, processes, randomization, inactive assertions and coverage](#runtime) | 6 | [Detection criteria](rules/README.md#runtime) |
 | [RISC-V SoC, interrupts and bus monitors](#soc) | 6 | [Detection criteria](rules/README.md#soc) |
+| [Handbook faults and tool differences](#handbook) | 10 | [Detection criteria](rules/README.md#handbook) |
 
 <a name="earlier-trials"></a>
 
@@ -645,4 +646,71 @@ All 18 configurations below completed analysis on 2027-01-01. We did not rerun u
 ctest --test-dir build -R '^soc_' --output-on-failure
 git clone https://github.com/kurochan001/kirimasim-riscv-soc.git ../kirimasim-riscv-soc
 python3 tools/evaluate_soc.py --repo ../kirimasim-riscv-soc --binary build/kirima-lint
+```
+
+<a name="handbook"></a>
+
+## Ten checks from the LSI verification handbook and comparison of fixes
+
+[Detection criteria](rules/README.md#handbook) · [Reproduction script](../tools/evaluate_handbook.py) · [lsi-verification-handbook `81480a8`](https://github.com/kurochan001/lsi-verification-handbook/tree/81480a8a83a6ce6660d64795eb1ca3ef5bddae85)
+
+### Sources before and after each fix
+
+On 2027-01-01 we analyzed these inputs on macOS with slang `9ab65473`. The table lists all 25 configurations of the reproduction script and counts only the rule under test.
+
+| Input | Configurations | Result |
+|---|---:|---|
+| AXI response reordering, before and after its [fix](https://github.com/kurochan001/lsi-verification-handbook/commit/980d87cea08fcfe1c9522c309f130363b19db5f3) | 2 | `KL-RTL-058` reports two sites before, one for writes and one for reads, and none after |
+| Performance monitor, before and after its [fix](https://github.com/kurochan001/lsi-verification-handbook/commit/45f853d93a9cd7a8a6976bd0c51b14ac0d35842f), with `SLOTS` at 2 and at the default of 4 | 4 | `KL-RTL-059` reports one site, before the fix with `SLOTS=2`. None with `SLOTS=4`, where the loop covers every entry, and none after |
+| APB registers and APB UART, before and after their [fix](https://github.com/kurochan001/lsi-verification-handbook/commit/0c037651409e49317409a4bbba2622878dbd89c5) | 4 | `KL-RTL-062` reports one site in each before and none after |
+| Error limit of an activation function, before and after its [fix](https://github.com/kurochan001/lsi-verification-handbook/commit/3dfd03a9cd96391a17005cd4d36efecbdf35bc49) | 2 | `KL-TB-031` reports one site before and none after |
+| Expected values for MXFP4, before and after their [fix](https://github.com/kurochan001/lsi-verification-handbook/commit/7cc489cf593dc71090f0cc595aa260e86130154d) | 2 | `KL-TB-032` reports one site before and none after |
+| [Scan logic](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-scan-atpg/rtl/scan_logic.sv) and a mutation that removes the fault inputs from the function arguments | 2 | `KL-RTL-060` reports nothing in the current source and one site on each of seven wires in the mutation |
+| [Six SVA probes](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-sva-patterns/probes/eval.sv) and the [order property](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-sva-patterns/sva/pat_order.sv) | 7 | `KL-SVA-019` reports one site in each of the five recorded as wrong and none in the two evaluated correctly |
+| Code in the current revision, an [image DMA](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-image-soc/rtl/image_dma.sv#L31) and a [top-K proof harness](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-topk/topk_formal.sv#L35) | 2 | One `KL-RTL-062` and one `KL-RTL-060` |
+
+A standalone simulation of the image DMA confirmed its finding. A write during reset completes with `pready = 1`, and the value is missing after the release. In the SoC example that contains this DMA, the CPU leaves reset later, so this write does not occur. The top-K harness is used only for proofs with Yosys.
+
+No faulty revision remains for `KL-RTL-061`, `KL-SVA-020` and `KL-COV-012`. Their criteria come from the [verification record](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/PROVENANCE.md) and minimal examples written for this project. The case behind `KL-COV-012` was an analog circuit test that counted its startup reset as a reset during operation.
+
+### Behavior of the guide examples
+
+We ran the ten pairs from the guide. Each triggering example showed the described problem and its control did not. Icarus Verilog 14.0 (development) ran `KL-RTL-058`–`062` and `KL-TB-031`–`032`, Verilator 5.052 and 5.054 ran `KL-SVA-019` and `KL-COV-012`, and Yosys 0.70 read `KL-SVA-020`.
+
+### Measured sequences on Verilator
+
+The table compares the cycles of violations required by the standard with the reports of each release. Both releases used the same traces. We worked out the expected cycles by hand.
+
+| Form | Expected violations | 5.052 | 5.054 |
+|---|---|---|---|
+| `a \|=> !c[*0:6] ##1 (c && w==1)` | 10 | 4, 9, 10 | 4, 9, 10 |
+| `a \|=> !c[*0:$] ##1 (c && w==1)` | 10 | None | None |
+| `a \|=> c[->1] ##0 (w==1)` | 10 | None | None |
+| `a \|=> (!a) throughout c[->1]`, completed in the next cycle | None | 6 | 6 |
+| `(a, x = v) ##1 c \|-> w == x` | 11 | 11 | 11 |
+| `(a, x = v) ##2 c \|-> w == x` | 12 | 4, 12 | 4, 12 |
+| `(a, x = v) ##1 c[->1] \|-> w == x` | 10 | 5, 10 | 5, 10 |
+| `a ##[1:5] c \|-> w==1` | 10 | None | 10 |
+| `a \|-> ##[1:5] c ##1 b` | 7, 12 | None | Unsupported error |
+| `a \|=> c[->1]`, `a ##1 c[->1] \|-> w==1`, `a \|-> ##[1:$] (c && w==1)` and `a \|=> (!a) until_with c` | As required for each trace | Match | Match |
+
+The `##2` form was correct when `v` kept the same value. This suggests that a later sample of `v` replaces the captured one. We did not examine the Verilator source.
+
+### Number of findings
+
+| Input | Analyzed | Findings |
+|---|---|---|
+| All `.sv` and `.v` files of lsi-verification-handbook `81480a8` | 1,119 configurations made from the DUT lint targets and the top module of each other file. 1,070 completed. The other 49 need UVM or generated files | Three sites from the table above and one `KL-RTL-062` in a JTAG test model |
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/eea292de2aa6fb107127ade39b060a96949d2185) | 24,896 files, one at a time with both `rtl` and `tb`. Each profile completed for 21,575 files. The other 3,321 exited with status 2 | Four `KL-SVA-019` in three files and one `KL-RTL-060`. None from the other eight rules |
+
+All five findings in kirimasim-tests match the intended pattern. The four `KL-SVA-019` sites use delay ranges that hide violations on 5.052. The `KL-RTL-060` site belongs to a test of signals that a function reads directly. Each file was analyzed alone, so precision on complete designs remains unmeasured.
+
+**Effect on existing checks**  We compared this version with its parent, [`3e388da`](https://github.com/kurochan001/kirima-lint/tree/3e388da5a30ba18922d68ac120408906b358a255). We checked 2,075 evenly spaced files from kirimasim-tests with the `rtl` and `tb` defaults and again with the 137 existing optional checks. Exit codes and JSON output matched in all 8,300 configurations. `KL-TB-008` was left out, as it needs a file order.
+
+**Reproduction**  After building, the first command runs the three regression suites. The other two compare the pinned revisions.
+
+```sh
+ctest --test-dir build -R '^handbook_' --output-on-failure
+git clone https://github.com/kurochan001/lsi-verification-handbook.git ../lsi-verification-handbook
+python3 tools/evaluate_handbook.py --repo ../lsi-verification-handbook --binary build/kirima-lint
 ```

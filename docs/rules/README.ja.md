@@ -4,15 +4,15 @@
 
 [オープンソースツールと認められた用途](../OPEN_SOURCE_TOOLS.ja.md)
 
-[全 149 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 159 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 149 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 159 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 138 件のうち、54 件は RTL、84 件は TB に適用します。[設定例 25 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 148 件のうち、59 件は RTL、89 件は TB に適用します。[設定例 29 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -43,6 +43,9 @@
 | [RISC-V の割り込み](#soc) | `KL-RTL-055`、`KL-RTL-057` | [RTL 用](../../examples/rtl-riscv.toml) |
 | [選択回路の非収束](#soc) | `KL-RTL-056` | [kirimasim 0.7.5 VM 用](../../examples/rtl-kirimasim-075.toml) |
 | [CV-X-IF とバス監視](#soc) | `KL-TB-029`〜`030`、`KL-SVA-018` | [TB 用](../../examples/tb-riscv.toml) |
+| [順序・集計・再評価・リセット](#handbook) | `KL-RTL-058`〜`062` | [RTL 用](../../examples/rtl-handbook.toml) |
+| [X と構成変更、リセットの cover](#handbook) | `KL-TB-031`〜`032`、`KL-COV-012` | [TB 用](../../examples/tb-handbook.toml) |
+| [ツールが誤るアサーション](#handbook) | `KL-SVA-019`、`KL-SVA-020` | [Verilator 用](../../examples/tb-verilator.toml)、[Yosys 用](../../examples/tb-yosys.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -628,6 +631,31 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 `055` と `057` は遅延のない連続代入とネット宣言の単一比較を調べます。左右を入れ替えた比較や単純な許可信号との論理積も扱います。PLIC の信号名は `source_priority`、`uart_priority`、`irq_priority`、`plic_priority` と、`threshold_value`、`threshold`、`m_threshold`、`s_threshold`、`plic_threshold` の組です。通知先は `machine_irq`、`supervisor_irq`、`plic_irq`、`meip`、`seip` です。両規則とも入力の `_i` と出力の `_o` を許容します。
 
 `KL-RTL-056` だけは版固有の互換性検査です。実際の収束や回路の閉路は判定しません。`KL-SVA-018` は単純な `|=>` 形式を照合します。可変レイテンシ、複数の未完了要求、別モジュールでの照合には適用範囲を見直してください。
+
+<a name="handbook"></a>
+
+## LSI 検証手引きの検証結果から得た検査
+
+[実例と再現手順](../EVALUATION.ja.md#handbook) · [RTL](../../examples/rtl-handbook.toml) · [TB](../../examples/tb-handbook.toml) · [Verilator](../../examples/tb-verilator.toml) · [Yosys](../../examples/tb-yosys.toml)
+
+すべて選択式の助言です。回帰試験が合格していても残っていた不具合と、ツールがエラーにしない誤りを対象にしました。
+
+| 図解 | 確認する記述 | 検証例 |
+|---|---|---|
+| [`KL-RTL-058`](guide/KL-RTL-058.md) | リセットでしか戻らない通し番号を配列に保存し、2 要素の大小で順序を決めています。番号が一巡すると新しい項目が古いと判定されます。 | [AXI 並べ替え](https://github.com/kurochan001/lsi-verification-handbook/commit/980d87cea08fcfe1c9522c309f130363b19db5f3) |
+| [`KL-RTL-059`](guide/KL-RTL-059.md) | 定数回のループが配列の一部だけを読み、書き込みの添字はその外も指せます。添字を比較する箇所がない場合に限ります。 | [性能計測](https://github.com/kurochan001/lsi-verification-handbook/commit/45f853d93a9cd7a8a6976bd0c51b14ac0d35842f) |
+| [`KL-RTL-060`](guide/KL-RTL-060.md) | 連続代入、ネット宣言、`always @*` から呼ぶ関数が、引数以外の変化する信号を読んでいます。 | [スキャン回路](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-scan-atpg/rtl/scan_logic.sv#L13-L22) |
+| [`KL-RTL-061`](guide/KL-RTL-061.md) | `always @*` が読む信号がすべて宣言時の初期値を持ち、初期値のない 4 値の出力を決めています。 | [8b/10b](https://github.com/kurochan001/lsi-verification-handbook/tree/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-linecode-8b10b) |
+| [`KL-RTL-062`](guide/KL-RTL-062.md) | `pready` の連続代入が、レジスタのリセット中に 0 と確定しません。リセットを判定する手続きが `pready` で転送を受け付ける場合に調べます。 | [APB](https://github.com/kurochan001/lsi-verification-handbook/commit/0c037651409e49317409a4bbba2622878dbd89c5) |
+| [`KL-TB-031`](guide/KL-TB-031.md) | インスタンスの 4 値出力を大小比較し、真のときだけ不合格にします。同じ出力の X を別に調べていない場合に限ります。 | [活性化関数](https://github.com/kurochan001/lsi-verification-handbook/commit/3dfd03a9cd96391a17005cd4d36efecbdf35bc49) |
+| [`KL-TB-032`](guide/KL-TB-032.md) | 数値で幅を書いたベクタを、パラメーターと共に増える添字で選び、現在の構成で上端に届いています。 | [MXFP4](https://github.com/kurochan001/lsi-verification-handbook/commit/7cc489cf593dc71090f0cc595aa260e86130154d) |
+| [`KL-SVA-019`](guide/KL-SVA-019.md) | Verilator 5.052 または 5.054 が受理し、規格と異なる結果を出したシーケンスの形です。実測した 6 種類に限ります。 | [SVA の記録](https://github.com/kurochan001/lsi-verification-handbook/blob/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-sva-patterns/probes/eval.sv) |
+| [`KL-SVA-020`](guide/KL-SVA-020.md) | 手続き内の即時 `assert`、`assume`、`cover` がインスタンス内の信号を階層名で読んでいます。Yosys 0.70 では駆動元のない線になります。 | [レジスタの証明](https://github.com/kurochan001/lsi-verification-handbook/tree/81480a8a83a6ce6660d64795eb1ca3ef5bddae85/examples/local-register-formal) |
+| [`KL-COV-012`](guide/KL-COV-012.md) | レジスタのリセットだけ、またはリセットから解除への変化だけで成立する cover です。 | [起動時のリセット](https://github.com/kurochan001/lsi-verification-handbook/commit/05e957ff9eb4c7dcbbc89bd0ee2a6a6bc79fc179) |
+
+`KL-RTL-058` と `KL-RTL-059` は、不具合が起きる値まで実際に到達するかを判定しません。別の仕組みで番号や添字を制限している場合は、その検査を確認してください。`KL-RTL-062` は AMBA APB の規定ではなく、転送を失わないための設計方針です。
+
+`KL-SVA-019` と `KL-SVA-020` は特定のツールと版で測った結果です。CLI はシミュレータの種類や版を判別しません。`KL-TB-031` は等号の比較を扱わないため、[`KL-TB-001`](guide/KL-TB-001.md) と併用してください。
 
 <a name="experiments"></a>
 

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc" width="960" height="292" viewBox="0 0 960 292">
+  <title id="title">KL-COV-012　動作中のリセットを試したと言えるか</title>
+  <desc id="desc">!rst_n ##1 rst_n の場合は 成立　誤解 → 成立 → 起動したこと。busy から始める の場合は 不成立 → 成立 → 動作中に試した。Verilator 5.052 と 5.054 で、両方の波形を実行した結果です。</desc>
+  <style>text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif }</style>
+  <rect x="1" y="1" width="958" height="290" rx="12" fill="#fafcfe" stroke="#c8d5df"/>
+  <text x="26" y="40" text-anchor="start" fill="#173b5d" font-size="23" font-weight="600">動作中のリセットを試したと言えるか</text>
+  <text x="930" y="40" text-anchor="end" fill="#173b5d" font-size="17" font-weight="600">KL-COV-012</text>
+  <text x="306" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">起動時のリセットのみ</text>
+  <text x="556" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">動作中にもリセット</text>
+  <text x="806" y="84" text-anchor="middle" fill="#465f79" font-size="17" font-weight="600">分かること</text>
+  <text x="24" y="132" text-anchor="start" fill="#173b5d" font-size="15" font-weight="600">!rst_n ##1 rst_n</text>
+  <rect x="186" y="98" width="240" height="55" rx="8" fill="#fff1db"/>
+  <text x="306" y="133" text-anchor="middle" fill="#813f10" font-size="19" font-weight="600">成立　誤解</text>
+  <rect x="436" y="98" width="240" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="556" y="133" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">成立</text>
+  <rect x="686" y="98" width="240" height="55" rx="8" fill="#fff1db"/>
+  <text x="806" y="133" text-anchor="middle" fill="#813f10" font-size="19" font-weight="600">起動したこと</text>
+  <text x="24" y="200" text-anchor="start" fill="#173b5d" font-size="15" font-weight="600">busy から始める</text>
+  <rect x="186" y="166" width="240" height="55" rx="8" fill="#d9f4ea"/>
+  <text x="306" y="201" text-anchor="middle" fill="#135d51" font-size="19" font-weight="600">不成立</text>
+  <rect x="436" y="166" width="240" height="55" rx="8" fill="#eaf1f9"/>
+  <text x="556" y="201" text-anchor="middle" fill="#173b5d" font-size="19" font-weight="600">成立</text>
+  <rect x="686" y="166" width="240" height="55" rx="8" fill="#d9f4ea"/>
+  <text x="806" y="201" text-anchor="middle" fill="#135d51" font-size="19" font-weight="600">動作中に試した</text>
+  <text x="26" y="265" text-anchor="start" fill="#395878" font-size="16" font-weight="600">Verilator 5.052 と 5.054 で、両方の波形を実行した結果です。</text>
+</svg>

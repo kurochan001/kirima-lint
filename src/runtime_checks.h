@@ -15,6 +15,9 @@ struct AsyncReset {
 };
 std::optional<AsyncReset> asyncReset(const slang::ast::ProceduralBlockSymbol &proc,
                                      const slang::ast::InstanceBodySymbol &body);
+// The same for a synchronous reset, which only its name tells from other guards.
+std::optional<AsyncReset> clockedReset(const slang::ast::ProceduralBlockSymbol &proc,
+                                       const slang::ast::InstanceBodySymbol &body);
 AdviceList inspectResetPolarity(const slang::ast::InstanceBodySymbol &body, const Report &report);
 
 AdviceList inspectForeachResize(const slang::ast::ForeachLoopStatement &loop, const Report &report);
