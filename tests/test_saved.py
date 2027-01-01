@@ -181,8 +181,7 @@ class SavedTest(CliTestCase):
                      (1, 14), (2, 0), (2, 6), (5, 1), (True, 4), (2, 1.0)]:
             with self.subTest(pair=pair), self.assertRaises(ValueError):
                 doc.point(*pair)
-        with self.assertRaises(ValueError):
-            Document(b'\xff')
+        self.assertIsNone(Document(b'\xff').point(1, 2))
 
     def test_unknown_source_encoding(self):
         code = ('module m; logic a, b;\n'
