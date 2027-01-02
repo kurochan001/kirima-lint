@@ -152,6 +152,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     const ProceduralBlockSymbol *enclosing = nullptr; // also set for module-level assertions
     const ImmediateAssertionStatement *assertion = nullptr;
     const ConditionalStatement *parentIf = nullptr;
+    // Objects that the enclosing conditions prove to be UVM items, not sequences.
+    std::vector<const Expression *> provenItems;
     struct Adjacent {
         const Statement *previous = nullptr;
         const Statement *current = nullptr;
@@ -532,7 +534,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         if (report.opts.enabled("KL-TB-018"))
             addAdvice(inspectDpiSlice(call, report));
         if (uvmContracts) {
-            if (auto item = inspectUvmCall(call, report))
+            auto item = inspectUvmCall(call, report);
+            auto isArgument = [&](const Expression *known) {
+                return known->isEquivalentTo(call.arguments()[0]->unwrapImplicitConversions());
+            };
+            if (item && (item->id != "KL-UVM-006" ||
+                         std::none_of(provenItems.begin(), provenItems.end(), isArgument)))
                 emitAdvice(*item);
         }
         if (report.opts.enabled("KL-TB-005"))
@@ -811,24 +818,30 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         auto previous = parentIf;
         parentIf = &stmt;
+        const Expression *condition = stmt.conditions.size() == 1 && !stmt.conditions[0].pattern
+                                          ? &*stmt.conditions[0].expr
+                                          : nullptr;
         // UVM packing macros use a constant width test to select a method.
         // Keep walking both arms for existing rules, but check API contracts
         // only on the selected arm if slang has proved the condition.
-        const auto *value =
-            uvmContracts && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern
-                ? stmt.conditions[0].expr->getConstant()
-                : nullptr;
-        if (value && value->isInteger() && !value->hasUnknown()) {
-            stmt.visitExprs(*this);
-            uvmContracts = value->isTrue();
-            stmt.ifTrue.visit(*this);
-            uvmContracts = !value->isTrue();
-            if (stmt.ifFalse)
-                stmt.ifFalse->visit(*this);
-            uvmContracts = true;
-        } else {
-            visitDefault(stmt);
-        }
+        const auto *value = uvmContracts && condition ? condition->getConstant() : nullptr;
+        const bool constant = value && value->isInteger() && !value->hasUnknown();
+        auto visitBranch = [&](const Statement &branch, bool taken) {
+            const bool contracts = uvmContracts;
+            auto item = uvmContracts && condition ? provenItem(*condition, taken) : nullptr;
+            if (constant)
+                uvmContracts = value->isTrue() == taken;
+            if (item)
+                provenItems.push_back(item);
+            branch.visit(*this);
+            if (item)
+                provenItems.pop_back();
+            uvmContracts = contracts;
+        };
+        stmt.visitExprs(*this);
+        visitBranch(stmt.ifTrue, true);
+        if (stmt.ifFalse)
+            visitBranch(*stmt.ifFalse, false);
         parentIf = previous;
     }
 

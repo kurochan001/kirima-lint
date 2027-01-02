@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "uvm_contracts.h"
 #include <slang/ast/expressions/LiteralExpressions.h>
+#include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/symbols/ParameterSymbols.h>
 #include <slang/ast/symbols/VariableSymbols.h>
 
@@ -118,6 +119,36 @@ std::optional<Advice> checkDefault(const CallExpression &call, const SubroutineS
         span.end()};
 }
 } // namespace
+
+// The library's `uvm_do and `uvm_send accept an item or a sequence. They call
+// start_item only after is_item() or a failed cast to uvm_sequence_base.
+const Expression *provenItem(const Expression &condition, bool branch) {
+    auto &expr = condition.unwrapImplicitConversions();
+    if (auto unary = expr.as_if<UnaryExpression>(); unary && unary->op == UnaryOperator::LogicalNot)
+        return provenItem(unary->operand(), !branch);
+    auto call = expr.as_if<CallExpression>();
+    if (!call)
+        return nullptr;
+    auto library = [](const Scope *pkg) {
+        auto symbol = pkg ? &pkg->asSymbol() : nullptr;
+        return symbol && symbol->kind == SymbolKind::Package && symbol->name == "uvm_pkg";
+    };
+    if (!call->isSystemCall()) {
+        auto method = std::get<const SubroutineSymbol *>(call->subroutine);
+        auto owner = method->getParentScope();
+        auto cls = owner ? owner->asSymbol().as_if<ClassType>() : nullptr;
+        return branch && method->name == "is_item" && cls && library(cls->getParentScope())
+                   ? call->thisClass()
+                   : nullptr;
+    }
+    if (branch || call->getSubroutineName() != "$cast" || call->arguments().size() != 2)
+        return nullptr;
+    // A failed cast to a derived type does not exclude other sequences.
+    auto target = call->arguments()[0]->type->getCanonicalType().as_if<ClassType>();
+    if (!target || target->name != "uvm_sequence_base" || !library(target->getParentScope()))
+        return nullptr;
+    return &call->arguments()[1]->unwrapImplicitConversions();
+}
 
 std::optional<Advice> inspectUvmSequences(const CallExpression &call,
                                           const SubroutineSymbol &method, const ClassType &owner,
