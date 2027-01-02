@@ -47,7 +47,7 @@ build/kirima-lint --profile tb --check KL-SVA-017 --lang ja demo.sv
 
 ## 検出範囲と根拠
 
-同じモジュールの `always_ff` が非同期リセットとして使う信号と、モジュール直下の `assert`・`assume`・`cover` の `disable iff` を比べます。名前付きプロパティと `default disable iff` も対象です。条件は信号、その否定、どちらかを定数の 0 か 1 と比べる式、それらを `||` でつないだ式に限ります。マクロでよく使う `(rst_n) !== '0` も対象です。X や別の信号との比較は判定しません。同期リセット、両方の極性で使われる信号、階層をまたぐ接続は判定しません。`disabledWhen` は検査が無効になる信号値です。
+同じモジュールの `always_ff` が非同期リセットとして使う信号と、モジュール直下の `assert`・`assume`・`cover` の `disable iff` を比べます。名前付きプロパティと `default disable iff` も対象です。条件は信号、その否定、どちらかを定数と比べる式、それらを `||` でつないだ式に限ります。マクロでよく使う `(rst_n) !== '0` も対象です。符号付きの 1 ビットは、符号付きの比較で 0 か −1 に広がるものとして計算します。信号の値で結果が変わらない比較、X や別の信号との比較は判定しません。同期リセット、両方の極性で使われる信号、階層をまたぐ接続は判定しません。`disabledWhen` は検査が無効になる信号値です。
 
 `--format json` を付けると、次の値を確認できます。
 
@@ -57,7 +57,7 @@ build/kirima-lint --profile tb --check KL-SVA-017 --lang ja demo.sv
 | `disabledWhen` | `"1"` |
 | `reset` | `"rst_n"` |
 
-[IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) 9.2.2.4、16.12 節 · [検証例](../../EVALUATION.ja.md#runtime) · [実装](../../../src/runtime_reset.cpp) · [回帰試験](../../../tests/test_runtime_reset.py)
+[IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) 9.2.2.4、11.8.2、16.12 節 · [検証例](../../EVALUATION.ja.md#runtime) · [実装](../../../src/runtime_reset.cpp) · [回帰試験](../../../tests/test_runtime_reset.py)
 
 ---
 
