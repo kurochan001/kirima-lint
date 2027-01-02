@@ -41,6 +41,17 @@ endmodule''', NOT, count)
                                                     'comparisonWidth': 32, 'result': result})
                 self.assertEqual([r.split(' ')[0] for r in self.related(source, item)], [op])
 
+    def test_signed_comparison(self):
+        # The cast gives a signed value with ones in the upper bits, so it is negative.
+        for expr, result in (("int'(~cnt) > 0", False), ("int'(~cnt) >= 0", False),
+                             ("int'(~cnt) < 100", True), ("100 > int'(~cnt)", True),
+                             ("~int'(cnt) <= 5", True), ("int'(~cnt) == 0", False),
+                             # One unsigned operand makes the comparison unsigned.
+                             ("int'(~cnt) > 32'd100", True)):
+            with self.subTest(expr=expr):
+                _, (item,) = self.compare(expr, 1)
+                self.assertEqual(item['evidence']['result'], result)
+
     def test_through_bitwise_operators(self):
         for expr, site in (('~(cnt ^ b) == 0', '~(cnt ^ b)'), ('~(cnt & 8\'h0f) == 0', '~(cnt & 8\'h0f)'),
                            ('(~cnt | b) == 0', '~cnt'), ('(~cnt ^ b) == 0', '~cnt'),
@@ -155,6 +166,18 @@ endmodule''', OVERFLOW, count)
         self.body(text.format(32))
         self.body(text.format(8))
         self.body(text.format(32).replace('W < 32', 'W < 33'), 2)
+
+    def test_operand_skipped_by_a_short_circuit(self):
+        text = '  localparam W = {}; initial if ({}) $display("wide");'
+        for condition in ('W < 32 && c36 > 2 ** W', 'W >= 32 || c36 > 2 ** W', 'W < 32 -> c36 > 2 ** W',
+                          'W > 0 && W < 32 && c36 > 2 ** W'):
+            with self.subTest(condition=condition):
+                # A parameter of 36 bits would also widen 2 ** W, so $clog2 keeps it at 32 bits.
+                condition = condition.replace('2 ** W', '$clog2(2 ** W)')
+                self.body(text.format(40, condition))
+                self.body(text.format(40, condition.replace('32', '64')), 1)
+                self.body(text.format(40, condition.replace('&&', '&').replace('||', '|')
+                                          .replace('->', '|')), 1)
 
     def test_shift_count_is_left_to_slang(self):
         source = self.write('module m; localparam P = 1 << 32; endmodule')

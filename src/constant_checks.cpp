@@ -121,7 +121,9 @@ AdviceList inspectWidenedNot(const BinaryExpression &expr, const Scope &scope,
     if (!inverted)
         return {};
     const auto from = upperBits(inverted->operand(), scope, false)->from;
-    const bool result = *decided(expr.op, a->one);
+    // In a signed comparison, ones in the upper bits make the value negative.
+    const bool isSigned = left.type->isSigned() && right.type->isSigned();
+    const bool result = *decided(expr.op, a->one != isSigned);
     auto range = inverted->sourceRange;
     return {{"KL-RTL-070",
              range.start(),

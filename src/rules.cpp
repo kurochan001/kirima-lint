@@ -783,7 +783,20 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             checkShift(expr);
         if (randomize && expr.op == BinaryOperator::Equality)
             checkShadow(expr);
-        visitDefault(expr);
+        // IEEE 1800-2023 11.4.7. The left operand can decide the result alone.
+        const bool either = expr.op == BinaryOperator::LogicalOr;
+        const bool shortCircuit = either || expr.op == BinaryOperator::LogicalAnd ||
+                                  expr.op == BinaryOperator::LogicalImplication;
+        const auto first = shortCircuit ? selectedBranch(expr.left()) : std::nullopt;
+        if (!first) {
+            visitDefault(expr);
+            return;
+        }
+        expr.left().visit(*this);
+        const bool previous = unselected;
+        unselected |= *first == either;
+        expr.right().visit(*this);
+        unselected = previous;
     }
 
     void handle(const NamedValueExpression &expr) {
