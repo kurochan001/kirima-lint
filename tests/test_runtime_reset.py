@@ -49,6 +49,49 @@ endmodule
         other = HIGH.replace('q <=', 'r <=')
         self.inspect(f'logic r; {LOW} {other} {check.format("rst")}')
 
+    def test_comparison_with_a_constant(self):
+        check = 'assert property (@(posedge clk) disable iff ({}) req |=> ack);'
+        high = ("(rst) !== '0", "rst === 1'b1", 'rst == 1', '1 == rst', 'rst != 0', "!rst == 1'b0",
+                "!(rst === 1'b0)", "~rst !== 1'b1", 'rst == ON')
+        decl = "localparam ON = 1'b1; "
+        for condition in high:
+            with self.subTest(condition=condition):
+                e, = self.inspect(f'{decl}{LOW} {check.format(condition)}', condition)
+                self.assertEqual(e, dict(reset='rst', activeLow=True, disabledWhen='1'))
+                self.inspect(f'{decl}{HIGH} {check.format(condition)}')
+        for condition in ("rst === '0", "rst !== 1'b1", "!rst != 1'b0"):
+            with self.subTest(condition=condition):
+                e, = self.inspect(f'{HIGH} {check.format(condition)}', condition)
+                self.assertEqual(e, dict(reset='rst', activeLow=False, disabledWhen='0'))
+                self.inspect(f'{LOW} {check.format(condition)}')
+        self.inspect(f"{LOW} {check.format('off || rst == 1')}", 'rst == 1')
+
+    def test_comparison_without_a_level(self):
+        check = 'assert property (@(posedge clk) disable iff ({}) req |=> ack);'
+        # At 32 bits ~rst is never 0 or 1. A comparison with X or another signal has no level.
+        for condition in ('rst == off', "rst === 1'bx", '~rst != 0', '~rst == 1', 'rst > 0'):
+            with self.subTest(condition=condition):
+                self.inspect(f'{LOW} {check.format(condition)}')
+
+    def test_reset_macro(self):
+        self.inspect("""`define CHECK(name, prop, clock, reset) \\
+    name: assert property (@(posedge clock) disable iff ((reset) !== '0) (prop));
+  """ + LOW + """
+  `CHECK(answered, req |=> ack, clk, !rst)""")
+        source = f"""`define CHECK(name, prop, clock, reset) \\
+  name: assert property (@(posedge clock) disable iff ((reset) !== '0) (prop));
+module demo(input logic clk, rst, req, ack, output logic q);
+  {LOW}
+  `CHECK(answered, req |=> ack, clk, rst)
+endmodule
+"""
+        result = self.check(0, '--profile', 'tb', '--check', RULE, self.write(source))
+        finding, = result['findings']
+        self.assertEqual(finding['ruleId'], RULE)
+        self.assertEqual(finding['evidence'],
+                         dict(reset='rst', activeLow=True, disabledWhen='1'))
+        self.assertEqual(finding['location']['line'], 5)
+
     def test_named_property_and_default(self):
         # The condition is in the property. The related location is the assertion.
         self.inspect(f'{LOW} property p(x); @(posedge clk) disable iff (x) req |=> ack; '

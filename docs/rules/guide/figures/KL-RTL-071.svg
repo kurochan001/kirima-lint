@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" role="img" aria-labelledby="title desc"
+     width="960" height="283" viewBox="0 0 960 283">
+  <title id="title">KL-RTL-071　定数の計算が 32 ビットに収まるか</title>
+  <desc id="desc">型なし → 125_000_000 * 30 → 32 ビットの積 → -544967296。36 ビット → 125_000_000 * 30 → 36 ビットの積 → 3750000000。幅のない整数どうしの積は、符号付き 32 ビットの上限 2147483647 を超えるとあふれます</desc>
+  <style>text { font-family: Arial, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif }</style>
+  <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#6b8298"/></marker></defs>
+  <rect x="1" y="1" width="958" height="281" rx="15" fill="#fbfdff" stroke="#d2dfed" stroke-width="1.5"/>
+  <text x="30" y="39" fill="#183451" font-size="23" text-anchor="start" font-weight="700">定数の計算が 32 ビットに収まるか</text>
+  <text x="931" y="37" fill="#425b73" font-size="17" text-anchor="end" font-weight="700">KL-RTL-071</text>
+  <text x="30" y="115" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">型なし</text>
+  <rect x="190" y="79" width="206" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="293" y="115" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">125_000_000 * 30</text>
+  <rect x="440" y="79" width="206" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="543" y="115" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">32 ビットの積</text>
+  <path d="M397 108 H432" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="690" y="79" width="206" height="58" rx="9" fill="#fff1d6" stroke="#d28a30" stroke-width="1.5"/>
+  <text x="793" y="115" fill="#874009" font-size="21" text-anchor="middle" font-weight="700">-544967296</text>
+  <path d="M647 108 H682" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="198" fill="#425b73" font-size="19" text-anchor="start" font-weight="700">36 ビット</text>
+  <rect x="190" y="162" width="206" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="293" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">125_000_000 * 30</text>
+  <rect x="440" y="162" width="206" height="58" rx="9" fill="#edf3fa" stroke="#b7cbe1" stroke-width="1.5"/>
+  <text x="543" y="198" fill="#183451" font-size="21" text-anchor="middle" font-weight="700">36 ビットの積</text>
+  <path d="M397 191 H432" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <rect x="690" y="162" width="206" height="58" rx="9" fill="#dbf5f0" stroke="#55a89d" stroke-width="1.5"/>
+  <text x="793" y="198" fill="#075c56" font-size="21" text-anchor="middle" font-weight="700">3750000000</text>
+  <path d="M647 191 H682" stroke="#6b8298" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#tip)"/>
+  <text x="30" y="261" fill="#425b73" font-size="19" text-anchor="start" font-weight="400">幅のない整数どうしの積は、符号付き 32 ビットの上限 2147483647 を超えるとあふれます</text>
+</svg>

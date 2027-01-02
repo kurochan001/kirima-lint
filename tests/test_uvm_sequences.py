@@ -14,12 +14,15 @@ LIBRARY = '''package uvm_pkg;
     static function void set(uvm_component parent, string path, string key, T value);
     endfunction
   endclass
-  class uvm_sequence_item extends uvm_object; endclass
+  class uvm_sequence_item extends uvm_object;
+    virtual function bit is_item(); return 1; endfunction
+  endclass
   class uvm_sequencer_base extends uvm_component; endclass
   class uvm_sequence_base extends uvm_sequence_item;
     virtual task start_item(uvm_sequence_item item, int prio=-1, uvm_sequencer_base sqr=null);
     endtask
     virtual task finish_item(uvm_sequence_item item, int prio=-1); endtask
+    virtual function bit is_item(); return 0; endfunction
   endclass
   class uvm_sequence #(type T=uvm_sequence_item) extends uvm_sequence_base; endclass
 endpackage
@@ -98,6 +101,41 @@ class UvmSequencesTest(CliTestCase):
                   start_item(handle);
                   finish_item(handle);'''
         self.assertTrue(self.check(0, *OPTIONS, self.write(LIBRARY + code + END))['clean'])
+
+    def test_branch_for_items(self):
+        # `uvm_do and `uvm_send test the object before they treat it as an item.
+        for code in ('if (child.is_item()) begin start_item(child); finish_item(child); end',
+                     'if (!child.is_item()) base = child; else start_item(child);',
+                     'if (list[1].is_item()) start_item(list[1]);',
+                     'if (child.is_item()) begin if (item == null) start_item(child); end'):
+            with self.subTest(code=code):
+                path = self.write(LIBRARY + 'nested_seq list[2];' + code + END)
+                self.assertEqual(self.check(0, *OPTIONS, path)['findings'], [])
+
+    def test_branch_that_proves_nothing(self):
+        for code, marked in (
+                ('if (!child.is_item()) start_item(child);', 'child'),
+                ('if (child.is_item()) base = null; else start_item(child);', 'child'),
+                ('if (other.is_item()) start_item(child);', 'child'),
+                ('if (child.is_item()) start_item(null);', 'null'),
+                ('if (list[0].is_item()) start_item(list[1]);', 'list[1]'),
+                # A sequence of another type also fails a cast to nested_seq.
+                ('if (!$cast(other, base)) start_item(base);', 'base'),
+                ('if (child.is_item()) item = null; start_item(child);', 'child')):
+            with self.subTest(code=code):
+                self.inspect('nested_seq other, list[2];' + code, ITEM, marked)
+
+    def test_cast_to_a_sequence(self):
+        # slang already knows that this cast succeeds and reports it.
+        cast = 'slang/dynamic-cast-const'
+        for code, expected in (
+                ('if (!$cast(base, child)) begin start_item(child); finish_item(child); end', [cast]),
+                ('if ($cast(base, child)) base = null; else finish_item(child);', [cast]),
+                ('if ($cast(base, child)) start_item(child);', [cast, ITEM]),
+                ('if (!$cast(base, child)) start_item(base);', [cast, ITEM])):
+            with self.subTest(code=code):
+                report = self.check(1, *OPTIONS, self.write(LIBRARY + code + END))
+                self.assertCountEqual(ids(report), expected)
 
     def test_default_wrapper(self):
         for cls in ('packet', 'plain'):

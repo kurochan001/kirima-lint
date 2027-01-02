@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "array_pitfalls.h"
 #include "assertion_pitfalls.h"
+#include "constant_checks.h"
 #include "cov_pitfalls.h"
 #include "ddr.h"
 #include "expression_pitfalls.h"
@@ -153,6 +154,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     const ProceduralBlockSymbol *enclosing = nullptr; // also set for module-level assertions
     const ImmediateAssertionStatement *assertion = nullptr;
     const ConditionalStatement *parentIf = nullptr;
+    // Objects that the enclosing conditions prove to be UVM items, not sequences.
+    std::vector<const Expression *> provenItems;
     struct Adjacent {
         const Statement *previous = nullptr;
         const Statement *current = nullptr;
@@ -171,6 +174,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     // The bits that the conversions around one operand preserve.
     const Expression *converted = nullptr;
     uint64_t keptBits = 0;
+    const Type *convertedType = nullptr;
+    const RootSymbol *design = nullptr;
+    std::set<const Expression *> checkedConstants;
+    bool unselected = false; // in a branch that a constant condition excludes
     std::set<const Expression *> groupedKinds;
     bool inUvmPackage = false;
     CoverageFindings coverage, toggles, states;
@@ -198,6 +205,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
                      report.opts.enabled("KL-UVM-028") || report.opts.enabled("KL-UVM-030")) {}
 
     void run(const RootSymbol &root) {
+        design = &root;
         if (report.opts.enabled("KL-COV-001"))
             coverage = inspectCoverage(root, report, manager);
         const bool toggle = report.opts.enabled("KL-RTL-035") || report.opts.enabled("KL-RTL-036");
@@ -367,7 +375,15 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectLaneTable(stmt, report));
         if (report.opts.enabled("KL-RTL-033") || report.opts.enabled("KL-RTL-034"))
             addAdvice(inspectUnrCase(stmt, report));
+        if (report.opts.enabled("KL-TB-055"))
+            addAdvice(inspectUnknownMembers(stmt, *design, report));
         visitDefault(stmt);
+    }
+
+    void handle(const InsideExpression &expr) {
+        if (report.opts.enabled("KL-TB-055"))
+            addAdvice(inspectUnknownMembers(expr, *design, report));
+        visitDefault(expr);
     }
 
     void handle(const CoverpointSymbol &point) {
@@ -555,7 +571,12 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         if (report.opts.enabled("KL-TB-018"))
             addAdvice(inspectDpiSlice(call, report));
         if (uvmContracts) {
-            if (auto item = inspectUvmCall(call, report))
+            auto item = inspectUvmCall(call, report);
+            auto isArgument = [&](const Expression *known) {
+                return known->isEquivalentTo(call.arguments()[0]->unwrapImplicitConversions());
+            };
+            if (item && (item->id != "KL-UVM-006" ||
+                         std::none_of(provenItems.begin(), provenItems.end(), isArgument)))
                 emitAdvice(*item);
         }
         if (report.opts.enabled("KL-TB-005"))
@@ -690,6 +711,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             const uint64_t width = expr.type->getBitWidth();
             keptBits = converted == &expr ? std::min(keptBits, width) : width;
             converted = &expr.operand();
+            convertedType = expr.type;
         }
         visitDefault(expr);
     }
@@ -703,12 +725,19 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             if (condition.pattern)
                 condition.pattern->visit(*this);
         }
+        const auto type = convertedType;
+        const auto selected =
+            expr.conditions.size() == 1 ? selectedBranch(*expr.conditions[0].expr) : std::nullopt;
         for (auto branch : {&expr.left(), &expr.right()}) {
             if (inherits) {
                 converted = branch;
                 keptBits = bits;
+                convertedType = type;
             }
+            const bool previous = unselected;
+            unselected |= selected && *selected != (branch == &expr.left());
             branch->visit(*this);
+            unselected = previous;
         }
     }
 
@@ -743,13 +772,31 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         if (report.opts.enabled("KL-RTL-011"))
             addAdvice(inspectLiteralWidth(expr, report));
+        if (report.opts.enabled("KL-RTL-070"))
+            addAdvice(inspectWidenedNot(expr, *design, report));
+        if (report.opts.enabled("KL-RTL-071") && !unselected)
+            addAdvice(inspectConstantOverflow(expr, converted == &expr ? convertedType : nullptr,
+                                              *design, checkedConstants, report));
         if (report.opts.enabled("KL-TB-007"))
             addAdvice(inspectWildcard(expr, report));
         if (rtl && expr.op == BinaryOperator::ArithmeticShiftRight)
             checkShift(expr);
         if (randomize && expr.op == BinaryOperator::Equality)
             checkShadow(expr);
-        visitDefault(expr);
+        // IEEE 1800-2023 11.4.7. The left operand can decide the result alone.
+        const bool either = expr.op == BinaryOperator::LogicalOr;
+        const bool shortCircuit = either || expr.op == BinaryOperator::LogicalAnd ||
+                                  expr.op == BinaryOperator::LogicalImplication;
+        const auto first = shortCircuit ? selectedBranch(expr.left()) : std::nullopt;
+        if (!first) {
+            visitDefault(expr);
+            return;
+        }
+        expr.left().visit(*this);
+        const bool previous = unselected;
+        unselected |= *first == either;
+        expr.right().visit(*this);
+        unselected = previous;
     }
 
     void handle(const NamedValueExpression &expr) {
@@ -840,28 +887,43 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         auto previous = parentIf;
         parentIf = &stmt;
+        const Expression *condition = stmt.conditions.size() == 1 && !stmt.conditions[0].pattern
+                                          ? &*stmt.conditions[0].expr
+                                          : nullptr;
         // UVM packing macros use a constant width test to select a method.
         // Keep walking both arms for existing rules, but check API contracts
         // only on the selected arm if slang has proved the condition.
-        const auto *value =
-            uvmContracts && stmt.conditions.size() == 1 && !stmt.conditions[0].pattern
-                ? stmt.conditions[0].expr->getConstant()
-                : nullptr;
-        if (value && value->isInteger() && !value->hasUnknown()) {
-            stmt.visitExprs(*this);
-            uvmContracts = value->isTrue();
-            stmt.ifTrue.visit(*this);
-            uvmContracts = !value->isTrue();
-            if (stmt.ifFalse)
-                stmt.ifFalse->visit(*this);
-            uvmContracts = true;
-        } else {
-            visitDefault(stmt);
-        }
+        const auto *value = uvmContracts && condition ? condition->getConstant() : nullptr;
+        const bool constant = value && value->isInteger() && !value->hasUnknown();
+        const auto selected = condition ? selectedBranch(*condition) : std::nullopt;
+        auto visitBranch = [&](const Statement &branch, bool taken) {
+            const bool contracts = uvmContracts, excluded = unselected;
+            auto item = uvmContracts && condition ? provenItem(*condition, taken) : nullptr;
+            if (constant)
+                uvmContracts = value->isTrue() == taken;
+            unselected |= selected && *selected != taken;
+            if (item)
+                provenItems.push_back(item);
+            branch.visit(*this);
+            if (item)
+                provenItems.pop_back();
+            uvmContracts = contracts;
+            unselected = excluded;
+        };
+        stmt.visitExprs(*this);
+        visitBranch(stmt.ifTrue, true);
+        if (stmt.ifFalse)
+            visitBranch(*stmt.ifFalse, false);
         parentIf = previous;
     }
 
   private:
+    // Constant arithmetic often guards itself, as in W < 32 ? 1 << W : 0.
+    std::optional<bool> selectedBranch(const Expression &condition) const {
+        return report.opts.enabled("KL-RTL-071") ? constantCondition(condition, *design)
+                                                 : std::nullopt;
+    }
+
     void inspectProcess(const Statement &body, const Scope &scope) {
         if (inUvmPackage)
             return;

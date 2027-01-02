@@ -61,8 +61,9 @@ std::optional<TimingRange> delayOf(const AssertionExpr &expr, bool leading) {
         return {};
     if (leading ? syntax->first != nullptr : !syntax->first || seq->elements.size() != 2)
         return {};
+    // ##[+] and ##[*] have an operator in the brackets instead of a range.
     auto op = syntax->elements.front();
-    if (!op->delayVal && !op->range)
+    if (!op->delayVal && !op->range && !op->op)
         return {};
     auto end = op->delayVal ? op->delayVal->sourceRange().end() : op->closeBracket.range().end();
     return TimingRange{{op->doubleHash.location(), end}, seq->elements[leading ? 0 : 1].delay};
@@ -72,7 +73,8 @@ std::optional<TimingRange> antecedentRange(const AssertionExpr &expr) {
     if (auto seq = expr.as_if<SimpleAssertionExpr>(); seq && seq->repetition) {
         auto node = sequenceSyntax(expr);
         auto syntax = node ? node->as_if<syntax::SimpleSequenceExprSyntax>() : nullptr;
-        if (syntax && syntax->repetition && syntax->repetition->selector)
+        // [+] has no selector. The bound range already holds its limits, 1 and $.
+        if (syntax && syntax->repetition)
             return TimingRange{syntax->repetition->sourceRange(), seq->repetition->range, true};
         return {};
     }

@@ -4,7 +4,7 @@
 
 [English](README.md)
 
-[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 203 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
+[ビルドと実行](#ビルドと実行) · [規則票](docs/rules/README.ja.md) · [全 206 規則の図解](docs/rules/guide/README.md) · [解析設定](docs/CONFIG.ja.md) · [開発計画](docs/PLAN.ja.md) · [VS Code 連携計画](docs/PLAN.ja.md#vscode-plan)
 
 [![CI](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ci.yml?query=branch%3Amain)
 [![AI policy](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml/badge.svg?branch=main)](https://github.com/kurochan001/kirima-lint/actions/workflows/ai-policy.yml?query=branch%3Amain)
@@ -72,15 +72,15 @@ build/kirima-lint --profile mixed --rtl-dir tests/editor/rtl --tb-dir tests/edit
 
 既定の時間単位と精度は `--timescale 1ns/1ps` で指定できます。`--external-dir vendor` を指定すると、外部の指摘を JSON の `scope` と `counts` で分けます。警告・エラーは合否にも反映されます。
 
-### 203 規則から検査を選ぶ
+### 206 規則から検査を選ぶ
 
 | 対象 | 既定 | 個別に選択 | 合成方針 | 合計 |
 |---|---:|---:|---:|---:|
-| 設計 `rtl` | 3 | 66 | 3 | 72 |
-| 検証 `tb` | 5 | 126 | 0 | 131 |
-| 両方の合計 | 8 | 192 | 3 | **203** |
+| 設計 `rtl` | 3 | 68 | 3 | 74 |
+| 検証 `tb` | 5 | 127 | 0 | 132 |
+| 両方の合計 | 8 | 195 | 3 | **206** |
 
-[規則 ID と検出例](docs/rules/guide/README.md)から必要な検査を選びます。複数の検査をまとめて試すには、[用途別の設定例 36 件](docs/CONFIG.ja.md#check-sets)を使えます。`mixed` ではディレクトリごとに役割を指定します。`KL-TB-008` のファイル順比較は `tb` 専用です。
+[規則 ID と検出例](docs/rules/guide/README.md)から必要な検査を選びます。複数の検査をまとめて試すには、[用途別の設定例 38 件](docs/CONFIG.ja.md#check-sets)を使えます。`mixed` ではディレクトリごとに役割を指定します。`KL-TB-008` のファイル順比較は `tb` 専用です。
 
 各欄は kirima-lint 独自の規則数です。slang の共通診断と slang-tidy の検査は集計に含みません。
 
@@ -304,11 +304,24 @@ build/kirima-lint --config examples/rtl-issues.toml --lang ja -f rtl.f
 build/kirima-lint --config examples/tb-issues.toml --lang ja -f tb.f
 ```
 
+### 定数と X で決まってしまう比較を調べる 3 規則
+
+[検出条件と図解](docs/rules/README.ja.md#constant) · [公開コードでの評価](docs/EVALUATION.ja.md#constant)
+
+8 ビットの `cnt` を使う `~cnt == 0` は、32 ビットに広げてから反転するため、常に偽です。`125_000_000 * 30` は 32 ビットを超えて負の値になり、`data inside {8'h00, 'x}` はどの値でも成立します。公開コードで見つかったこの 3 つの形を調べます。
+
+```sh
+build/kirima-lint --config examples/rtl-constant.toml --lang ja -f rtl.f
+build/kirima-lint --config examples/tb-constant.toml --lang ja -f tb.f
+```
+
+すべて選択式の助言です。
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |
 |---|---|
-| 診断 ID や症状から、原因と対処の選び方を調べる | [全 203 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
+| 診断 ID や症状から、原因と対処の選び方を調べる | [全 206 規則の図解・検出例と対照例](docs/rules/guide/README.md) |
 | 既知の指摘と期限付きの除外を区別する | [`--baseline` と `--waivers`](docs/POLICY.ja.md) |
 | エディターで指摘箇所や修正候補を確認する | [保存済み JSON の照合](docs/EDITOR.ja.md) · [JSON 定義](schemas/report.schema.json) |
 | 回帰試験の前に合否を判定する | [lint の判定と再確認](docs/GATE.ja.md) |

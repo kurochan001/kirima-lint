@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "runtime_checks.h"
 #include <slang/ast/Compilation.h>
+#include <slang/ast/EvalContext.h>
 #include <slang/ast/expressions/AssertionExpr.h>
 #include <slang/ast/expressions/MiscExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
@@ -48,20 +49,56 @@ void visitTerms(const Expression &condition, function_ref<void(const Expression 
         inspect(condition);
 }
 
-// Only a signal or its negation states the level that disables the property.
-std::optional<Level> disabledAt(const Expression &condition) {
-    auto expr = &condition.unwrapImplicitConversions();
-    bool high = true;
-    if (auto unary = expr->as_if<UnaryExpression>()) {
-        if (unary->op != UnaryOperator::LogicalNot && unary->op != UnaryOperator::BitwiseNot)
-            return {};
-        high = false;
-        expr = &unary->operand().unwrapImplicitConversions();
-    }
-    if (expr->kind != ExpressionKind::NamedValue || !expr->type->isIntegral() ||
-        expr->type->getBitWidth() != 1)
+// The level that a comparison with 0 or 1 selects, as in rst_n !== '0.
+std::optional<bool> comparedWith(const Expression &operand, EvalContext &eval) {
+    auto value = operand.eval(eval);
+    if (!value.isInteger() || value.integer().hasUnknown())
         return {};
-    return Level{expr->getSymbolReference(), high};
+    auto number = value.integer().as<uint64_t>();
+    if (!number || *number > 1)
+        return {};
+    return *number == 1;
+}
+
+// A one-bit signal, its negation, or a comparison of either with a constant
+// states the level that disables the property.
+std::optional<Level> disabledAt(const Expression &condition, EvalContext &eval) {
+    auto &expr = condition.unwrapImplicitConversions();
+    if (auto unary = expr.as_if<UnaryExpression>()) {
+        // At a greater width ~ also inverts the extension, so the result is never 0.
+        if (unary->op != UnaryOperator::LogicalNot &&
+            (unary->op != UnaryOperator::BitwiseNot || expr.type->getBitWidth() != 1))
+            return {};
+        auto level = disabledAt(unary->operand(), eval);
+        if (level)
+            level->high = !level->high;
+        return level;
+    }
+    if (auto compare = expr.as_if<BinaryExpression>()) {
+        const bool equal =
+            compare->op == BinaryOperator::Equality || compare->op == BinaryOperator::CaseEquality;
+        if (!equal && compare->op != BinaryOperator::Inequality &&
+            compare->op != BinaryOperator::CaseInequality)
+            return {};
+        for (auto [signal, constant] : {std::pair{&compare->left(), &compare->right()},
+                                        std::pair{&compare->right(), &compare->left()}}) {
+            auto level = disabledAt(*signal, eval);
+            // A signed bit would become -1 when it is extended.
+            if (!level || (signal->type->getBitWidth() != 1 &&
+                           signal->unwrapImplicitConversions().type->isSigned()))
+                continue;
+            if (auto one = comparedWith(*constant, eval)) {
+                if (*one != equal)
+                    level->high = !level->high;
+                return level;
+            }
+        }
+        return {};
+    }
+    if (expr.kind != ExpressionKind::NamedValue || !expr.type->isIntegral() ||
+        expr.type->getBitWidth() != 1)
+        return {};
+    return Level{expr.getSymbolReference(), true};
 }
 } // namespace
 
@@ -78,8 +115,9 @@ AdviceList inspectResetPolarity(const InstanceBodySymbol &body, const Report &re
     AdviceList result;
     if (resets.empty())
         return result;
+    EvalContext eval(ASTContext(body, LookupLocation::max));
     auto inspectTerm = [&](const Expression &condition, SourceLocation assertion) {
-        auto level = disabledAt(condition);
+        auto level = disabledAt(condition, eval);
         auto it = level ? resets.find(level->signal) : resets.end();
         if (it == resets.end() || ambiguous.contains(level->signal) ||
             level->high != it->second.activeLow)

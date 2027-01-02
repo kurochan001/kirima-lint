@@ -4,15 +4,15 @@
 
 [オープンソースツールと認められた用途](../OPEN_SOURCE_TOOLS.ja.md)
 
-[全 203 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 206 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 203 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 206 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 192 件のうち、66 件は RTL、126 件は TB に適用します。[設定例 36 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 195 件のうち、68 件は RTL、127 件は TB に適用します。[設定例 38 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -53,6 +53,8 @@
 | [kirimasim-uvm-tests で見つかった UVM の動作](#uvm-suite) | `KL-TB-054`、`KL-UVM-025`〜`030` | TB の `--check` または [7 規則の設定](../../examples/tb-uvm-suite.toml) |
 | [待機中の変化とループ変数](#issues) | `KL-RTL-064`〜`065` | [RTL 用](../../examples/rtl-issues.toml) |
 | [引数・メンバー・制約・ビン・パス動作](#issues) | `KL-TB-041`〜`046`、`KL-RAND-007`〜`010`、`KL-COV-013`、`KL-SVA-022`〜`023` | [TB 用](../../examples/tb-issues.toml) |
+| [反転する幅と 32 ビットを超える定数](#constant) | `KL-RTL-070`〜`071` | [RTL 用](../../examples/rtl-constant.toml) |
+| [`inside` の集合に書いた X](#constant) | `KL-TB-055` | [TB 用](../../examples/tb-constant.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
 
 `mixed` では [ディレクトリの分類](../CONFIG.ja.md)に合わせて RTL と TB の検査を併用できます。`--time-order` だけは `tb` 専用です。[検査計画](../PITFALLS.ja.md)の 01〜29 は事例の番号です。一つの規則が複数の事例を扱う場合があります。
@@ -417,7 +419,7 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 |---|---|---|
 | [`KL-UVM-004`](guide/KL-UVM-004.md) | `uvm_field_op::set` で `UVM_PACK` と `UVM_UNPACK` を同時に指定すると、パックとアンパックのどちらを実行するのか決まりません。ライブラリがエラーを出さない場合もあります。（§5.7.2.2） | 第 1 引数の定数値を、読み込んだ `uvm_pkg` の COPY、COMPARE、PRINT、RECORD、PACK、UNPACK、SET の各操作ビットと照合します。同じビットの別名、ユーザー定義のビット、実行時にしか分からない値は数に加えません。 |
 | [`KL-UVM-005`](guide/KL-UVM-005.md) | `pack_field_int` の入力が 64 ビットなら、サイズに 65 を渡しても 65 ビット目は渡せません。アンパック時はメソッドの戻り値の型が上限です。（§16.5.4.8–9、16.5.4.16–17） | 対象は `pack_field_int`、`pack_field`、`unpack_field_int`、`unpack_field` です。サイズが正の定数で宣言幅を超えるときに報告します。動的な幅や定数条件で選ばれない経路は除きます。パッカー全体の残容量は調べません。 |
-| [`KL-UVM-006`](guide/KL-UVM-006.md) | `start_item` と `finish_item` はシーケンスアイテムを受け取ります。シーケンス自身も型の上ではアイテムを継承しているため、誤った引数がコンパイルを通ることがあります。（§14.2.6.2–3） | 第 1 引数の `null` リテラルと、暗黙変換前の型が `uvm_sequence_base` またはその派生型の値を調べます。通常のアイテムハンドルの実行時の中身や `start(null)` は対象外です。 |
+| [`KL-UVM-006`](guide/KL-UVM-006.md) | `start_item` と `finish_item` はシーケンスアイテムを受け取ります。シーケンス自身も型の上ではアイテムを継承しているため、誤った引数がコンパイルを通ることがあります。（§14.2.6.2–3） | 第 1 引数の `null` リテラルと、暗黙変換前の型が `uvm_sequence_base` またはその派生型の値を調べます。通常のアイテムハンドルの実行時の中身や `start(null)` は対象外です。`is_item()` か `uvm_sequence_base` への `$cast` でアイテムと確かめた分岐も除くため、`` `uvm_do(子シーケンス) `` は指摘しません。 |
 | [`KL-UVM-007`](guide/KL-UVM-007.md) | `default_sequence` に要求データの型を渡すと、シーケンスを起動できない場合があります。ラッパーの型が合っていても、登録先のクラスがシーケンスかどうかを確認します。（§15.3.5） | `uvm_config_db#(uvm_object_wrapper)::set` でキーが文字列リテラル `"default_sequence"`、値が標準のオブジェクト登録型を返す直接の `get_type()` の場合を調べます。動的なキー、変数経由のラッパー、実行時のファクトリ置換は判定しません。 |
 | [`KL-UVM-008`](guide/KL-UVM-008.md) | TLM-2 の終端ターゲットソケットは接続先です。`target.connect(initiator)` のように終端側を呼び出し元にすると、メソッドが存在しても接続方向が不正です。（§12.3.5.1.4、12.3.5.3.4） | `uvm_tlm_b_target_socket` と `uvm_tlm_nb_target_socket` が宣言した `connect` を調べます。引数として渡すターゲット、パススルー型、利用者が別に定義したメソッドは除きます。 |
 | [`KL-UVM-009`](guide/KL-UVM-009.md) | IEEE 1800.2 では `uvm_reg_mem_built_in_seq` は仮想クラスです。具象クラスとして宣言したライブラリで直接生成できても、別の実装ではコンパイルが止まることがあります。（§E.8.1） | `uvm_pkg` の対象クラスを直接生成する式を調べます。具象派生クラス、`super.new`、マクロ展開やライブラリ内の生成は対象外です。仮想宣言に対するコンパイラエラーがある場合はそれを優先します。 |
@@ -441,7 +443,7 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-SVA-006`](guide/KL-SVA-006.md) | 前提が `cover property` に必要な値や組み合わせを禁止します。禁止した論理積の全項が必要な場合も検出します。 |
 | [`KL-SVA-007`](guide/KL-SVA-007.md) | 前提同士が矛盾します。宣言時に 1 に初期化した変数を使う `!at_start \|\| !rst_n` と `rst_n` は、初回まで 1 を保った場合の矛盾として `initialOnly` を付けます。 |
 | [`KL-SVA-008`](guide/KL-SVA-008.md) | `\|=>` に直接続く `##` の遅延に 1 拍を足し、前件終端からの位置を示します。上限なしのとき `offsetMax` は `null` です。 |
-| [`KL-SVA-009`](guide/KL-SVA-009.md) | 前件が範囲遅延で結ぶ 2 項、または非空の連続反復で、複数の終端を取り得ます。`first_match` を付けると意味が変わります。 |
+| [`KL-SVA-009`](guide/KL-SVA-009.md) | 前件が範囲遅延で結ぶ 2 項、または非空の連続反復で、複数の終端を取り得ます。`##[+]`、`##[*]`、`a[+]` も含みます。`first_match` を付けると意味が変わります。 |
 | [`KL-SVA-010`](guide/KL-SVA-010.md) | 固定長の前件に `\|=> $past(b)` または `\|=> $past(b,1)` が続くと、判定は次のサンプルでも参照するのは前件終端の値です。比較式内の参照は除きます。 |
 | [`KL-SVA-011`](guide/KL-SVA-011.md) | 前件の `and` が固定長で終端の異なる 2 列を結びます。共通の開始点から両方の終端と後件の開始位置を示します。`intersect` は終端の一致も要求します。 |
 | [`KL-SVA-012`](guide/KL-SVA-012.md) | 対象フォークで後からの `disable iff` が、早い段階の違反やカバー成立を見えなくする可能性を示します。`earlyOffset` と `lastOffset` を手掛かりに波形と照合します。 |
@@ -613,7 +615,7 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-TB-027`](guide/KL-TB-027.md) | 同じプロセスで `join_none`、`join_any`、`disable fork` がこの順に並び、先に起動した処理まで止めます。競争の部分を別の `fork…join` で囲む形と、直後に `$finish` などで終える形は除きます。 | 9.3.2、9.6.3 |
 | [`KL-TB-028`](guide/KL-TB-028.md) | 一度だけ `new` したハンドルを、ループ内で `randomize()` しながら `mailbox` やキューに繰り返し渡します。ループ内の生成・代入・時間制御・タスク呼び出しがあれば除きます。 | 8.12、15.4.3 |
 | [`KL-RAND-005`](guide/KL-RAND-005.md) | `$random % 10` のような符号付きの剰余が負になります。`{$random}`、`$urandom`、符号なしの除数は除きます。 | 11.4.3、11.8.1、20.14 |
-| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` の極性が、同じモジュールの `always_ff` の非同期リセットと逆です。通常動作の間、検査が無効になります。 | 9.2.2.4、16.12 |
+| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` の極性が、同じモジュールの `always_ff` の非同期リセットと逆です。通常動作の間、検査が無効になります。`rst_n !== '0` のような定数 0 か 1 との比較も調べます。 | 9.2.2.4、16.12 |
 | [`KL-COV-011`](guide/KL-COV-011.md) | 生成された covergroup にサンプリングイベントがなく、解析した全ソースに `sample()` の呼び出しもありません。 | 19.3、19.8 |
 
 `KL-COV-011` は検証環境全体を解析する構成で使います。`sample()` を呼ぶファイルが欠けていると誤って指摘します。`KL-SVA-017` は同期リセット、インターフェースから参照するだけのリセット、階層をまたぐ接続の極性を判定しません。`KL-TB-026`〜`028` と `KL-COV-011` は `uvm_pkg` の内部を対象にしません。
@@ -759,6 +761,22 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-SVA-023`](guide/KL-SVA-023.md) | 引数のない `$assertoff` か `$assertkill` がすべてのアサーションを止め、設計のどこにも再開の呼び出しがありません。条件付きの呼び出し、階層や種類を指定した呼び出し、`$finish` の直前の呼び出しは除きます。 | 20.11 | [制御タスク](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/ASSERTION_COVERAGE_SPEC.md#L77) |
 
 `KL-TB-043` は、仮想インターフェースで特に重要です。IEEE 1800-2023 の 25.9 節は、暗黙の感度リストに入るこの読み出しを認めておらず、エラーにするツールもあります。`KL-RAND-007` が見るのは、ループ変数の条件があるかどうかだけで、範囲の正しさは確かめません。`KL-RAND-009` は意図した分布でも指摘します。指摘に載る重みの合計を仕様と照合してください。
+
+<a name="constant"></a>
+
+## 定数と X で決まってしまう比較
+
+[評価と再現手順](../EVALUATION.ja.md#constant) · [RTL の 2 規則](../../examples/rtl-constant.toml) · [TB の 1 規則](../../examples/tb-constant.toml)
+
+公開コードで実例が見つかった 3 つの形です。どの記述も文法どおりですが、幅と X の規則により、値を変えても結果が変わらないか、書いたとおりの数になりません。すべて選択式の助言です。1 件ずつ調べるには `--profile rtl --check KL-RTL-070` のように指定します。節番号は [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) です。
+
+| 図解 | 確認する記述 | 根拠 |
+|---|---|---|
+| [`KL-RTL-070`](guide/KL-RTL-070.md) | `~cnt == 0` のように、値を 0 で広げてから反転し、上位のビットだけで比較の結果が決まります。`&`、`\|`、`^` とキャストを通る値も追います。結果が相手の値で変わる比較は除きます。 | 11.4.8、11.6.1。[実例](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_td_leaf.v#L914) |
+| [`KL-RTL-071`](guide/KL-RTL-071.md) | `125_000_000 * 30` のような定数の計算が 32 ビットを超え、正確な値と変わります。広い幅で計算する式と、`1 << 31` や `2**32 - 1` のように下位 32 ビットへ正しい値が残るマスクは除きます。 | 5.7.1、11.6.1。[実例](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/arp.v#L50) |
+| [`KL-TB-055`](guide/KL-TB-055.md) | `inside` の集合や `case … inside` の項目に、X の桁を含む定数か `'z` があります。全ビットが X か Z なら、どの値とも一致します。`?` で書いたマスクは除きます。 | 11.4.13、12.5.4。[修正の例](https://github.com/lowRISC/opentitan/commit/db7b58618a904a9223fce5dd40d64997b26fba4f) |
+
+`KL-RTL-070` と `KL-RTL-071` は、インスタンスごとのパラメーターの値で調べます。幅が 32 ビット以上になる構成では `~cnt == 0` を指摘しません。`slang/shift-count-overflow` が報告するシフトは `KL-RTL-071` の対象外です。
 
 <a name="experiments"></a>
 

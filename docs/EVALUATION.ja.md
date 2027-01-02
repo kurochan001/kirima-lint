@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## 全 203 規則の掲載例を確認した結果
+## 全 206 規則の掲載例を確認した結果
 
-2027-01-02、[`3e0ab19`](https://github.com/kurochan001/kirima-lint/tree/3e0ab19a9c1a6d83b3e5c891cad5ee8524168e23) に今回の 15 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+2027-01-02、[`3e0ab19`](https://github.com/kurochan001/kirima-lint/tree/3e0ab19a9c1a6d83b3e5c891cad5ee8524168e23) に今回の 18 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
 
-| ビルド | 検出例 203 件 | 対照例 203 件 | CTest |
+| ビルド | 検出例 206 件 | 対照例 206 件 | CTest |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | 各 1 件（警告 16、助言 187） | すべて指摘なし | 109 / 109 合格 |
-| `KL_WITH_TIDY=OFF` | 各 1 件（警告 16、助言 187） | すべて指摘なし | 109 / 109 合格 |
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 16、助言 190） | すべて指摘なし | 111 / 111 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 16、助言 190） | すべて指摘なし | 111 / 111 合格 |
 
-両構成で延べ 812 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
+両構成で延べ 824 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
 
-macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 682 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
+macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 716 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
-### 追加 153 規則の評価資料
+### 追加 156 規則の評価資料
 
-最初の 50 規則に加えた 16 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
+最初の 50 規則に加えた 17 グループを、評価した入力と検出条件の両方から確認できます。各節のリビジョンと測定日は当時のものです。外部プロジェクトの測定条件は、各節に記載しています。
 
-[ビルド](../README.ja.md#ビルドと実行)後、追加 153 規則の掲載例を対象にした 16 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
+[ビルド](../README.ja.md#ビルドと実行)後、追加 156 規則の掲載例を対象にした 17 組のテストだけを再実行できます。最初の 50 規則の掲載例はこのコマンドの対象外です。
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -45,6 +45,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [修正履歴とツールの差](#suite-findings) | 11 | [検出条件](rules/README.ja.md#suite-findings) |
 | [kirimasim-uvm-tests で見つかった UVM の動作](#uvm-suite) | 7 | [検出条件](rules/README.ja.md#uvm-suite) |
 | [kirimasim の検証と Issue から得た記述](#issues) | 15 | [検出条件](rules/README.ja.md#issues) |
+| [定数と X で決まる比較](#constant) | 3 | [検出条件](rules/README.ja.md#constant) |
 
 <a name="earlier-trials"></a>
 
@@ -950,3 +951,69 @@ kirimasim-tests では指摘のあったファイルごとに 1 行を、生成�
 ```sh
 ctest --test-dir build -R '^issues_' --output-on-failure
 ```
+
+<a name="constant"></a>
+
+## 公開コードの実例から得た 3 規則と、既存 3 規則の見直し
+
+[検出条件と図解](rules/README.ja.md#constant) · [RTL の設定例](../examples/rtl-constant.toml) · [TB の設定例](../examples/tb-constant.toml)
+
+学会発表、質問サイト、公開プロジェクトの修正履歴を調べ、実例のある形を選びました。検出条件は IEEE 1800-2023 の規定と自作の最小例から決めています。シミュレーションは実行していません。
+
+2027-01-02、[`3e0ab19`](https://github.com/kurochan001/kirima-lint/tree/3e0ab19a9c1a6d83b3e5c891cad5ee8524168e23) に今回の変更を加えた版で測定しました。環境は Ubuntu 24.04（Linux arm64）、GCC 13.3、Release、slang `9ab65473`、slang-tidy 組み込みです。
+
+### 公開コードの実例
+
+記載したモジュールをトップにして解析し、どれも完了しました。
+
+| 規則 | 箇所 | 指摘した内容 |
+|---|---|---|
+| [`KL-RTL-070`](rules/guide/KL-RTL-070.md) | verilog-ethernet [`ptp_td_leaf.v` 914 行](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_td_leaf.v#L914)、[`ptp_clock_cdc.v` 724 行](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_clock_cdc.v#L724) | 24 ビットと 20 ビットの積分値を調べる `~time_err_int_reg == 0` が常に偽 |
+| [`KL-RTL-070`](rules/guide/KL-RTL-070.md) | CVA6 [`ariane_regfile_fpga.sv` 112 行と 123 行](https://github.com/openhwgroup/cva6/blob/7d2b978773fc581087422eb3f7c90a8634202403/core/ariane_regfile_fpga.sv#L112-L123) | 5 ビットの番地を調べる `~waddr_i[j] != 0` が常に真 |
+| [`KL-RTL-071`](rules/guide/KL-RTL-071.md) | verilog-ethernet [`arp.v` 50 行](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/arp.v#L50)、[`ip_complete.v`](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ip_complete.v#L38)・[`udp_complete.v`](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/udp_complete.v#L38)・[`udp_complete_64.v`](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/udp_complete_64.v#L38) の 38 行 | `125000000*30` が 3750000000 ではなく -544967296 |
+| [`KL-RTL-071`](rules/guide/KL-RTL-071.md) | verilog-ethernet [`ip_complete_64.v` 38 行](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ip_complete_64.v#L38) | `156250000*30` が 4687500000 ではなく 392532704 |
+
+CVA6 のモジュールは既定のパラメーターでは書き込みポートが 0 本なので、`NrCommitPorts` を 2 にして調べました。`KL-TB-055` は [OpenTitan の修正](https://github.com/lowRISC/opentitan/commit/db7b58618a904a9223fce5dd40d64997b26fba4f)を参考にした規則です。OpenTitan のソース自体は解析していません。
+
+### 指摘の量
+
+| 対象 | 解析が完了した範囲 | `KL-RTL-070` | `KL-RTL-071` | `KL-TB-055` |
+|---|---|---:|---:|---:|
+| 公開設計 20 リポジトリ（18 構成） | 844 ファイル、245,558 行 | 1 | 2 | 0 |
+| [kirimasim-tests `78729ea`](https://github.com/kurochan001/kirimasim-tests/tree/78729ead83ab313204125015210520e966deca44) | 23,304 ファイルのうち 19,988 ファイル | 0 | 0 | 6 |
+
+公開設計の 3 箇所は、上の表に含まれます。ほかのモジュールから使われ、パラメーターが上書きされる箇所は、上書きした側で数えます。kirimasim-tests の 6 箇所は 4 ファイルにあり、どれも X の桁の扱いそのものを試すテストです。
+
+公開設計は、ほかの IP がないとエラーになるファイルを除いて解析しました。kirimasim-tests は 1 ファイルずつ解析しています。未完了の 3,316 ファイルには、エラーを期待するテストを含みます。
+
+公開設計の内訳は、Ibex、common_cells、axi、CVA6、verilog-axi、verilog-ethernet、CV32E40P、verilog-pcie、verilog-uart、verilog-i2c、SERV、DarkRISCV、biRISC-V、secworks の aes・sha256・chacha、Corundum、Snitch、VeeR EL2、PicoRV32 です。
+
+### 見直した既存の規則
+
+| 規則 | 変更 | 確認した結果 |
+|---|---|---|
+| [`KL-UVM-006`](rules/guide/KL-UVM-006.md) | アイテムと確かめた分岐を除く | [kirimasim-uvm-tests `801e229`](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) でアイテムやシーケンスを送る 233 ファイルのうち、解析が完了した 223 ファイルで誤検出が 10 件から 0 件。ライブラリは [Accellera UVM 2020.3.1](https://github.com/accellera-official/uvm-core/tree/78c06547a2a0a29b3dc9dcafae62b75b2ff61544) |
+| [`KL-SVA-009`](rules/guide/KL-SVA-009.md)、[`KL-SVA-008`](rules/guide/KL-SVA-008.md) | `##[+]`、`##[*]`、`a[+]` を追加 | 上の 2 つの対象に該当する形がなく、指摘は変わらない。回帰試験だけで確認 |
+| [`KL-SVA-017`](rules/guide/KL-SVA-017.md) | 定数の 0 か 1 との比較を追加 | 同上 |
+
+`KL-UVM-006` の 10 件は、子シーケンスを渡した `` `uvm_do ``、`` `uvm_send ``、`` `uvm_rand_send `` の 5 つのテストにありました。これらのマクロの展開では、slang が `slang/dynamic-cast-const` を 1 件ずつ報告します。この指摘は変わりません。
+
+**既存の検査への影響**　追加前からあるすべての `--check` の検査を有効にし、`3e0ab19` と JSON の指摘を比べました。`KL-TB-008` だけは除いています。公開設計の 36 回の解析で 17,937 件、kirimasim-tests からパス順で 6 件に 1 件を選んだ 3,884 ファイルの 7,768 回の解析で 42,651 件が一致し、差はありませんでした。
+
+**CTest**　slang-tidy 付きの通常版と、slang-tidy なしで CLI と slang の両方に ASan と UBSan を適用した版を、`KL_FULL_MATRIX=1` で実行しました。どちらも 104 スイートすべて合格しました。SARIF 2.1.0 の公式スキーマとの照合と、macOS と x86-64 での実行は、この測定に含みません。
+
+**取り込み前のレビュー**　自作の例で見つけた 2 つの問題を直しました。`KL-RTL-070` は、`int'(~cnt) > 0` のような符号付きの大小比較で、逆の結果を表示していました。`KL-RTL-071` は、`W < 32 && …` の条件により計算されない定数も指摘していました。上の測定はこの修正の前に行いました。
+
+**未確認の点**　`KL-TB-055` が実案件のアサーションで何件の誤りを見つけるかは測定していません。`KL-RTL-071` は、32 ビットの符号なし信号との比較だけに使う定数も指摘します。その場合は結果が正しいことがあります。
+
+**再現手順**　ビルド後、回帰試験と、[verilog-ethernet `77320a9`](https://github.com/alexforencich/verilog-ethernet/tree/77320a9471d19c7dd383914bc049e02d9f4f1ffb) の 2 箇所を確認します。
+
+```sh
+ctest --test-dir build -R '^constant_' --output-on-failure
+build/kirima-lint --check KL-RTL-070 --lang ja ../verilog-ethernet/rtl/ptp_clock_cdc.v
+build/kirima-lint --check KL-RTL-071 --lang ja --top arp ../verilog-ethernet/rtl/arp.v \
+  ../verilog-ethernet/rtl/arp_cache.v ../verilog-ethernet/rtl/arp_eth_rx.v \
+  ../verilog-ethernet/rtl/arp_eth_tx.v ../verilog-ethernet/rtl/lfsr.v
+```
+
+指摘の量と既存の検査を調べたスクリプトは、リポジトリに含めていません。

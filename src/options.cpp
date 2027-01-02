@@ -33,7 +33,7 @@ void usage() {
   --external-dir DIR       Count external findings separately (repeatable)
   --single-unit            Parse all files as one compilation unit
   --check ID               Add an optional check (repeatable)
-                           rtl: KL-RTL-004 through KL-RTL-069
+                           rtl: KL-RTL-004 through KL-RTL-071
                                 KL-RTL-015 through KL-RTL-018 cover design quality
                                 CDC: KL-RTL-017 (multi-bit), KL-RTL-019 (single-source
                                 reconvergence), KL-RTL-020 (multi-source reconvergence)
@@ -54,7 +54,9 @@ void usage() {
                                 KL-RTL-066 and KL-RTL-067 check stale reads and fill parameters
                                 KL-RTL-068 targets Icarus Verilog 13.0
                                 KL-RTL-069 targets Verilator 5.052 and 5.054
-                           tb: KL-TB-004 through KL-TB-054,
+                                KL-RTL-070 finds comparisons decided by a widened ~
+                                KL-RTL-071 finds constants that overflow 32 bits
+                           tb: KL-TB-004 through KL-TB-055,
                                KL-UVM-001 through KL-UVM-030,
                                KL-RAND-003 through KL-RAND-010, KL-SVA-001 through KL-SVA-023,
                                KL-COV-001 through KL-COV-013, KL-AMS-001
@@ -87,6 +89,7 @@ void usage() {
                                KL-SVA-022 and KL-SVA-023 check pass actions and $assertoff
                                KL-UVM-022 through KL-UVM-024 review test exclusions, queues and arbitration
                                KL-TB-054 finds members selected from parenthesized expressions
+                               KL-TB-055 finds X and Z that match any value in a set
                                KL-UVM-025 through KL-UVM-030 review library behavior found by
                                kirimasim-uvm-tests
                                KL-SVA-013 through KL-SVA-016 review sampling and assumptions
@@ -349,7 +352,7 @@ void parse(Options &o, const Strings &args) {
             "KL-RTL-052", "KL-RTL-053", "KL-RTL-054", "KL-RTL-055", "KL-RTL-056", "KL-RTL-057",
             "KL-RTL-058", "KL-RTL-059", "KL-RTL-060", "KL-RTL-061", "KL-RTL-062",
             "KL-RTL-063", "KL-RTL-064", "KL-RTL-065", "KL-RTL-066", "KL-RTL-067", "KL-RTL-068",
-            "KL-RTL-069"};
+            "KL-RTL-069", "KL-RTL-070", "KL-RTL-071"};
         static const std::set<std::string> tb = {
             "KL-TB-004",  "KL-TB-005",  "KL-TB-006",  "KL-TB-007",   "KL-TB-008",   "KL-TB-009",
             "KL-UVM-001", "KL-UVM-002", "KL-UVM-003", "KL-SVA-001",  "KL-SVA-002",  "KL-COV-001",
@@ -373,7 +376,7 @@ void parse(Options &o, const Strings &args) {
             "KL-SVA-022", "KL-SVA-023",
             "KL-TB-047",  "KL-TB-048",  "KL-TB-049",  "KL-TB-050",   "KL-TB-051",   "KL-TB-052",
             "KL-TB-053",  "KL-TB-054",  "KL-UVM-025", "KL-UVM-026", "KL-UVM-027",  "KL-UVM-028",
-            "KL-UVM-029", "KL-UVM-030"};
+            "KL-UVM-029", "KL-UVM-030", "KL-TB-055"};
         if (!rtl.contains(id) && !tb.contains(id))
             throw BadInput("unknown optional check: " + id);
         std::string expected = rtl.contains(id) ? "rtl" : "tb";
