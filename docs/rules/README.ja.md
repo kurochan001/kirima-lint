@@ -4,15 +4,15 @@
 
 [オープンソースツールと認められた用途](../OPEN_SOURCE_TOOLS.ja.md)
 
-[全 191 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
+[全 206 規則の図解ガイド](guide/README.md)で、診断 ID や症状から各規則を引けます。検出例と対照例を比べ、設計意図に合う対応を判断できます。
 
 <a name="rule-index"></a>
 
 ## 検査を選ぶ
 
-`0.1.0-dev` の規則 ID は 191 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
+`0.1.0-dev` の規則 ID は 206 種類です。これに加えて slang の診断と、指定した slang-tidy の結果を報告します。表の範囲は両端を含みます。`--check` には ID を 1 件ずつ指定します。
 
-既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 180 件のうち、66 件は RTL、114 件は TB に適用します。[設定例 36 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
+既定は RTL 3 件と TB 5 件です。合成方針 3 件は一括で有効にします。個別に選択する 195 件のうち、68 件は RTL、127 件は TB に適用します。[設定例 38 件の対応表](../CONFIG.ja.md#check-sets)と[掲載例の検証結果](../EVALUATION.ja.md#guide-checks)も参照してください。
 
 | 検査 | 規則 ID | 有効にする方法 |
 |---|---|---|
@@ -51,6 +51,8 @@
 | [後にある代入、型のないパラメーター、ツールの差](#suite-findings) | `KL-RTL-066`〜`069` | [RTL 用](../../examples/rtl-suite.toml) |
 | [終了、見逃し、同期駆動、型変換、ツールの差](#suite-findings) | `KL-TB-047`〜`053` | [TB 用](../../examples/tb-suite.toml) |
 | [kirimasim-uvm-tests で見つかった UVM の動作](#uvm-suite) | `KL-TB-054`、`KL-UVM-025`〜`030` | TB の `--check` または [7 規則の設定](../../examples/tb-uvm-suite.toml) |
+| [待機中の変化とループ変数](#issues) | `KL-RTL-064`〜`065` | [RTL 用](../../examples/rtl-issues.toml) |
+| [引数・メンバー・制約・ビン・パス動作](#issues) | `KL-TB-041`〜`046`、`KL-RAND-007`〜`010`、`KL-COV-013`、`KL-SVA-022`〜`023` | [TB 用](../../examples/tb-issues.toml) |
 | [反転する幅と 32 ビットを超える定数](#constant) | `KL-RTL-070`〜`071` | [RTL 用](../../examples/rtl-constant.toml) |
 | [`inside` の集合に書いた X](#constant) | `KL-TB-055` | [TB 用](../../examples/tb-constant.toml) |
 | [実験中の検査](#experiments) | `KL-RTL-012`〜`014`、`KL-UVM-003` | 対応する RTL または TB で `--check` |
@@ -731,6 +733,34 @@ UVM の 6 規則は `uvm_pkg` の宣言元と型を解決し、助言を出し�
 | [`KL-UVM-030`](guide/KL-UVM-030.md) | `uvm_run_test_callback::pre_abort` を上書きします。Accellera 2020.3.2 は、コンポーネントの `pre_abort` より先にこれを呼びます。 | F.7.3.2 |
 
 解析するライブラリを読むのは `KL-UVM-025` だけです。そのライブラリがメソッドを virtual と宣言していれば指摘しません。残る 5 件は、宣言から動作が分からないため、どのライブラリでも同じ記述を指摘します。指摘はライブラリの動作を示すもので、利用者の記述の誤りではありません。使うライブラリが節のとおりに動く場合や、記述がその違いに依存しない場合は、waiver に記録してください。KL-UVM の 6 件は `uvm_pkg` 内の記述を調べません。
+
+<a name="issues"></a>
+
+## kirimasim の検証と Issue から得た記述
+
+[評価と再現手順](../EVALUATION.ja.md#issues) · [RTL の 2 規則](../../examples/rtl-issues.toml) · [TB の 13 規則](../../examples/tb-issues.toml)
+
+シミュレータ [kirimasim](https://github.com/kurochan001/kirimasim) の Issue、仕様書、回帰試験に現れた記述を調べます。文法が正しいもの、またはシミュレータによって扱いが変わるもので、どれも書く側で直せます。すべて選択式の助言です。1 件ずつ調べるには `--profile tb --check KL-TB-041` のように指定します。節番号は [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/) です。「記録」は、その記述が現れた Issue か仕様書の箇所です。仕様書は `be8c90c` に固定しています。
+
+| 図解 | 確認する記述 | 根拠 | 記録 |
+|---|---|---|---|
+| [`KL-RTL-064`](guide/KL-RTL-064.md) | `always @*` や、エッジのない感度リストの処理が、入力を読んだ後に `#`、`@`、`wait` で待ちます。その間の変化では処理が始まりません。`#0`、待った後に読み直す信号、処理自身が書く変数は除きます。 | 9.4.2、9.4.5 | [#128](https://github.com/kurochan001/kirimasim/issues/128) |
+| [`KL-RTL-065`](guide/KL-RTL-065.md) | 二つ以上の `always @*` が、モジュールの同じ変数を `for` のループ変数に使い、互いに起こし合うことがあります。ループ内やブロック内で宣言した変数と、クロックで始まる処理は除きます。 | 9.2.2.2.1、9.4.2.2 | [A6](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/UNSPECIFIED_BEHAVIOR.md#L90) |
+| [`KL-TB-041`](guide/KL-TB-041.md) | タスクが自分の `input` 引数を `@` や `wait` で待ちます。引数は写しなので、呼び出し側の変化は届きません。タスク内で書く引数、ほかの信号を含む条件、ハンドル、`event` は除きます。 | 13.5.1、13.5.2 | [#1](https://github.com/kurochan001/kirimasim/issues/1) |
+| [`KL-TB-042`](guide/KL-TB-042.md) | タスクが `output` か `inout` 引数に定数を書き、時間が進んだ後に別の定数で置き換えます。呼び出し側に渡るのは最後の値だけです。間で読む引数と、途中で終わる形は除きます。 | 13.5 | [回帰試験](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/tests/suite/sched/named_fork_disable_always_before_start_event.sv#L22) |
+| [`KL-TB-043`](guide/KL-TB-043.md) | `always_comb`、`always_latch`、`always @*` が、クラスのハンドルや仮想インターフェースを通して変数を読みます。メンバーの変化では処理が始まりません。定数、オブジェクトの値を読まないメソッド、同じ処理で代入したハンドルは除きます。 | 9.2.2.2.1、25.9 | [#186](https://github.com/kurochan001/kirimasim/issues/186)、[#410](https://github.com/kurochan001/kirimasim/issues/410) |
+| [`KL-TB-044`](guide/KL-TB-044.md) | 同時に実行されうるタスクが、自分自身か自分の中のブロックを `disable` で止めます。実行中のほかの呼び出しも終わります。モジュールやパッケージのタスクは、並行する二つの呼び出しが見つかる場合だけ報告します。 | 9.6.2 | [10.4](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/SCHEDULER_SPEC.md#L547) |
+| [`KL-TB-045`](guide/KL-TB-045.md) | `while (!$feof(fd))` のループが最初の読み出しの結果を使わず、最後の行の後にもう一度回ります。結果や `$feof` を調べるループ、次の回のために最後で読むループ、空白文字で終わる `$fscanf` の書式は除きます。 | 21.3.4、21.3.8 | [$feof](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/SYSTEM_TASKS.md#L375) |
+| [`KL-TB-046`](guide/KL-TB-046.md) | `initial` がクロックに最初の値を代入し、別の処理がそのエッジを待ちます。`x` からの変化もエッジに数えられます。宣言に初期値がある場合は除きます。 | 6.8、9.4.2 | [D2](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/UNSPECIFIED_BEHAVIOR.md#L159) |
+| [`KL-RAND-007`](guide/KL-RAND-007.md) | `foreach` 制約が、走査中の配列を「ループ変数 ± 定数」の添字で読み、ループ変数の条件で端を除いていません。端の要素で `randomize()` が失敗します。 | 18.5.7.1、18.5.12 | [#211](https://github.com/kurochan001/kirimasim/issues/211) |
+| [`KL-RAND-008`](guide/KL-RAND-008.md) | 制約が、ハンドルの null 検査と同じハンドルのメンバーを `&&` でつなぎます。null のとき、制約は外れずに `randomize()` が失敗します。`if`、`->`、`\|\|`、`soft` は除きます。 | 18.5.12 | [#179](https://github.com/kurochan001/kirimasim/issues/179)、[#212](https://github.com/kurochan001/kirimasim/issues/212) |
+| [`KL-RAND-009`](guide/KL-RAND-009.md) | `dist` で `:=` を付けた範囲が全体の半分を超える重みを持つのに、書いた重みは別の項目以下です。重みが同じ範囲同士と、実行時に決まる重みは除きます。 | 18.5.3 | [#216](https://github.com/kurochan001/kirimasim/issues/216) |
+| [`KL-RAND-010`](guide/KL-RAND-010.md) | 乱数の動的配列やキューのサイズに、下限だけがあり上限がありません。派生クラスや `randomize() with` で加える上限は分かりません。 | 18.4 | [kirima-randomize-size](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/RANDOMIZE_SPEC.md#L93) |
+| [`KL-COV-013`](guide/KL-COV-013.md) | `ignore_bins` や `illegal_bins` が、ビンの値や遷移をすべて除きます。空のビンは集計から外れます。`iff` や `with` が付く除外と、実行時に決まる値は除きます。 | 19.5.5、19.5.6 | [除外の順序](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/ASSERTION_COVERAGE_SPEC.md#L98) |
+| [`KL-SVA-022`](guide/KL-SVA-022.md) | `assert`、`assume`、`cover property` の直下に含意があり、パス動作が付いています。空成立でも動作が実行されます。`if` 文だけの動作と、空成立かパスの動作を止めた設計は除きます。 | 16.14.1、16.14.3、16.14.8、20.11 | [パス動作](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/ASSERTION_COVERAGE_SPEC.md#L35) |
+| [`KL-SVA-023`](guide/KL-SVA-023.md) | 引数のない `$assertoff` か `$assertkill` がすべてのアサーションを止め、設計のどこにも再開の呼び出しがありません。条件付きの呼び出し、階層や種類を指定した呼び出し、`$finish` の直前の呼び出しは除きます。 | 20.11 | [制御タスク](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/ASSERTION_COVERAGE_SPEC.md#L77) |
+
+`KL-TB-043` は、仮想インターフェースで特に重要です。IEEE 1800-2023 の 25.9 節は、暗黙の感度リストに入るこの読み出しを認めておらず、エラーにするツールもあります。`KL-RAND-007` が見るのは、ループ変数の条件があるかどうかだけで、範囲の正しさは確かめません。`KL-RAND-009` は意図した分布でも指摘します。指摘に載る重みの合計を仕様と照合してください。
 
 <a name="constant"></a>
 

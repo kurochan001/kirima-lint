@@ -6,6 +6,7 @@
 #include "ddr.h"
 #include "expression_pitfalls.h"
 #include "handbook.h"
+#include "issues.h"
 #include "kirima_checks.h"
 #include "optional.h"
 #include "runtime_checks.h"
@@ -165,6 +166,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     std::map<std::tuple<SourceLocation, std::string, std::string>, size_t> seen;
 
     const bool rtl, tb, svaConstraints, svaFormal;
+    bool passActions = false;
     bool uvmContracts;
     const bool kirimaPatterns, kirimaReporting, kirimaBus, kirimaState, suiteClass;
     const Statement *parallelList = nullptr;
@@ -215,6 +217,7 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             if (state)
                 states = inspectUnrStates(writes, report, manager);
         }
+        passActions = report.opts.enabled("KL-SVA-022") && !disablesVacuousPass(root);
         root.visit(*this);
         if (report.opts.enabled("KL-COV-011"))
             addAdvice(inspectSampling(root, report));
@@ -226,6 +229,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectIcarusTb(root, report));
         if (report.opts.enabled("KL-RTL-069") || report.opts.enabled("KL-TB-051"))
             addAdvice(inspectVerilatorForms(root, report));
+        if (report.opts.enabled("KL-SVA-023"))
+            addAdvice(inspectAssertionControl(root, report));
     }
 
     void handle(const InstanceSymbol &symbol) {
@@ -277,6 +282,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectHiddenChanges(body, report));
         if (report.opts.enabled("KL-TB-052"))
             addAdvice(inspectProgramForks(body, report));
+        if (report.opts.enabled("KL-RTL-065"))
+            addAdvice(inspectSharedIndex(body, report));
+        if (report.opts.enabled("KL-TB-046"))
+            addAdvice(inspectStartupEdge(body, report));
         if (report.opts.enabled("KL-RTL-053") || report.opts.enabled("KL-RTL-054"))
             addAdvice(inspectVerificationArith(body, report, manager));
         if (report.opts.enabled("KL-TB-021") || report.opts.enabled("KL-TB-023"))
@@ -351,6 +360,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         }
         if (!inUvmPackage && report.opts.enabled("KL-TB-034"))
             addAdvice(inspectStaticRecursion(method, report));
+        if (!inUvmPackage && (report.opts.enabled("KL-TB-041") || report.opts.enabled("KL-TB-042")))
+            addAdvice(inspectTaskArguments(method, report));
+        if (!inUvmPackage && report.opts.enabled("KL-TB-044"))
+            addAdvice(inspectSharedDisable(method, report));
         inspectProcess(method.getBody(), method);
         visitDefault(method);
     }
@@ -376,6 +389,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const CoverpointSymbol &point) {
         if (report.opts.enabled("KL-COV-008"))
             addAdvice(inspectWeight(point, report));
+        if (report.opts.enabled("KL-COV-013"))
+            addAdvice(inspectEmptyBins(point, report));
         visitDefault(point);
     }
 
@@ -410,6 +425,10 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectStaleReads(block, report));
         if (report.opts.enabled("KL-RTL-027"))
             addAdvice(inspectSensitivity(block, report));
+        if (report.opts.enabled("KL-RTL-064"))
+            addAdvice(inspectHeldDelay(block, report));
+        if (report.opts.enabled("KL-TB-043"))
+            addAdvice(inspectObjectReads(block, report));
         if (!report.opts.optionalChecks.empty())
             addAdvice(inspectCombinational(block, ctx, manager));
         if (auto pos = ctx.partial.find(&block); pos != ctx.partial.end()) {
@@ -483,12 +502,16 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
             addAdvice(inspectClassMembers(type, report));
         if (!inUvmPackage && suiteClass)
             addAdvice(inspectSuiteClass(type, ctx));
+        if (!inUvmPackage && report.opts.enabled("KL-RAND-010"))
+            addAdvice(inspectArraySize(type, report));
         visitDefault(type);
     }
 
     void handle(const ConcurrentAssertionStatement &stmt) {
         if (report.opts.enabled("KL-SVA-021"))
             addAdvice(inspectPendingSequence(stmt, report));
+        if (passActions)
+            addAdvice(inspectPassAction(stmt, report));
         if (report.opts.enabled("KL-COV-004") || report.opts.enabled("KL-COV-005"))
             addAdvice(inspectUnrCover(stmt, report));
         if (svaFormal)
@@ -655,6 +678,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     // Covers class constraints and randomize() with blocks without treating
     // arbitrary comparisons in a method or outside the block as constraints.
     void handle(const std::derived_from<Constraint> auto &constraint) {
+        if (!inUvmPackage)
+            addAdvice(inspectConstraintItem(constraint, report));
         const bool previous = inConstraint;
         inConstraint = true;
         visitDefault(constraint);
@@ -664,6 +689,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
     void handle(const DistExpression &expr) {
         if (inConstraint && report.opts.enabled("KL-RAND-003"))
             addAdvice(inspectDist(expr, report));
+        if (inConstraint && report.opts.enabled("KL-RAND-009"))
+            addAdvice(inspectRangeWeight(expr, report));
         visitDefault(expr);
     }
 
@@ -802,6 +829,8 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
 
     void handle(const WhileLoopStatement &stmt) {
         checkCondition(stmt.cond);
+        if (!inUvmPackage && report.opts.enabled("KL-TB-045"))
+            addAdvice(inspectEndOfFile(stmt, report));
         visitDefault(stmt);
     }
 

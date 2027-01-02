@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 191 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 206 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 191 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 206 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 180 checks can be selected individually, 66 for RTL and 114 for TB. See the [36 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 195 checks can be selected individually, 68 for RTL and 127 for TB. See the [38 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -51,6 +51,8 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [Later assignments, untyped parameters and tool differences](#suite-findings) | `KL-RTL-066`–`069` | [RTL](../../examples/rtl-suite.toml) |
 | [Termination, missed events, synchronous drives, casts and tool differences](#suite-findings) | `KL-TB-047`–`053` | [TB](../../examples/tb-suite.toml) |
 | [UVM library behavior from kirimasim-uvm-tests](#uvm-suite) | `KL-TB-054`, `KL-UVM-025`–`030` | TB with `--check` or the [seven-check configuration](../../examples/tb-uvm-suite.toml) |
+| [Changes missed during a delay and shared loop variables](#issues) | `KL-RTL-064`–`065` | [RTL](../../examples/rtl-issues.toml) |
+| [Arguments, members, constraints, bins and pass actions](#issues) | `KL-TB-041`–`046`, `KL-RAND-007`–`010`, `KL-COV-013`, `KL-SVA-022`–`023` | [TB](../../examples/tb-issues.toml) |
 | [Inverted width and constants beyond 32 bits](#constant) | `KL-RTL-070`–`071` | [RTL](../../examples/rtl-constant.toml) |
 | [X in an `inside` set](#constant) | `KL-TB-055` | [TB](../../examples/tb-constant.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
@@ -731,6 +733,34 @@ The four rules named after a tool cover only the measured forms and releases. Th
 | [`KL-UVM-030`](guide/KL-UVM-030.md) | A class overrides `uvm_run_test_callback::pre_abort`. Accellera 2020.3.2 calls it before the `pre_abort` methods of the components. | F.7.3.2 |
 
 Only `KL-UVM-025` reads the library being analyzed. It is silent when that library declares the method virtual. The other five KL-UVM checks report the same code with any library, because the behavior they describe is not visible in declarations. Their findings describe the library, not a defect in the user code. If the library in use follows the clause, or the code does not depend on the difference, record a waiver. The KL-UVM checks skip code inside `uvm_pkg`.
+
+<a name="issues"></a>
+
+## Patterns from kirimasim's verification and issues
+
+[Evaluation and reproduction](../EVALUATION.md#issues) · [Two RTL checks](../../examples/rtl-issues.toml) · [Thirteen TB checks](../../examples/tb-issues.toml)
+
+These checks look for patterns that came up in the issues, specifications and regression tests of the [kirimasim](https://github.com/kurochan001/kirimasim) simulator. The pattern itself is legal or depends on the simulator, and the author can correct it in the source. All are opt-in advice. For example, use `--profile tb --check KL-TB-041` to select one. Clause numbers refer to [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/). The last column links the record where the pattern came up, pinned to revision `be8c90c` for specifications.
+
+| Guide (Japanese) | What to review | Clauses | Record |
+|---|---|---|---|
+| [`KL-RTL-064`](guide/KL-RTL-064.md) | `always @*` or an edge-free event list reads an input and then waits at `#`, `@` or `wait`. A change during the wait does not start the block again. Excludes `#0`, signals read again after the wait and variables the process writes. | 9.4.2, 9.4.5 | [#128](https://github.com/kurochan001/kirimasim/issues/128) |
+| [`KL-RTL-065`](guide/KL-RTL-065.md) | Two or more `always @*` blocks use one module variable as the index of a `for` loop and can start each other. Excludes indices declared in the loop or block and clocked processes. | 9.2.2.2.1, 9.4.2.2 | [A6](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/UNSPECIFIED_BEHAVIOR.md#L90) |
+| [`KL-TB-041`](guide/KL-TB-041.md) | A task waits with `@` or `wait` on its own `input` argument, a copy that the caller cannot change. Excludes arguments the task writes, conditions with other signals, handles and events. | 13.5.1, 13.5.2 | [#1](https://github.com/kurochan001/kirimasim/issues/1) |
+| [`KL-TB-042`](guide/KL-TB-042.md) | A task writes a constant to an `output` or `inout` argument, lets time pass and replaces it with another constant. The caller sees only the last value. Excludes arguments read in between and early exits. | 13.5 | [test](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/tests/suite/sched/named_fork_disable_always_before_start_event.sv#L22) |
+| [`KL-TB-043`](guide/KL-TB-043.md) | `always_comb`, `always_latch` or `always @*` reads a variable through a class handle or virtual interface. A change of the member does not start the block. Excludes constants, methods that read no object state and handles assigned in the block. | 9.2.2.2.1, 25.9 | [#186](https://github.com/kurochan001/kirimasim/issues/186), [#410](https://github.com/kurochan001/kirimasim/issues/410) |
+| [`KL-TB-044`](guide/KL-TB-044.md) | A task that can run more than once at a time uses `disable` on itself or on a block inside it, which ends every running call. Module and package tasks are reported only with two calls that can overlap. | 9.6.2 | [10.4](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/SCHEDULER_SPEC.md#L547) |
+| [`KL-TB-045`](guide/KL-TB-045.md) | A `while (!$feof(fd))` loop ignores the result of its first read, so it runs once more after the last line. Excludes loops that test the result or `$feof` again, loops that end with the read for the next round and `$fscanf` formats that end in white space. | 21.3.4, 21.3.8 | [$feof](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/SYSTEM_TASKS.md#L375) |
+| [`KL-TB-046`](guide/KL-TB-046.md) | An `initial` block gives a generated clock its first value while another process waits for that edge. The change from X counts as an edge. Excludes an initial value in the declaration. | 6.8, 9.4.2 | [D2](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/UNSPECIFIED_BEHAVIOR.md#L159) |
+| [`KL-RAND-007`](guide/KL-RAND-007.md) | A `foreach` constraint reads the array at the loop variable plus or minus a constant without a condition on that variable. At the first or last element `randomize()` fails. | 18.5.7.1, 18.5.12 | [#211](https://github.com/kurochan001/kirimasim/issues/211) |
+| [`KL-RAND-008`](guide/KL-RAND-008.md) | A constraint joins a null test and a member access of the same handle with `&&`. With a null handle `randomize()` fails instead of dropping the constraint. Excludes `if`, `->`, `\|\|` and `soft`. | 18.5.12 | [#179](https://github.com/kurochan001/kirimasim/issues/179), [#212](https://github.com/kurochan001/kirimasim/issues/212) |
+| [`KL-RAND-009`](guide/KL-RAND-009.md) | A `dist` range with `:=` takes more than half of the total weight although its written weight is no higher than that of another item. Excludes ranges with equal weights and weights set at run time. | 18.5.3 | [#216](https://github.com/kurochan001/kirimasim/issues/216) |
+| [`KL-RAND-010`](guide/KL-RAND-010.md) | Constraints give a random dynamic array or queue a lower size limit but no upper one. Limits added by a derived class or `randomize() with` are not seen. | 18.4 | [kirima-randomize-size](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/RANDOMIZE_SPEC.md#L93) |
+| [`KL-COV-013`](guide/KL-COV-013.md) | `ignore_bins` or `illegal_bins` removes every value or transition of a bin. The empty bin leaves the coverage total. Excludes exclusions with `iff` or `with` and values set at run time. | 19.5.5, 19.5.6 | [exclusions](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/ASSERTION_COVERAGE_SPEC.md#L98) |
+| [`KL-SVA-022`](guide/KL-SVA-022.md) | An implication directly under `assert`, `assume` or `cover property` has a pass action, which also runs on vacuous success. Excludes actions that are only an `if`, and designs that turn vacuous or pass actions off. | 16.14.1, 16.14.3, 16.14.8, 20.11 | [pass actions](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/ASSERTION_COVERAGE_SPEC.md#L35) |
+| [`KL-SVA-023`](guide/KL-SVA-023.md) | `$assertoff` or `$assertkill` without arguments stops every assertion and nothing in the design turns them on again. Excludes conditional calls, calls that name a scope or type and calls right before `$finish`. | 20.11 | [tasks](https://github.com/kurochan001/kirimasim/blob/be8c90ca02191bbfe89e4eced58f8d7bee82401f/docs/spec/ASSERTION_COVERAGE_SPEC.md#L77) |
+
+`KL-TB-043` matters most for virtual interfaces. IEEE 1800-2023 25.9 does not allow such a read in an implicit sensitivity list, and some tools reject it. `KL-RAND-007` checks whether a condition uses the loop variable, not whether its bounds are right. `KL-RAND-009` reports a distribution that may be intended, so compare the total weights in the finding with the specification.
 
 <a name="constant"></a>
 

@@ -4,24 +4,24 @@
 
 <a name="guide-checks"></a>
 
-## Reproducing the 188 reference examples
+## Reproducing the 206 reference examples
 
-On 2027-01-02 we used [`7903eb6`](https://github.com/kurochan001/kirima-lint/tree/7903eb621bcca0aedb0351912924d23bafd20a8c) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+On 2027-01-02 we used the eighteen new checks on top of [`3e0ab19`](https://github.com/kurochan001/kirima-lint/tree/3e0ab19a9c1a6d83b3e5c891cad5ee8524168e23) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
 
-| Build | 188 triggering examples | 188 controls | CTest suites |
+| Build | 206 triggering examples | 206 controls | CTest suites |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | One finding each, 16 warnings and 172 advisories | All clean | 102 / 102 passed |
-| `KL_WITH_TIDY=OFF` | One finding each, 16 warnings and 172 advisories | All clean | 102 / 102 passed |
+| `KL_WITH_TIDY=ON` | One finding each, 16 warnings and 190 advisories | All clean | 111 / 111 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 16 warnings and 190 advisories | All clean | 111 / 111 passed |
 
-All 752 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured. The three checks from [examples in public code](#constant) came later and are not part of this run. The guide suite covers their examples.
+All 824 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 637 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 714 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 141 additional rules
+### Evaluations of the 156 additional rules
 
-The sixteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The seventeen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the sixteen guide suites for the 141 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the seventeen guide suites for the 156 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -44,6 +44,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [Values and ordering set by the language](#semantics) | 11 | [Detection criteria](rules/README.md#semantics) |
 | [Test fixes and tool differences](#suite-findings) | 11 | [Detection criteria](rules/README.md#suite-findings) |
 | [UVM library behavior from kirimasim-uvm-tests](#uvm-suite) | 7 | [Detection criteria](rules/README.md#uvm-suite) |
+| [Patterns from kirimasim's verification and issues](#issues) | 15 | [Detection criteria](rules/README.md#issues) |
 | [Comparisons decided by constants and X](#constant) | 3 | [Detection criteria](rules/README.md#constant) |
 
 <a name="earlier-trials"></a>
@@ -893,6 +894,62 @@ Sites are counted without duplicates. A test counts when it contains a site or i
 ```sh
 ctest --test-dir build -R '^uvm_suite' --output-on-failure
 python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --suite-checks --jobs 8
+
+<a name="issues"></a>
+
+## Fifteen checks from kirimasim's verification and issues
+
+[Rule details](rules/README.md#issues) · [RTL configuration](../examples/rtl-issues.toml) · [TB configuration](../examples/tb-issues.toml)
+
+The candidates come from issues, specifications and regression tests of [kirimasim](https://github.com/kurochan001/kirimasim/tree/be8c90ca02191bbfe89e4eced58f8d7bee82401f). Each criterion is based on a clause of IEEE 1800-2023 and a minimal example written for this project. On 2027-01-02 we ran static analysis on macOS with slang `9ab65473`. No simulation was run for this evaluation. The counts below cover only the fifteen new rules.
+
+| Input | Analyzed scope | Findings |
+|---|---|---|
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/eea292de2aa6fb107127ade39b060a96949d2185) | 19,795 simulation files that expect no error, 1,153 of them also as `rtl`. 20,845 of 20,948 runs completed and 103 exited with 2 | 160 in 66 files, listed below |
+| [kirimasim `tests/suite`](https://github.com/kurochan001/kirimasim/tree/be8c90ca02191bbfe89e4eced58f8d7bee82401f/tests/suite) | 27,603 simulation files that expect no error, 2,173 of them also as `rtl`. 29,726 of 29,776 runs completed and 50 exited with 2 | 1,615 in 1,470 files, listed below |
+| [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook/tree/81480a8a83a6ce6660d64795eb1ca3ef5bddae85) | 192 example directories as `rtl` and `tb`. 127 completed as a whole, and 37 files completed on their own. 13 directories and 110 separate files exited with 2 | 11 `KL-TB-046` in 11 testbenches |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) | A random 500 of 2,842 files. 456 completed. Uses Accellera UVM 2020.3.1 | None |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template/tree/560d47cf46e8723b152ce98564b1e285263ec348) and [kirimasim-uvm-ddr](https://github.com/kurochan001/kirimasim-uvm-ddr/tree/d4a2cf4e541dc48ffe226ba925ffadbd3d3b1810) | Five and three builds in `mixed` mode, all completed. Excludes five builds whose parameters the design rejects | None |
+
+| Rule | Findings / files in kirimasim-tests | Findings / files in `tests/suite` | Reported code |
+|---|---:|---:|---|
+| `KL-COV-013` | 8 / 5 | 24 / 20 | Bins and transitions removed entirely by `ignore_bins` or `illegal_bins` |
+| `KL-RAND-007` | 0 | 13 / 13 | `a[i + 1]` and `a[i - 1]` without a condition on `i` |
+| `KL-RAND-009` | 3 / 3 | 4 / 4 | Ranges such as `[100:102] := 1` beside an item of equal or higher weight |
+| `KL-RAND-010` | 0 | 1 / 1 | `a.size() > 0` as the only limit |
+| `KL-RTL-064` | 0 | 7 / 7 | Intra-assignment delays and waits in `always @*` |
+| `KL-SVA-022` | 142 / 51 | 1,102 / 1,041 | Pass actions that count or print, run on vacuous success |
+| `KL-SVA-023` | 3 / 3 | 5 / 4 | `$assertoff` and `$assertkill` without a restart |
+| `KL-TB-042` | 2 / 2 | 279 / 279 | `output` arguments written before and after a delay |
+| `KL-TB-043` | 1 / 1 | 157 / 101 | Members read in `always_comb`, `always_latch` and `always @*` |
+| `KL-TB-044` | 1 / 1 | 23 / 23 | `disable` of a block in a class task |
+
+We read one line of every reported file in kirimasim-tests and every distinct form in `tests/suite`, where generated variants repeat most forms. All of them meet the criteria. These tests exercise the language itself, so the counts do not represent defects. The eleven handbook testbenches declare `clk` without a value, assign 0 in an `initial` block and drive their stimulus on `negedge clk`.
+
+The trials also exposed false positives, now fixed and covered by regression tests. Early versions reported variables that the waiting process writes, objects created in the same `always_comb`, methods that only write their object, tasks whose calls never overlap and pass actions that test the antecedent.
+
+A review before the merge into `main` found more problems with examples written for it, all fixed. `KL-TB-045` reported loops that end with the read for the next round, and `$fscanf` formats whose trailing white space reads up to the end of the file. `KL-RTL-064` overlooked a second read after a delay written as a macro and did not detect `wait`. `KL-SVA-023` reported `$assertoff` in a task called under a condition. `KL-TB-044` and `KL-TB-046` followed the same function once for every call path and might not finish on deep call graphs. We selected 10,780 configurations relevant to the five changed checks from the two test collections above. Their findings were the same before and after the fixes.
+
+**Mutations.** We added one mistake at a time to a temporary copy of the UVM template. In 20 of 21 cases, only the intended rule reported one finding.
+
+| Mistake | Count | Detected |
+|---|---:|---|
+| Widen `ignore_bins` to cover every value of another bin | 2 | 2 `KL-COV-013` |
+| Add a pass counter to an implication | 15 | 15 `KL-SVA-022` |
+| Change `:/` to `:=` in a `dist` range | 2 | 2 `KL-RAND-009` |
+| Set the clock to 1 in an `initial` block instead of its declaration | 1 | 1 `KL-TB-046` |
+| Call `$assertoff` in an `initial` block | 1 | None |
+
+The template restarts one module with `$asserton(0, u_stat)`. `KL-SVA-023` stays silent when the design contains any restart, so it missed the last mistake.
+
+**Not yet confirmed.** Neither these inputs nor the mutations produced a finding for `KL-RTL-065`, `KL-TB-041`, `KL-TB-045` or `KL-RAND-008`. Only regression tests with examples written for this project cover them. The false positive rate on real projects is unmeasured for all fifteen rules.
+
+**Compatibility.** With `KL_WITH_TIDY=ON`, we compared the build with [`3e0ab19`](https://github.com/kurochan001/kirima-lint/tree/3e0ab19a9c1a6d83b3e5c891cad5ee8524168e23), before these rules were added. The comparison used 1,000 files from kirimasim-tests in 1,093 configurations, each with the defaults and with `*-pitfalls.toml`. Exit codes and findings matched in all 2,186 runs. A build with ASan and UBSan also analyzed 600 files from the two test collections with both sample configurations. It reported no error in 1,200 runs.
+
+**Reproduction.** After building, run the seven suites covering triggers, controls and the guide examples. The scripts used for the external measurements are not included.
+
+```sh
+ctest --test-dir build -R '^issues_' --output-on-failure
 ```
 
 <a name="constant"></a>
