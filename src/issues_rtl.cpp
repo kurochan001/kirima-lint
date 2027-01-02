@@ -70,7 +70,12 @@ struct HeldReads {
     bool implicit = false;
     std::set<const Symbol *> listed;  // signals of an explicit list
     std::set<const Symbol *> written; // targets of the process itself
-    using Seen = std::map<const Symbol *, SourceRange>;
+    using Seen = std::map<const Symbol *, const Expression *>;
+
+    // The order of reads and waits in the process. Source locations do not give
+    // it, since a macro has locations of its own.
+    std::map<const void *, size_t> order;
+    size_t place(const void *item) { return order.try_emplace(item, order.size()).first->second; }
 
     struct Reads : ASTVisitor<Reads, VisitFlags::AllGood> {
         HeldReads &owner;
@@ -98,25 +103,38 @@ struct HeldReads {
             if ((symbol.kind == SymbolKind::Variable || symbol.kind == SymbolKind::Net) &&
                 inModule(symbol) && !owner.written.contains(&symbol) &&
                 (owner.implicit || owner.listed.contains(&symbol))) {
-                seen.try_emplace(&symbol, expr.sourceRange);
+                seen.try_emplace(&symbol, &expr);
                 auto &latest = owner.last[&symbol];
-                latest = std::max(latest, expr.sourceRange.start());
+                latest = std::max(latest, owner.place(&expr));
             }
+        }
+        // A name in the wait itself does not give the result a new value.
+        void handle(const TimedStatement &stmt) {
+            stmt.timing.visit(*this);
+            owner.place(&stmt);
+            stmt.stmt.visit(*this);
+        }
+        void handle(const WaitStatement &stmt) {
+            stmt.cond.visit(*this);
+            owner.place(&stmt);
+            stmt.stmt.visit(*this);
         }
     };
 
     // The last place that reads each signal. A signal read again after the wait
     // gives its new value there.
-    std::map<const Symbol *, SourceLocation> last;
+    std::map<const Symbol *, size_t> last;
 
-    void stop(const TimingControl &timing, const Seen &seen, std::string_view form) {
-        if (!result.empty() || !waits(timing))
+    // The statement is null for a delay inside an assignment, which has already
+    // taken the value that it will assign.
+    void stop(SourceRange site, const Seen &seen, const Statement *stmt) {
+        if (!result.empty())
             return;
         auto first = seen.end();
         for (auto it = seen.begin(); it != seen.end(); ++it) {
-            if (form == "statement" && timing.sourceRange.end() < last[it->first])
+            if (stmt && place(stmt) < last[it->first])
                 continue;
-            if (first == seen.end() || it->second.start() < first->second.start())
+            if (first == seen.end() || place(it->second) < place(first->second))
                 first = it;
         }
         if (first == seen.end())
@@ -124,24 +142,26 @@ struct HeldReads {
         auto &[signal, read] = *first;
         result.push_back(
             {"KL-RTL-064",
-             timing.sourceRange.start(),
+             site.start(),
              report.local("The process reads an input and then waits here. A change of the input "
                           "during this wait starts no new evaluation. Use a nonblocking assignment "
                           "with the delay or a delayed continuous assignment.",
                           "入力を読んだ後、ここで待ちます。待っている間に入力が変わっても再計算は"
                           "始まりません。遅延付きのノンブロッキング代入か連続代入を"
                           "検討してください。"),
-             {{"signal", signal->name}, {"form", form}},
-             {{read.start(), report.local("input read before the wait", "待つ前に読む入力")}},
-             timing.sourceRange.end()});
+             {{"signal", signal->name}, {"form", stmt ? "statement" : "assignment"}},
+             {{read->sourceRange.start(),
+               report.local("input read before the wait", "待つ前に読む入力")}},
+             site.end()});
     }
 
     void expression(const Expression &expr, Seen &seen) {
         Reads reads(*this, seen);
         expr.visit(reads);
         auto assign = expr.as_if<AssignmentExpression>();
-        if (assign && assign->timingControl && assign->isBlocking())
-            stop(*assign->timingControl, seen, "assignment");
+        if (assign && assign->timingControl && assign->isBlocking() &&
+            waits(*assign->timingControl))
+            stop(assign->timingControl->sourceRange, seen, nullptr);
     }
 
     void statement(const Statement &stmt, Seen &seen) {
@@ -164,7 +184,11 @@ struct HeldReads {
             if (block->blockKind == StatementBlockKind::Sequential)
                 statement(block->body, seen);
         } else if (auto s = stmt.as_if<TimedStatement>()) {
-            stop(s->timing, seen, "statement");
+            if (waits(s->timing))
+                stop(s->timing.sourceRange, seen, s);
+            statement(s->stmt, seen);
+        } else if (auto s = stmt.as_if<WaitStatement>()) {
+            stop(s->cond.sourceRange, seen, s);
             statement(s->stmt, seen);
         } else if (auto s = stmt.as_if<ExpressionStatement>()) {
             expression(s->expr, seen);
@@ -242,7 +266,7 @@ AdviceList inspectHeldDelay(const ProceduralBlockSymbol &block, const Report &re
     if (block.procedureKind != ProceduralBlockKind::Always)
         return {};
     auto timed = block.getBody().as_if<TimedStatement>();
-    HeldReads held{report, {}, false, {}, {}, {}};
+    HeldReads held{report, {}, false, {}, {}, {}, {}};
     if (!timed || !levels(timed->timing, held))
         return {};
     Targets targets(held.written);

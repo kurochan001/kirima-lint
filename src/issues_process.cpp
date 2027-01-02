@@ -184,44 +184,85 @@ const CallExpression *untilEnd(const Expression &expr) {
     return call && call->getSubroutineName() == "$feof" ? call : nullptr;
 }
 
-// The first read in the loop and whether the loop looks at its result.
+// IEEE 1800-2023 21.3.4.3. White space in the format reads up to the next other
+// character. At the end of the format it meets the end of the file together with
+// the last item. A format that is not known here may do the same.
+bool readsAhead(const CallExpression &read) {
+    if (read.getSubroutineName() != "$fscanf" || read.arguments().size() < 2)
+        return false;
+    auto format = withoutCasts(*read.arguments()[1]).as_if<StringLiteral>();
+    return !format ||
+           (!format->getValue().empty() &&
+            std::string_view(" \t\n\f").find(format->getValue().back()) != std::string_view::npos);
+}
+
+// The first read in the loop and what the loop does with it.
 struct FileReads : ASTVisitor<FileReads, VisitFlags::AllGood> {
     const CallExpression *first = nullptr;
     const Symbol *result = nullptr; // variable that keeps the count
-    bool checked = false;
+    bool checked = false;           // the loop looks at the result or at $feof
+    bool followed = false;          // another action comes after the read
+    bool primed = false;            // the loop uses data of an earlier read
+    std::set<const Symbol *> before;
 
+    void start(const CallExpression &read) {
+        first = &read;
+        auto args = read.arguments();
+        const bool scan = read.getSubroutineName() == "$fscanf";
+        for (size_t i = scan ? 2 : 0; i < (scan ? args.size() : std::min<size_t>(1, args.size()));
+             ++i) {
+            auto assign = args[i]->as_if<AssignmentExpression>();
+            primed |= before.contains((assign ? assign->left() : *args[i]).getSymbolReference());
+        }
+    }
     void handle(const ExpressionStatement &stmt) {
         auto assign = stmt.expr.as_if<AssignmentExpression>();
         auto call = systemCall(assign ? assign->right() : stmt.expr);
-        if (!first && call && isReader(call->getSubroutineName())) {
-            first = call;
-            result = assign ? wholeSignal(assign->left()) : nullptr;
-            checked = assign && !result;
+        if (call && isReader(call->getSubroutineName())) {
+            if (!first) {
+                start(*call);
+                result = assign ? wholeSignal(assign->left()) : nullptr;
+                checked = assign && !result;
+            }
             return;
         }
+        followed |= first != nullptr;
         visitDefault(stmt);
     }
     void handle(const CallExpression &call) {
         // Any other place uses the result, for example an if condition.
         if (!first && call.isSystemCall() && isReader(call.getSubroutineName())) {
-            first = &call;
+            start(call);
             checked = true;
         }
+        checked |= first && call.getSubroutineName() == "$feof";
         visitDefault(call);
     }
-    void handle(const NamedValueExpression &expr) { checked |= first && &expr.symbol == result; }
+    void handle(const AssignmentExpression &expr) { visitReads(expr, *this); }
+    void handle(const NamedValueExpression &expr) {
+        if (!first)
+            before.insert(&expr.symbol);
+        checked |= first && &expr.symbol == result;
+    }
 };
 } // namespace
 
 // IEEE 1800-2023 21.3.4 and 21.3.8. $feof becomes true only after a read has
-// met the end of the file, so the last round of this loop reads nothing.
+// met the end of the file, so the last round of this loop reads nothing. A loop
+// that ends with the read for its next round does not use that data.
 AdviceList inspectEndOfFile(const WhileLoopStatement &loop, const Report &report) {
     auto end = untilEnd(loop.cond);
     if (!end)
         return {};
     FileReads reads;
     loop.body.visit(reads);
-    if (!reads.first || reads.checked)
+    if (!reads.first || reads.checked || reads.primed || !reads.followed ||
+        readsAhead(*reads.first))
+        return {};
+    bool tested = false;
+    loop.cond.visitSymbolReferences(
+        [&](const Expression &, const Symbol &symbol) { tested |= &symbol == reads.result; });
+    if (tested)
         return {};
     auto site = invocationRange(*reads.first);
     return {{"KL-TB-045",
@@ -247,7 +288,8 @@ struct StartupEdges : ModuleVisitor<StartupEdges> {
         bool value;
     };
     std::set<const Symbol *> toggled;
-    std::set<const SubroutineSymbol *> entered;
+    // Whether a call goes on without waiting. Each body is read once.
+    std::map<const SubroutineSymbol *, bool> passes;
     std::map<const Symbol *, Start> starts;
     std::map<std::pair<const Symbol *, bool>, SourceRange> edges;
 
@@ -321,11 +363,13 @@ struct StartupEdges : ModuleVisitor<StartupEdges> {
         }
         if (auto line = stmt.as_if<ExpressionStatement>())
             if (auto call = line->expr.as_if<CallExpression>())
-                if (auto task = std::get_if<const SubroutineSymbol *>(&call->subroutine);
-                    task && entered.insert(*task).second) {
-                    bool next = firstWait((*task)->getBody());
-                    entered.erase(*task);
-                    return next;
+                if (auto task = std::get_if<const SubroutineSymbol *>(&call->subroutine)) {
+                    // A recursive call of a task may wait. A function never does.
+                    auto [it, first] = passes.try_emplace(*task, (*task)->subroutineKind ==
+                                                                     SubroutineKind::Function);
+                    if (first)
+                        it->second = firstWait((*task)->getBody());
+                    return it->second;
                 }
         return !suspends(stmt);
     }

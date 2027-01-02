@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "issues.h"
 #include <algorithm>
+#include <map>
+#include <set>
 #include <slang/ast/ASTVisitor.h>
 
 namespace kl {
@@ -55,10 +57,72 @@ bool isConditional(const Statement &stmt) {
 // IEEE 1800-2023 Table 20-5. The first argument of $assertcontrol.
 enum Control { On = 3, Off = 4, Kill = 5, PassOff = 7, VacuousOff = 11 };
 
+bool endsRun(const Statement &stmt) {
+    auto line = stmt.as_if<ExpressionStatement>();
+    auto call = line ? line->expr.as_if<CallExpression>() : nullptr;
+    return call && call->isSystemCall() && call->getSubroutineName() == "$finish";
+}
+
 struct Controls : ASTVisitor<Controls, VisitFlags::AllGood> {
-    std::vector<const CallExpression *> off; // for the whole design, in every run
+    // What a process or a routine does without a condition.
+    struct Routine {
+        std::vector<const CallExpression *> off; // for the whole design
+        std::set<SourceLocation> calls;
+        bool method = false;
+    };
+    // By declaration, which the instances of a module have in common. Processes
+    // have no location of their own here.
+    std::map<SourceLocation, Routine> routines;
+    std::set<SourceLocation> called;
+    SourceLocation current;
     bool on = false, vacuousOff = false;
     int guarded = 0;
+
+    // A library can call a method, for example a UVM phase, where no call is
+    // visible. Any other routine has to be reached from a process.
+    std::vector<const CallExpression *> off() const {
+        std::vector<const CallExpression *> result;
+        std::vector<SourceLocation> next{SourceLocation()};
+        for (auto &[place, routine] : routines)
+            if (routine.method && !called.contains(place))
+                next.push_back(place);
+        std::set<SourceLocation> reached(next.begin(), next.end());
+        while (!next.empty()) {
+            auto routine = routines.find(next.back());
+            next.pop_back();
+            if (routine == routines.end())
+                continue;
+            result.insert(result.end(), routine->second.off.begin(), routine->second.off.end());
+            for (auto place : routine->second.calls)
+                if (reached.insert(place).second)
+                    next.push_back(place);
+        }
+        return result;
+    }
+
+    void handle(const SubroutineSymbol &symbol) {
+        auto scope = symbol.getParentScope();
+        current = symbol.location;
+        routines[current].method = scope && scope->asSymbol().kind == SymbolKind::ClassType;
+        visitDefault(symbol);
+        current = {};
+    }
+    // Assertions that stop right before the end of the run miss nothing.
+    void handle(const StatementList &list) {
+        size_t last = 0;
+        for (size_t i = 0; i < list.list.size(); ++i)
+            if (endsRun(*list.list[i]))
+                last = i;
+        size_t ending = last;
+        while (ending > 0 && !suspends(*list.list[ending - 1]))
+            --ending;
+        for (size_t i = 0; i < list.list.size(); ++i) {
+            const bool harmless = last && i >= ending && i < last;
+            guarded += harmless;
+            list.list[i]->visit(*this);
+            guarded -= harmless;
+        }
+    }
 
     void handle(const InstanceBodySymbol &body) {
         if (!body.isUninstantiated())
@@ -79,8 +143,12 @@ struct Controls : ASTVisitor<Controls, VisitFlags::AllGood> {
 
     void handle(const CallExpression &call) {
         visitDefault(call);
-        if (!call.isSystemCall())
+        if (auto method = std::get_if<const SubroutineSymbol *>(&call.subroutine)) {
+            called.insert((*method)->location);
+            if (!guarded)
+                routines[current].calls.insert((*method)->location);
             return;
+        }
         auto name = call.getSubroutineName();
         auto args = call.arguments();
         int control = 0;
@@ -106,7 +174,7 @@ struct Controls : ASTVisitor<Controls, VisitFlags::AllGood> {
         vacuousOff |= control == VacuousOff || control == PassOff;
         // A second argument names scopes or kinds, so the effect is limited.
         if ((control == Off || control == Kill) && !guarded && args.size() <= 1)
-            off.push_back(&call);
+            routines[current].off.push_back(&call);
     }
 };
 } // namespace
@@ -157,7 +225,7 @@ AdviceList inspectAssertionControl(const RootSymbol &root, const Report &report)
     AdviceList result;
     if (controls.on)
         return result;
-    for (auto call : controls.off) {
+    for (auto call : controls.off()) {
         auto site = invocationRange(*call);
         result.push_back(
             {"KL-SVA-023",

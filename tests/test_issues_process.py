@@ -103,9 +103,34 @@ endmodule''', FILE, count)
                 'while (!$feof(fd)) begin n = $fscanf(fd, "%d", data); if (n == 1) $display; end',
                 'while (!$feof(fd)) begin data = $fgetc(fd); if (data == -1) break; end',
                 'while ($feof(fd)) void\'($fgets(line, fd));',
+                'while (!$feof(fd) && n != 0) begin n = $fgets(line, fd); $display(line); end',
+                'while (!$feof(fd)) begin void\'($fgets(line, fd)); if ($feof(fd)) break;'
+                ' $display(line); end',
                 'while (!$feof(fd)) #1;'):
             with self.subTest(loop=loop):
                 self.file(loop)
+
+    def test_format_that_reads_up_to_the_end(self):
+        # White space reads up to the next other character or the end (21.3.4.3).
+        for form, count in (('"%d\\n", data', 0), ('"%d ", data', 0), ('"%d\\t", data', 0),
+                            ('line, data', 0), ('"%d", data', 1), ('" %d", data', 1),
+                            ('"%d\\n%d", data, n', 1)):
+            with self.subTest(form=form):
+                self.file(f'while (!$feof(fd)) begin void\'($fscanf(fd, {form}));'
+                          ' $display(data); end', count)
+
+    def test_read_for_the_next_round(self):
+        for read in ('void\'($fgets(line, fd));', 'n = $fscanf(fd, "%d", data);'):
+            for loop, count in (('$display(line, data); READ', 0),
+                                ('$display(line, data); READ #1;', 0),
+                                ('memory[0] = line[0] + data; READ memory[1]++;', 0),
+                                ('READ', 0), ('READ READ', 0),
+                                ('READ $display(line, data);', 1),
+                                ('line = ""; data = 0; READ $display(line, data);', 1),
+                                ('repeat (2) begin READ $display(line, data); end', 1)):
+                with self.subTest(read=read, loop=loop):
+                    self.file(f'{read} while (!$feof(fd)) begin {loop} end'.replace('READ', read),
+                              count)
 
     def start(self, clock, process, count=0, declaration='logic clk;'):
         return self.lint(f'''module m;
@@ -147,6 +172,16 @@ endmodule''', START, count)
                 ('initial clk = 0;', 'always @(negedge clk) n++;', 'logic clk;')):
             with self.subTest(clock=clock, process=process, declaration=declaration):
                 self.start(clock, process, 0, declaration)
+
+
+    def test_calls_are_followed_once(self):
+        # Each function calls the next one twice, which makes 2 ** 40 call paths.
+        chain = ' '.join(f'function void f{i}(); f{i + 1}(); f{i + 1}(); endfunction'
+                         for i in range(40)) + ' function void f40(); endfunction'
+        self.start(self.LOW, f'{chain} initial begin f0(); @(negedge clk); end', 1)
+        self.start(self.LOW, f'{chain} initial begin f0(); #1; @(negedge clk); end')
+        self.start(self.LOW, 'task automatic again(input int k); if (k > 0) again(k - 1);'
+                   ' @(negedge clk); endtask initial again(3);', 1)
 
 
 if __name__ == '__main__':

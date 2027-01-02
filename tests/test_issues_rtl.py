@@ -27,7 +27,9 @@ endmodule''', HELD, count)
                 ('if (b) #5 y = a; else y = 0;', '@*', '#5', 'statement', 'b'),
                 ('case (b) 1: #5 y = a; default: y = 0; endcase', '@*', '#5', 'statement', 'b'),
                 ('repeat (2) begin y = a; #5; end', '@*', '#5', 'statement', 'a'),
-                ('y = a; @(posedge clk) z = ~y;', '@(a)', 'posedge clk', 'statement', 'a')):
+                ('y = a; @(posedge clk) z = ~y;', '@(a)', 'posedge clk', 'statement', 'a'),
+                ('y = a; wait (b) z = ~y;', '@(a)', 'b', 'statement', 'a'),
+                ('y = a; wait (!a); z = ~y;', '@*', '!a', 'statement', 'a')):
             with self.subTest(body=body, event=event):
                 source, (item,) = self.held(body, 1, event)
                 self.assertEqual(item['evidence'], {'signal': signal, 'form': form})
@@ -45,6 +47,8 @@ endmodule''', HELD, count)
                 ('y = #5 b;', '@(posedge clk or negedge a)'),
                 ('y = #5 b;', '@(a)'),                    # b is not in the list
                 ('if (b) #5; y = a & b;', '@*'),          # b is read again
+                ('if (b) wait (clk); y = a & b;', '@(a or b)'),
+                ('wait (b); y = a;', '@(a)'),
                 ('runs++; #5 y = a;', '@*'),              # the process owns runs
                 ('runs = runs + 1; #5 y = a;', '@*'),
                 ('y = a;', '@*')):
@@ -57,6 +61,19 @@ endmodule''', HELD, count)
   always @* y = #1 a;
   always @(a) z = #1 a;
 endmodule''', HELD, 2)
+
+    def test_delay_and_input_from_a_macro(self):
+        # A macro has locations of its own, so only the order of evaluation counts.
+        for body, count in (('if (b) `WAIT y = a & b;', 0), ('if (b) #`TIME; y = a & b;', 0),
+                            ('if (b) #5; y = `BOTH;', 0), ('y = `BOTH; `WAIT z = ~y;', 1),
+                            ('y = `BOTH; #5 z = ~y;', 1), ('y = a & b; #`TIME z = ~y;', 1)):
+            with self.subTest(body=body):
+                self.lint(f'''`define TIME 5
+`define WAIT #5;
+`define BOTH (a & b)
+module m(input logic a, b, output logic y, z);
+  always @(a or b) begin {body} end
+endmodule''', HELD, count)
 
     def shared(self, processes, count=0, declaration='integer i;'):
         return self.lint(f'''module m(input logic clk, input logic [3:0] a, b,

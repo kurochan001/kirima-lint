@@ -239,8 +239,17 @@ struct Load {
 
 struct Overlap {
     const SubroutineSymbol &task;
-    std::set<const SubroutineSymbol *> entered;
+    // The load of each method followed so far. Call paths multiply with the
+    // depth of the calls, so each body is read once. Recursion adds nothing.
+    std::map<const SubroutineSymbol *, Load> known;
     explicit Overlap(const SubroutineSymbol &task) : task(task) {}
+
+    Load method(const SubroutineSymbol &callee) {
+        auto [it, first] = known.try_emplace(&callee);
+        if (first)
+            it->second = statement(callee.getBody());
+        return it->second;
+    }
 
     struct Calls : ASTVisitor<Calls, VisitFlags::AllGood> {
         Overlap &owner;
@@ -251,12 +260,7 @@ struct Overlap {
             auto method = std::get_if<const SubroutineSymbol *>(&call.subroutine);
             if (!method)
                 return;
-            if (*method == &owner.task)
-                load.then({1, 0});
-            else if (owner.entered.insert(*method).second) {
-                load.then(owner.statement((*method)->getBody()));
-                owner.entered.erase(*method);
-            }
+            load.then(*method == &owner.task ? Load{1, 0} : owner.method(**method));
         }
     };
 
@@ -338,10 +342,10 @@ bool isTest(const Symbol &symbol) {
 
 // Add up the processes that can run the task at the same time.
 struct Callers : ASTVisitor<Callers, VisitFlags::AllGood> {
-    const SubroutineSymbol &task;
+    Overlap overlap;
     int places = 0;
     bool everywhere = false;
-    explicit Callers(const SubroutineSymbol &task) : task(task) {}
+    explicit Callers(const SubroutineSymbol &task) : overlap(task) {}
 
     void handle(const InstanceSymbol &instance) {
         // A task of a module belongs to one instance. Others are shared.
@@ -353,13 +357,13 @@ struct Callers : ASTVisitor<Callers, VisitFlags::AllGood> {
             visitDefault(block);
     }
     void handle(const ProceduralBlockSymbol &block) {
-        places += Overlap(task).statement(block.getBody()).peak;
+        places += overlap.statement(block.getBody()).peak;
     }
     void handle(const SubroutineSymbol &method) {
         auto scope = method.getParentScope();
         auto owner = scope ? &scope->asSymbol() : nullptr;
         if (owner && owner->kind == SymbolKind::ClassType && !isTest(*owner) &&
-            Overlap(task).statement(method.getBody()).peak)
+            overlap.method(method).peak)
             places += 2;
     }
 };

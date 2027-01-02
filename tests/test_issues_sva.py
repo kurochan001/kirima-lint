@@ -79,6 +79,34 @@ endmodule
                 self.control(body)
         self.control('initial $assertoff;', 0, 'module other; initial #9 $asserton; endmodule')
 
+    def test_calls_that_every_run_reaches(self):
+        quiet = 'task quiet(); $assertoff; endtask '
+        outer = 'task outer(); quiet(); endtask '
+        for body, count in (
+                (quiet + 'initial quiet();', 1), (quiet + outer + 'initial outer();', 1),
+                (quiet + 'initial begin if (a) quiet(); quiet(); end', 1),
+                (quiet, 0), (quiet + outer, 0),
+                (quiet + 'initial if ($test$plusargs("quiet")) quiet();', 0),
+                (quiet + outer + 'initial case (a) 1: outer(); default: ; endcase', 0),
+                (quiet + 'task again(); again(); quiet(); endtask initial again();', 1)):
+            with self.subTest(body=body):
+                self.control(body, count)
+        # A library can call a method without a call that is visible here.
+        method = 'class test; {}task run_phase(); $assertoff; endtask endclass '
+        self.control(method.format('virtual '), 1)
+        self.control(method.format('') + 'test t = new; initial if (a) t.run_phase();')
+        # The task of an interface belongs to each of its instances.
+        bus = 'interface bus; task quiet(); $assertoff; endtask endinterface'
+        self.control('bus one(), two(); virtual bus v = one; initial v.quiet();', 1, bus)
+        self.control('bus one(), two(); virtual bus v = one; initial if (a) v.quiet();', 0, bus)
+
+    def test_assertions_stop_with_the_run(self):
+        for body, count in (('#9; $assertoff; $finish;', 0), ('#9; $assertkill; n = 1; $finish;', 0),
+                            ('$assertoff; #9; $finish;', 1), ('$assertoff; wait (a); $finish;', 1),
+                            ('#9; $finish; $assertoff; #9;', 1)):
+            with self.subTest(body=body):
+                self.control(f'int n; initial begin {body} end', count)
+
 
 if __name__ == '__main__':
     unittest.main()

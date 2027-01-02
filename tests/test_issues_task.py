@@ -125,6 +125,18 @@ endmodule''', OUTPUT, count)
             with self.subTest(body=body):
                 self.module(both, 0, self.TASK.format(body))
 
+    def test_calls_are_followed_once(self):
+        # Each function calls the next one twice, which makes 2 ** 40 call paths.
+        chain = ' '.join(f'function automatic void f{i}(); f{i + 1}(); f{i + 1}(); endfunction'
+                         for i in range(40)) + ' function automatic void f40(); endfunction '
+        self.module(chain + 'initial begin f0(); work(0); end initial work(1);', 1)
+        self.module(chain + 'initial begin f0(); work(0); work(1); end')
+        # The second call of a task counts as much as the first one.
+        self.module('task one(); work(0); endtask initial fork one(); one(); join', 1)
+        self.module('task one(); work(0); endtask initial begin one(); one(); end')
+        self.module('task automatic one(input int k); if (k > 0) one(k - 1); work(k); endtask'
+                    ' initial one(3);')
+
     def test_shared_tasks_and_blocks(self):
         package = '''package p;
   task automatic work(); begin : part #1; disable part; end endtask

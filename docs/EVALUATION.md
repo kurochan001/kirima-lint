@@ -15,7 +15,7 @@ On 2027-01-02 we used the fifteen new checks on top of [`3e0ab19`](https://githu
 
 All 812 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 675 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 682 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
 ### Evaluations of the 153 additional rules
 
@@ -926,6 +926,8 @@ The candidates come from issues, specifications and regression tests of [kirimas
 We read one line of every reported file in kirimasim-tests and every distinct form in `tests/suite`, where generated variants repeat most forms. All of them meet the criteria. These tests exercise the language itself, so the counts do not represent defects. The eleven handbook testbenches declare `clk` without a value, assign 0 in an `initial` block and drive their stimulus on `negedge clk`.
 
 The trials also exposed false positives, now fixed and covered by regression tests. Early versions reported variables that the waiting process writes, objects created in the same `always_comb`, methods that only write their object, tasks whose calls never overlap and pass actions that test the antecedent.
+
+A review before the merge into `main` found more problems with examples written for it, all fixed. `KL-TB-045` reported loops that end with the read for the next round, and `$fscanf` formats whose trailing white space reads up to the end of the file. `KL-RTL-064` overlooked a second read after a delay written as a macro and did not detect `wait`. `KL-SVA-023` reported `$assertoff` in a task called under a condition. `KL-TB-044` and `KL-TB-046` followed the same function once for every call path and might not finish on deep call graphs. We selected 10,780 configurations relevant to the five changed checks from the two test collections above. Their findings were the same before and after the fixes.
 
 **Mutations.** We added one mistake at a time to a temporary copy of the UVM template. In 20 of 21 cases, only the intended rule reported one finding.
 
