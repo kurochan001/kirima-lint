@@ -66,6 +66,32 @@ endmodule'''
                 self.assertEqual((evidence['kind'], evidence['min'], evidence['max']),
                                  (kind, 1, high))
 
+    def test_abbreviated_ranges(self):
+        for body, text, kind, low in (
+            ('a[+] |-> b', '[+]', 'consecutive', 1),
+            ('(a[+]) |=> b', '[+]', 'consecutive', 1),
+            ('a ##[+] b |-> c', '##[+]', 'delay', 1),
+            ('a ##[*] b |=> c', '##[*]', 'delay', 0),
+        ):
+            with self.subTest(body=body):
+                (site, evidence), = self.inspect(body, [MATCHES])
+                self.assertEqual(site, text)
+                self.assertEqual((evidence['kind'], evidence['min'], evidence['max']),
+                                 (kind, low, None))
+        for body, text, low in (('a |=> ##[+] b', '##[+]', 1), ('a |=> ##[*] b', '##[*]', 0)):
+            with self.subTest(body=body):
+                (site, evidence), = self.inspect(body, [DELAY])
+                self.assertEqual(site, text)
+                self.assertEqual((evidence['delayMin'], evidence['delayMax']), (low, None))
+                self.assertEqual((evidence['offsetMin'], evidence['offsetMax']), (low + 1, None))
+
+    def test_abbreviated_controls(self):
+        # [*] also matches the empty sequence, like the explicit [*0:$].
+        for body in ('a[*] |=> b', 'a[*0:$] |=> b', 'a |-> ##[+] b', 'a |-> b[+] ##1 c',
+                     'first_match(a ##[+] b) |-> c', 'a ##1 b[+] |-> c'):
+            with self.subTest(body=body):
+                self.inspect(body, [])
+
     def test_independent_rules(self):
         self.inspect('a ##[1:2] b |=> ##1 c', [DELAY, MATCHES], disabled=True)
         for rule in (DELAY, MATCHES):
