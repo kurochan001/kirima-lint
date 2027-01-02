@@ -18,8 +18,9 @@ std::optional<Advice> inspectUvmValues(const slang::ast::CallExpression &call,
 std::optional<Advice> inspectUvmSequences(const slang::ast::CallExpression &call,
                                           const slang::ast::SubroutineSymbol &method,
                                           const slang::ast::ClassType &owner, const Report &report);
-// Return the object that this branch of a condition proves to be an item, not a sequence.
-const slang::ast::Expression *provenItem(const slang::ast::Expression &condition, bool branch);
+// Add the objects that this branch of a condition proves to be items, not sequences.
+void addProvenItems(const slang::ast::Expression &condition, bool branch,
+                    std::vector<const slang::ast::Expression *> &items);
 std::optional<Advice> inspectUvmConstruction(const slang::ast::NewClassExpression &expr,
                                              const Report &report);
 std::optional<Advice> inspectBooleanGuard(const slang::ast::Expression &condition,

@@ -898,15 +898,17 @@ class Rules : public ASTVisitor<Rules, VisitFlags::AllGood> {
         const auto selected = condition ? selectedBranch(*condition) : std::nullopt;
         auto visitBranch = [&](const Statement &branch, bool taken) {
             const bool contracts = uvmContracts, excluded = unselected;
-            auto item = uvmContracts && condition ? provenItem(*condition, taken) : nullptr;
+            const auto items = provenItems.size();
+            // Every condition joined by &&& holds in the first branch (12.6).
+            if (uvmContracts && (taken || condition))
+                for (auto &part : stmt.conditions)
+                    if (!part.pattern)
+                        addProvenItems(*part.expr, taken, provenItems);
             if (constant)
                 uvmContracts = value->isTrue() == taken;
             unselected |= selected && *selected != taken;
-            if (item)
-                provenItems.push_back(item);
             branch.visit(*this);
-            if (item)
-                provenItems.pop_back();
+            provenItems.resize(items);
             uvmContracts = contracts;
             unselected = excluded;
         };
