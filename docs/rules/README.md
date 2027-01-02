@@ -615,7 +615,7 @@ All checks are opt-in advice. For example, use `--profile tb --check KL-TB-027` 
 | [`KL-TB-027`](guide/KL-TB-027.md) | One process runs `join_none`, `join_any` and `disable fork` in that order, which also ends the earlier background process. Excludes a race wrapped in its own `fork…join` and code that ends the simulation next. | 9.3.2, 9.6.3 |
 | [`KL-TB-028`](guide/KL-TB-028.md) | A loop randomizes one object constructed before it and repeatedly sends the same handle to a mailbox or queue. Excludes loops with a construction, assignment, timing control or task call. | 8.12, 15.4.3 |
 | [`KL-RAND-005`](guide/KL-RAND-005.md) | A signed remainder such as `$random % 10` can be negative. Excludes `{$random}`, `$urandom` and unsigned divisors. | 11.4.3, 11.8.1, 20.14 |
-| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` uses the opposite level from the asynchronous reset of an `always_ff` in the same module. The assertion is disabled during normal operation. Includes comparisons with a constant 0 or 1, such as `rst_n !== '0`. | 9.2.2.4, 16.12 |
+| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` uses the opposite level from the asynchronous reset of an `always_ff` in the same module. The assertion is disabled during normal operation. Includes comparisons with a constant, such as `rst_n !== '0`. | 9.2.2.4, 11.8.2, 16.12 |
 | [`KL-COV-011`](guide/KL-COV-011.md) | A constructed covergroup has no sampling event and no `sample()` call in any analyzed source. | 19.3, 19.8 |
 
 Use `KL-COV-011` when analyzing the complete testbench. It reports a false positive if the file that calls `sample()` is missing. `KL-SVA-017` does not determine the level of a synchronous reset, a reset only observed by an interface or a connection across the hierarchy. `KL-TB-026`–`028` and `KL-COV-011` skip the contents of `uvm_pkg`.
@@ -772,7 +772,7 @@ These three forms come from examples in public code. The code is legal, but the 
 
 | Guide (Japanese) | What to review | Clauses |
 |---|---|---|
-| [`KL-RTL-070`](guide/KL-RTL-070.md) | `~` inverts a value after zeros extend it, as in `~cnt == 0`, and the upper bits alone decide the comparison. Follows values through `&`, `\|`, `^` and casts. Excludes comparisons that depend on the other operand. | 11.4.8, 11.6.1. [Example](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_td_leaf.v#L914) |
+| [`KL-RTL-070`](guide/KL-RTL-070.md) | `~` inverts a value after zeros extend it, as in `~cnt == 0`, and the upper bits alone decide the comparison. Follows values through `&`, `\|`, `^`, `?:` and casts. Excludes comparisons that depend on the other operand. | 11.4.8, 11.6.1. [Example](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_td_leaf.v#L914) |
 | [`KL-RTL-071`](guide/KL-RTL-071.md) | Constant arithmetic such as `125_000_000 * 30` exceeds 32 bits and differs from the exact value. Excludes expressions calculated at a greater width, and masks such as `1 << 31` and `2**32 - 1` whose low 32 bits are correct. | 5.7.1, 11.6.1. [Example](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/arp.v#L50) |
 | [`KL-TB-055`](guide/KL-TB-055.md) | An `inside` set or a `case … inside` item has a constant with X digits, or `'z`. A member with only X and Z matches any value. Excludes masks written with `?`. | 11.4.13, 12.5.4. [Example of a fix](https://github.com/lowRISC/opentitan/commit/db7b58618a904a9223fce5dd40d64997b26fba4f) |
 
