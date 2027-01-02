@@ -281,6 +281,18 @@ build/kirima-lint --config examples/rtl-suite.toml -f rtl.f
 build/kirima-lint --config examples/tb-suite.toml -f tb.f
 ```
 
+### Seven checks for differences in UVM library behavior
+
+[Rule details](docs/rules/README.md#uvm-suite) · [Evaluation with three libraries](docs/EVALUATION.md#uvm-suite)
+
+These checks come from differences between the standard and UVM libraries found by kirimasim-uvm-tests. For example, Accellera UVM 2020.3.2 keeps running after `uvm_report_error` in `end_of_elaboration_phase` and discards the values changed by `encode` and `decode` in `uvm_reg_cbs`. Another check finds methods that reuse the name of a non-virtual method in `uvm_pkg`.
+
+```sh
+build/kirima-lint --config examples/tb-uvm-suite.toml -f tb.f
+```
+
+All seven checks are opt-in. The six `KL-UVM` rules are advice. `KL-TB-054` is a warning because selections such as `(this.r).owner` are outside the standard grammar, so a finding gives exit 1.
+
 ### Using the results
 
 | Goal | Guide |

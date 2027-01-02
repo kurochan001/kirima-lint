@@ -2,7 +2,7 @@
 
 [日本語](PLAN.ja.md) · [README](../README.md)
 
-**Development build `0.1.0-dev` · 2027-01-01 · [Guide validation](EVALUATION.md#guide-checks)**
+**Development build `0.1.0-dev` · 2027-01-02 · [Guide validation](EVALUATION.md#guide-checks)**
 
 kirima-lint checks Verilog and SystemVerilog RTL intended for synthesis and SystemVerilog verification code. It flags code that compiles but may behave differently from what the author intended. See the [build instructions](../README.md) and [rule specifications](rules/README.md).
 
@@ -163,6 +163,8 @@ Added [ten checks from the LSI verification handbook](rules/README.md#handbook).
 Added [eleven checks for values and ordering set by the language](rules/README.md#semantics). The criteria come from IEEE 1800-2023 and minimal examples written for this project. The [evaluation](EVALUATION.md#semantics) separates findings in public tests, mutations of a testbench and rules covered only by regression tests.
 
 Added [eleven checks from test fixes and tool differences in kirimasim-tests](rules/README.md#suite-findings). The [evaluation](EVALUATION.md#suite-findings) separates rules that find the original mistakes from rules covered only by mutations or minimal examples.
+
+Added [seven checks for differences in UVM library behavior](rules/README.md#uvm-suite). The [evaluation](EVALUATION.md#uvm-suite) lists the sites found with three libraries and relates them to the published test results.
 
 For future candidates, compare [closed kirimasim bugs](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) with their regression tests. Separate simulator defects from source patterns a designer can review. Check existing slang and kirima-lint diagnostics and provide a minimal example and a closely matched control for each new candidate.
 

@@ -2,7 +2,7 @@
 
 [English](PLAN.md) · [README](../README.ja.md)
 
-**開発版 `0.1.0-dev` · 2027-01-01 · [掲載例の検証結果](EVALUATION.ja.md#guide-checks)**
+**開発版 `0.1.0-dev` · 2027-01-02 · [掲載例の検証結果](EVALUATION.ja.md#guide-checks)**
 
 kirima-lint は合成用の Verilog / SystemVerilog RTL と検証用 SystemVerilog を検査します。コンパイルが通っても設計やテストの意図と食い違う記述を、実行前に指摘します。[ビルドと実行](../README.ja.md)と[規則票](rules/README.ja.md)に実装範囲をまとめています。
 
@@ -163,6 +163,8 @@ slang `9ab65473` を使う CLI で上の 4 例を個別に再確認しました�
 [言語仕様で決まる値と実行順を調べる 11 規則](rules/README.ja.md#semantics)を追加しました。検出条件は IEEE 1800-2023 の規定と自作の最小例から決めています。[評価](EVALUATION.ja.md#semantics)では、公開テスト群での指摘、検証環境に加えた変異、回帰試験だけで確認した規則を分けました。
 
 [kirimasim-tests の修正履歴とツールの差から得た 11 規則](rules/README.ja.md#suite-findings)を追加しました。[評価](EVALUATION.ja.md#suite-findings)では、修正前のソースで検出できた規則と、変異や最小例だけで確認した規則を分けています。
+
+[UVM ライブラリの動作の違いを調べる 7 規則](rules/README.ja.md#uvm-suite)を追加しました。[評価](EVALUATION.ja.md#uvm-suite)では、3 種類のライブラリでの指摘箇所と、公開テスト結果との対応を記載しています。
 
 今後の規則候補を探すときは、[本体で解決済みの Bug](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue%20is%3Aclosed%20label%3Abug) と修正時の回帰テストを照合します。シミュレータ側の不具合を切り分け、記述者が見直せる箇所について既存の slang と kirima-lint の診断を確認します。新しい候補には最小の検出例と、似ていても指摘しない対照例を用意します。
 

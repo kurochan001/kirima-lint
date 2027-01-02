@@ -281,6 +281,18 @@ build/kirima-lint --config examples/rtl-suite.toml --lang ja -f rtl.f
 build/kirima-lint --config examples/tb-suite.toml --lang ja -f tb.f
 ```
 
+### UVM ライブラリの動作の違いを調べる 7 規則
+
+[検出条件と図解](docs/rules/README.ja.md#uvm-suite) · [3 種類のライブラリでの評価](docs/EVALUATION.ja.md#uvm-suite)
+
+kirimasim-uvm-tests で分かった、規格と UVM ライブラリの動作の違いを基にしています。たとえば Accellera UVM 2020.3.2 は、`end_of_elaboration_phase` で `uvm_report_error` を呼んでも実行を続け、`uvm_reg_cbs` の `encode` と `decode` が変えた値を捨てます。`uvm_pkg` 内の virtual でないメソッドと同じ名前の宣言も調べます。
+
+```sh
+build/kirima-lint --config examples/tb-uvm-suite.toml --lang ja -f tb.f
+```
+
+すべて選択式です。6 件の `KL-UVM` は助言です。`KL-TB-054` は規格の文法にない `(this.r).owner` のような記述を調べるため警告になり、見つかると終了値は 1 です。
+
 ### 検査結果の使い方
 
 | 目的 | 使うもの |

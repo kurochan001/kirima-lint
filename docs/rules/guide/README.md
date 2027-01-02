@@ -443,5 +443,5 @@ RTL と合成方針は `--profile rtl`、それ以外は `--profile tb` を使�
 - [SVA の実測例](../../EVALUATION.ja.md#sva-formal)には、到達不能のうち静的に分かる範囲と KL-SVA-012 の対象版を記載しました。
 - [kirimasim-tests の比較](../../EVALUATION.ja.md#suite-pitfalls)では配列、桁上がり、乱数制約など 11 規則の検出例と対照例を確認できます。
 - [UVM の実測例](../../EVALUATION.ja.md#uvm-contracts)と [IEEE 1800.2-2020](https://www.accellera.org/downloads/standards/uvm) を KL-UVM-004〜009 の検出条件に使いました。
-- 2027-01-02 に [固定版 slang](https://github.com/kurochan001/slang/tree/9ab65473c609d8795d266ed3d085b7756dca42c5) で全 181 規則の掲載例を個別に静的解析しました。検出例は各 1 件、差分を適用した対照例は全件で指摘なしでした。その後に追加した 7 規則の掲載例は、[ガイド用テスト](../../../tests/test_uvm_suite_guides.py)で同じ条件を確認しています。[検証条件と内訳](../../EVALUATION.ja.md#guide-checks)を参照してください。図中の時刻や信号値は説明用の例です。回路の物理特性、実行時の到達性、合成結果は検証していません。
+- 2027-01-02 に [固定版 slang](https://github.com/kurochan001/slang/tree/9ab65473c609d8795d266ed3d085b7756dca42c5) で全 188 規則の掲載例を個別に静的解析しました。検出例は各 1 件、差分を適用した対照例は全件で指摘なしでした。[検証条件と内訳](../../EVALUATION.ja.md#guide-checks)を参照してください。図中の時刻や信号値は説明用の例です。回路の物理特性、実行時の到達性、合成結果は検証していません。
 - 同じファイルに複数の例をまとめるとモジュール名やパッケージ名が衝突します。各例を独立に試し、任意検査は必要な ID ごとに `--check` を指定します。`mixed` の分類は[設定ガイド](../../CONFIG.ja.md)を参照してください。

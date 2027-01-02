@@ -4,18 +4,18 @@
 
 <a name="guide-checks"></a>
 
-## 全 181 規則の掲載例を確認した結果
+## 全 188 規則の掲載例を確認した結果
 
-2027-01-02、[`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) に今回の 11 規則を加えた版（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
+2027-01-02、[`7903eb6`](https://github.com/kurochan001/kirima-lint/tree/7903eb621bcca0aedb0351912924d23bafd20a8c)（slang `9ab65473`）で[図解ガイド](rules/guide/README.md)の各ページを検査しました。各規則のコードを独立した `demo.sv` に保存し、掲載コマンドに `--format json` を付けて実行しました。その後、同じページの差分を適用して再実行しました。[ファイル順の比較](rules/guide/KL-TB-008.md)のみ、掲載した補助ファイルも使います。
 
-| ビルド | 検出例 181 件 | 対照例 181 件 | CTest |
+| ビルド | 検出例 188 件 | 対照例 188 件 | CTest |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | 各 1 件（警告 15、助言 166） | すべて指摘なし | 100 / 100 合格 |
-| `KL_WITH_TIDY=OFF` | 各 1 件（警告 15、助言 166） | すべて指摘なし | 100 / 100 合格 |
+| `KL_WITH_TIDY=ON` | 各 1 件（警告 16、助言 172） | すべて指摘なし | 102 / 102 合格 |
+| `KL_WITH_TIDY=OFF` | 各 1 件（警告 16、助言 172） | すべて指摘なし | 102 / 102 合格 |
 
-両構成で延べ 724 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。[kirimasim-uvm-tests の評価](#uvm-suite)の 7 規則は後から追加したため、この測定に含みません。掲載例はガイド用テストで確認しています。
+両構成で延べ 752 回の静的解析が完了し、検出例の規則 ID、位置、重大度と終了値が記載に一致しました。slang-tidy の個別検査は指定していません。警告と助言の内訳はこの入力での観測値です。同じ規則でも元の警告と統合すると重大度が変わる場合があります。掲載例の再現性と実案件での誤検出率は区別してください。
 
-macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 621 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
+macOS（arm64）で `KL_FULL_MATRIX=1` と SARIF 2.1.0 スキーマを使いました。通常版は 637 テストを実行しました。slang-tidy なしの構成では CLI と slang の両方に ASan と UBSan を適用しました。slang-tidy が必要な `test_ff_temporary` だけがスキップ対象です。
 
 ### 追加 138 規則の評価資料
 
@@ -127,7 +127,7 @@ DDR の 3 件は一つの UVM マクロにあります。主位置は展開箇�
 
 ### 再現手順
 
-[評価ツールの版 `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b)と [CLI の版 `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8)を初回評価に使いました。両版の CLI ソースは同じです。再評価では、同じ評価ツールと評価回路に、[`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) へ Issue #2 の変更を加えた CLI を使いました。変更前の `0834ce2` では初回と同じ 16 箇所の検出と 2 箇所の見逃しを再現しました。環境は macOS arm64、Release、slang `9ab65473`、slang-tidy 組み込みです。[混在構成の前提](#mixed-trials)を満たす環境で実行します。
+[評価ツールの版 `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b)と [CLI の版 `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8)を初回評価に使いました。両版の CLI ソースは同じです。再評価では、同じ評価ツールと評価回路に、Issue #2 の変更（[`73f3689`](https://github.com/kurochan001/kirima-lint/commit/73f3689966fe4e88b3cdffdbb14f35d7d6592d0e)）を含む [`7903eb6`](https://github.com/kurochan001/kirima-lint/tree/7903eb621bcca0aedb0351912924d23bafd20a8c) の CLI を使いました。変更を含まない [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) では初回と同じ 16 箇所の検出と 2 箇所の見逃しを再現しました。環境は macOS arm64、Release、slang `9ab65473`、slang-tidy 組み込みです。[混在構成の前提](#mixed-trials)を満たす環境で実行します。
 
 ```sh
 python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-review \
@@ -885,7 +885,7 @@ slang のエラーがあるファイルを未完了としました。異常系�
 
 **既存の検査への影響**　同じスクリプトの [UVM 呼び出し](#uvm-contracts)と [Kirima UVM](#kirima-uvm) の評価で、[`3852513`](https://github.com/kurochan001/kirima-lint/tree/3852513cd10271a176a243fc8ed1316489c43767) と比べました。どちらも JSON の出力が一致しました。前者は 2 ライブラリで 293 ファイル、後者は 2 ライブラリでスイートの 311 ファイルと対照例 97 ファイルです。CTest は 102 スイートすべて合格しました。
 
-**未測定の点**　`KL_WITH_TIDY=OFF`、ASan、UBSan の構成と Linux では再実行していません。スイート以外の案件での誤検出率は、7 規則とも未測定です。[冒頭の掲載例の結果](#guide-checks)は 2027-01-01 の測定で、この 7 規則を含みません。7 規則の掲載例は、下のガイド用テストで確認しています。
+**未測定の点**　2,829 ファイルの解析は、`KL_WITH_TIDY=OFF`、ASan、UBSan の構成と Linux では再実行していません。回帰試験は [`7903eb6` の CI](https://github.com/kurochan001/kirima-lint/actions/runs/53163070132) で確認し、slang-tidy 付きの Linux と、ASan・UBSan 付きの macOS の両方で 102 スイートすべて合格しました。スイート以外の案件での誤検出率は、7 規則とも未測定です。
 
 **再現手順**　ビルド後、2 スイートを実行します。2 行目は、3 ライブラリを含むスイートのローカルクローンを使い、2 分ほどかかります。
 

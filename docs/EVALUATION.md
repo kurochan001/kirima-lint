@@ -4,18 +4,18 @@
 
 <a name="guide-checks"></a>
 
-## Reproducing the 181 reference examples
+## Reproducing the 188 reference examples
 
-On 2027-01-02 we used the eleven new checks on top of [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
+On 2027-01-02 we used [`7903eb6`](https://github.com/kurochan001/kirima-lint/tree/7903eb621bcca0aedb0351912924d23bafd20a8c) with slang `9ab65473` to check the [illustrated guide](rules/guide/README.md). For each rule, save the example as a separate `demo.sv`, append `--format json` to the command on the page, then apply the displayed diff and repeat. [The file-order comparison](rules/guide/KL-TB-008.md) also uses three auxiliary files.
 
-| Build | 181 triggering examples | 181 controls | CTest suites |
+| Build | 188 triggering examples | 188 controls | CTest suites |
 |---|---|---|---|
-| `KL_WITH_TIDY=ON` | One finding each, 15 warnings and 166 advisories | All clean | 100 / 100 passed |
-| `KL_WITH_TIDY=OFF` | One finding each, 15 warnings and 166 advisories | All clean | 100 / 100 passed |
+| `KL_WITH_TIDY=ON` | One finding each, 16 warnings and 172 advisories | All clean | 102 / 102 passed |
+| `KL_WITH_TIDY=OFF` | One finding each, 16 warnings and 172 advisories | All clean | 102 / 102 passed |
 
-All 724 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured. The seven rules of the [kirimasim-uvm-tests evaluation](#uvm-suite) were added later and are not part of this run. The guide suite checks their examples.
+All 752 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 621 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 637 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
 ### Evaluations of the 138 additional rules
 
@@ -127,7 +127,7 @@ The first run on 2026-12-31 detected 16 sites and missed line 39 for `017` and l
 
 ### Reproduce the comparison
 
-The first run used [evaluation code at `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b) and the [CLI at `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8). The CLI sources are identical at both revisions. The repeat used the same evaluation code and recorder with a CLI built from [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) plus the changes for Issue #2. Without those changes, `0834ce2` reproduced the original 16 hits and two misses. Both were Release builds on macOS arm64 with slang `9ab65473` and slang-tidy linked. Use the [mixed-trial prerequisites](#mixed-trials).
+The first run used [evaluation code at `4b1b54b`](https://github.com/kurochan001/kirima-lint/tree/4b1b54b3bcb24c0cf95a9277a1cfa5c7528d2c6b) and the [CLI at `a4c59d5`](https://github.com/kurochan001/kirima-lint/tree/a4c59d531dd44dd0419b1f899ab05fce4591b2d8). The CLI sources are identical at both revisions. The repeat used the same evaluation code and recorder with the CLI at [`7903eb6`](https://github.com/kurochan001/kirima-lint/tree/7903eb621bcca0aedb0351912924d23bafd20a8c), which includes the changes for Issue #2 ([`73f3689`](https://github.com/kurochan001/kirima-lint/commit/73f3689966fe4e88b3cdffdbb14f35d7d6592d0e)). Without those changes, [`0834ce2`](https://github.com/kurochan001/kirima-lint/tree/0834ce2171f06f07fe459e18e5d08f26ead3d013) reproduced the original 16 hits and two misses. Both were Release builds on macOS arm64 with slang `9ab65473` and slang-tidy linked. Use the [mixed-trial prerequisites](#mixed-trials).
 
 ```sh
 python3 tools/evaluate_projects.py --cli build/kirima-lint --repeat 1 --rtl-review \
@@ -885,7 +885,7 @@ Sites are counted without duplicates. A test counts when it contains a site or i
 
 **Compatibility.** We compared the build with [`3852513`](https://github.com/kurochan001/kirima-lint/tree/3852513cd10271a176a243fc8ed1316489c43767) in the [UVM contracts](#uvm-contracts) and [Kirima UVM](#kirima-uvm) evaluations of the same script. Both JSON reports were identical. This covers 293 suite files with two libraries and 311 suite files plus 97 control files with two libraries. All 102 CTest suites passed.
 
-**Not measured.** We did not rerun the build with `KL_WITH_TIDY=OFF`, ASan and UBSan, or on Linux. The false positive rate on projects outside the suite is unmeasured for all seven rules. The [first-section results](#guide-checks) for all reference examples are from 2027-01-01 and do not include these seven. Their examples are covered by the guide suite below.
+**Not measured.** We did not repeat the analysis of the 2,829 files with `KL_WITH_TIDY=OFF`, ASan and UBSan, or on Linux. The [CI run at `7903eb6`](https://github.com/kurochan001/kirima-lint/actions/runs/53163070132) covers the regression tests. All 102 suites passed on Linux with slang-tidy and on macOS with ASan and UBSan. The false positive rate on projects outside the suite is unmeasured for all seven rules.
 
 **Reproduction.** After building, run the two suites. The second command takes about two minutes with a local clone of the suite that contains the three libraries.
 
