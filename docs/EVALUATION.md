@@ -13,15 +13,15 @@ On 2027-01-02 we used [`7903eb6`](https://github.com/kurochan001/kirima-lint/tre
 | `KL_WITH_TIDY=ON` | One finding each, 16 warnings and 172 advisories | All clean | 102 / 102 passed |
 | `KL_WITH_TIDY=OFF` | One finding each, 16 warnings and 172 advisories | All clean | 102 / 102 passed |
 
-All 752 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
+All 752 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured. The three checks from [examples in public code](#constant) came later and are not part of this run. The guide suite covers their examples.
 
 Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 637 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
-### Evaluations of the 138 additional rules
+### Evaluations of the 141 additional rules
 
-The fifteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
+The sixteen groups below extend the original 50 rules. Each linked trial retains its original revisions and measurement dates. See each section for the scope of its external trials.
 
-After [building](../README.md#build-and-run), rerun the fifteen guide suites for the 138 additional rules. This command excludes the original 50 examples.
+After [building](../README.md#build-and-run), rerun the sixteen guide suites for the 141 additional rules. This command excludes the original 50 examples.
 
 ```sh
 ctest --test-dir build -R '_guides$' --output-on-failure
@@ -44,6 +44,7 @@ ctest --test-dir build -R '_guides$' --output-on-failure
 | [Values and ordering set by the language](#semantics) | 11 | [Detection criteria](rules/README.md#semantics) |
 | [Test fixes and tool differences](#suite-findings) | 11 | [Detection criteria](rules/README.md#suite-findings) |
 | [UVM library behavior from kirimasim-uvm-tests](#uvm-suite) | 7 | [Detection criteria](rules/README.md#uvm-suite) |
+| [Comparisons decided by constants and X](#constant) | 3 | [Detection criteria](rules/README.md#constant) |
 
 <a name="earlier-trials"></a>
 
@@ -893,3 +894,67 @@ Sites are counted without duplicates. A test counts when it contains a site or i
 ctest --test-dir build -R '^uvm_suite' --output-on-failure
 python3 tools/evaluate_uvm.py ../kirimasim-uvm-tests --suite-checks --jobs 8
 ```
+
+<a name="constant"></a>
+
+## Three checks from examples in public code, and three corrected checks
+
+[Rule details](rules/README.md#constant) · [RTL configuration](../examples/rtl-constant.toml) · [TB configuration](../examples/tb-constant.toml)
+
+We reviewed conference papers, question sites and fixes in public projects, and chose forms with real examples. The detection criteria come from IEEE 1800-2023 and minimal examples written for this project. No simulation was run.
+
+We measured the build on 2027-01-02, with this change applied to [`3e0ab19`](https://github.com/kurochan001/kirima-lint/tree/3e0ab19a9c1a6d83b3e5c891cad5ee8524168e23). The environment is Ubuntu 24.04 (Linux arm64), GCC 13.3, Release, slang `9ab65473` and slang-tidy.
+
+### Examples in public code
+
+Each run used the listed module as the top and completed.
+
+| Rule | Site | Finding |
+|---|---|---|
+| [`KL-RTL-070`](rules/guide/KL-RTL-070.md) | verilog-ethernet [`ptp_td_leaf.v` line 914](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_td_leaf.v#L914) and [`ptp_clock_cdc.v` line 724](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_clock_cdc.v#L724) | `~time_err_int_reg == 0` is always false for the 24-bit and 20-bit integrators |
+| [`KL-RTL-070`](rules/guide/KL-RTL-070.md) | CVA6 [`ariane_regfile_fpga.sv` lines 112 and 123](https://github.com/openhwgroup/cva6/blob/7d2b978773fc581087422eb3f7c90a8634202403/core/ariane_regfile_fpga.sv#L112-L123) | `~waddr_i[j] != 0` is always true for the 5-bit address |
+| [`KL-RTL-071`](rules/guide/KL-RTL-071.md) | verilog-ethernet [`arp.v` line 50](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/arp.v#L50), and line 38 of [`ip_complete.v`](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ip_complete.v#L38), [`udp_complete.v`](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/udp_complete.v#L38) and [`udp_complete_64.v`](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/udp_complete_64.v#L38) | `125000000*30` gives -544967296 instead of 3750000000 |
+| [`KL-RTL-071`](rules/guide/KL-RTL-071.md) | verilog-ethernet [`ip_complete_64.v` line 38](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ip_complete_64.v#L38) | `156250000*30` gives 392532704 instead of 4687500000 |
+
+The CVA6 module has no write port with its default parameters, so we set `NrCommitPorts` to 2. `KL-TB-055` follows a [fix in OpenTitan](https://github.com/lowRISC/opentitan/commit/db7b58618a904a9223fce5dd40d64997b26fba4f). We did not analyze the OpenTitan source itself.
+
+### Number of findings
+
+| Input | Completed analysis | `KL-RTL-070` | `KL-RTL-071` | `KL-TB-055` |
+|---|---|---:|---:|---:|
+| 20 public design repositories (18 configurations) | 844 files, 245,558 lines | 1 | 2 | 0 |
+| [kirimasim-tests `78729ea`](https://github.com/kurochan001/kirimasim-tests/tree/78729ead83ab313204125015210520e966deca44) | 19,988 of 23,304 files | 0 | 0 | 6 |
+
+The table above includes the three sites in the public designs. When another module overrides a parameter, the finding counts at the override. The six sites in kirimasim-tests are in four files that test the treatment of X digits itself.
+
+We removed design files that need other IP to elaborate, and analyzed kirimasim-tests one file at a time. The 3,316 incomplete files include tests that expect an error.
+
+The designs are Ibex, common_cells, axi, CVA6, verilog-axi, verilog-ethernet, CV32E40P, verilog-pcie, verilog-uart, verilog-i2c, SERV, DarkRISCV, biRISC-V, secworks aes, sha256 and chacha, Corundum, Snitch, VeeR EL2 and PicoRV32.
+
+### Corrected checks
+
+| Rule | Change | Result |
+|---|---|---|
+| [`KL-UVM-006`](rules/guide/KL-UVM-006.md) | Skip a branch that is limited to items | False positives fell from 10 to 0 in 223 completed files. These are from the 233 files in [kirimasim-uvm-tests `801e229`](https://github.com/kurochan001/kirimasim-uvm-tests/tree/801e229d38be1baf1316bdf72c49604f139ee6c3) that send items or sequences, with [Accellera UVM 2020.3.1](https://github.com/accellera-official/uvm-core/tree/78c06547a2a0a29b3dc9dcafae62b75b2ff61544) |
+| [`KL-SVA-009`](rules/guide/KL-SVA-009.md), [`KL-SVA-008`](rules/guide/KL-SVA-008.md) | Add `##[+]`, `##[*]` and `a[+]` | No change. Neither input above has these forms, so only the regression tests cover them |
+| [`KL-SVA-017`](rules/guide/KL-SVA-017.md) | Add comparisons with a constant 0 or 1 | Same as above |
+
+The 10 findings of `KL-UVM-006` were in five tests that pass a child sequence to `` `uvm_do ``, `` `uvm_send `` or `` `uvm_rand_send ``. slang still reports one `slang/dynamic-cast-const` for each expansion of these macros.
+
+**Compatibility.** We enabled every earlier `--check` except `KL-TB-008` and compared the JSON findings with `3e0ab19`. All 17,937 findings in 36 runs on the public designs matched. So did all 42,651 findings in 7,768 runs on 3,884 files, every sixth file of kirimasim-tests in path order.
+
+**CTest.** We ran the regular build with slang-tidy, and a build without slang-tidy that instruments both the CLI and slang with ASan and UBSan, with `KL_FULL_MATRIX=1`. All 104 suites passed in both. This run does not include validation against the official SARIF 2.1.0 schema, macOS or x86-64.
+
+**Not yet confirmed.** We have not measured how many mistakes `KL-TB-055` finds in the assertions of real projects. `KL-RTL-071` also reports a constant that is only compared with 32-bit unsigned signals, where the result can still be right.
+
+**Reproduction.** After building, run the regression tests and check two sites in [verilog-ethernet `77320a9`](https://github.com/alexforencich/verilog-ethernet/tree/77320a9471d19c7dd383914bc049e02d9f4f1ffb).
+
+```sh
+ctest --test-dir build -R '^constant_' --output-on-failure
+build/kirima-lint --check KL-RTL-070 ../verilog-ethernet/rtl/ptp_clock_cdc.v
+build/kirima-lint --check KL-RTL-071 --top arp ../verilog-ethernet/rtl/arp.v \
+  ../verilog-ethernet/rtl/arp_cache.v ../verilog-ethernet/rtl/arp_eth_rx.v \
+  ../verilog-ethernet/rtl/arp_eth_tx.v ../verilog-ethernet/rtl/lfsr.v
+```
+
+The repository does not include the scripts that counted the findings and compared the earlier checks.

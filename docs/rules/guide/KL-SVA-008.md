@@ -41,7 +41,7 @@ build/kirima-lint --profile tb --check KL-SVA-008 --lang ja demo.sv
 
 ## 検出範囲と根拠
 
-明示クロックの `assert property` で非重複含意の後件が遅延で始まる形を扱います。範囲遅延も上下限に 1 を足し、上限が `$` のときは JSON の `offsetMax` が `null` になります。
+明示クロックの `assert property` で非重複含意の後件が遅延で始まる形を扱います。範囲遅延と、その省略形 `##[+]`・`##[*]` も上下限に 1 を足し、上限が `$` のときは JSON の `offsetMax` が `null` になります。
 
 `--format json` を付けると、次の値を確認できます。
 

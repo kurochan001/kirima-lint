@@ -67,4 +67,4 @@ IEEE 1800-2023 10.4.1、A.8.2、A.8.4、A.8.5 節 · [実 UVM での確認](../.
 
 ---
 
-[← KL-TB-053](KL-TB-053.md) · [索引](README.md) · [KL-RAND-001 →](KL-RAND-001.md)
+[← KL-TB-053](KL-TB-053.md) · [索引](README.md) · [KL-TB-055 →](KL-TB-055.md)

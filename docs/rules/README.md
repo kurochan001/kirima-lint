@@ -4,15 +4,15 @@
 
 [Open-source tools and approved uses](../OPEN_SOURCE_TOOLS.md)
 
-The [illustrated guide to all 188 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
+The [illustrated guide to all 191 rules (Japanese)](guide/README.md) pairs each diagnostic ID with a diagram, a runnable example, a control and design trade-offs.
 
 <a name="rule-index"></a>
 
 ## Selecting checks
 
-Version `0.1.0-dev` defines 188 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
+Version `0.1.0-dev` defines 191 rule IDs. The CLI also reports slang diagnostics and any selected slang-tidy checks. Ranges below are inclusive. Supply one ID per `--check`.
 
-The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 177 checks can be selected individually, 64 for RTL and 113 for TB. See the [34 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
+The eight defaults include three RTL and five TB checks. In addition to the three synthesis checks, 180 checks can be selected individually, 66 for RTL and 114 for TB. See the [36 sample configurations](../CONFIG.md#check-sets) and [guide validation results](../EVALUATION.md#guide-checks).
 
 | Checks | Rule IDs | How to enable |
 |---|---|---|
@@ -51,6 +51,8 @@ The eight defaults include three RTL and five TB checks. In addition to the thre
 | [Later assignments, untyped parameters and tool differences](#suite-findings) | `KL-RTL-066`–`069` | [RTL](../../examples/rtl-suite.toml) |
 | [Termination, missed events, synchronous drives, casts and tool differences](#suite-findings) | `KL-TB-047`–`053` | [TB](../../examples/tb-suite.toml) |
 | [UVM library behavior from kirimasim-uvm-tests](#uvm-suite) | `KL-TB-054`, `KL-UVM-025`–`030` | TB with `--check` or the [seven-check configuration](../../examples/tb-uvm-suite.toml) |
+| [Inverted width and constants beyond 32 bits](#constant) | `KL-RTL-070`–`071` | [RTL](../../examples/rtl-constant.toml) |
+| [X in an `inside` set](#constant) | `KL-TB-055` | [TB](../../examples/tb-constant.toml) |
 | [Experimental checks](#experiments) | `KL-RTL-012`–`014`, `KL-UVM-003` | `--check` for the respective RTL or TB scope |
 
 In `mixed` mode, combine RTL and TB checks according to the [directory roles](../CONFIG.md). Only `tb` supports `--time-order`. Numbers 01–29 in the [pitfall list](../PITFALLS.md) identify examples. One rule can cover several examples.
@@ -415,7 +417,7 @@ The six UVM rules issue advice after resolving declarations and types in `uvm_pk
 |---|---|---|
 | [`KL-UVM-004`](guide/KL-UVM-004.md) | `uvm_field_op::set` selects multiple reserved operations (§5.7.2.2). | Count distinct bits for COPY, COMPARE, PRINT, RECORD, PACK, UNPACK and SET using library constants. Skip unknown and dynamic flags. Extra user bits do not count. |
 | [`KL-UVM-005`](guide/KL-UVM-005.md) | A constant size exceeds a packer's input or return width (§§16.5.4.8–9, 16.5.4.16–17). | Inspect `pack_field`, `pack_field_int`, `unpack_field` and `unpack_field_int`. Use the declared width. Skip dynamic sizes. Remaining stream capacity is a runtime question. |
-| [`KL-UVM-006`](guide/KL-UVM-006.md) | `start_item` or `finish_item` receives a literal null or a sequence (§§14.2.6.2–3). | Check the type before implicit conversion. Skip ordinary item handles, even if they might hold a sequence at runtime, and calls to `start`. |
+| [`KL-UVM-006`](guide/KL-UVM-006.md) | `start_item` or `finish_item` receives a literal null or a sequence (§§14.2.6.2–3). | Check the type before implicit conversion. Skip ordinary item handles, even if they might hold a sequence at runtime, and calls to `start`. Skip a branch that `is_item()` or a failed `$cast` to `uvm_sequence_base` limits to items, so `` `uvm_do(child_sequence) `` is silent. |
 | [`KL-UVM-007`](guide/KL-UVM-007.md) | A `default_sequence` wrapper registers a type outside the sequence hierarchy (§15.3.5). | Require a literal key in `uvm_config_db#(uvm_object_wrapper)::set` and a direct `get_type()` returning an object registry specialization. Check factory overrides separately. |
 | [`KL-UVM-008`](guide/KL-UVM-008.md) | A terminating TLM-2 target initiates `connect` (§§12.3.5.1.4, 12.3.5.3.4). | Match methods declared on blocking and nonblocking target sockets. Skip passthrough sockets, user overrides and targets passed as providers. |
 | [`KL-UVM-009`](guide/KL-UVM-009.md) | Direct construction of `uvm_reg_mem_built_in_seq`, a virtual class under §E.8.1. | Only when a library declares it concrete. Skip subclasses, `super.new`, macros and construction inside `uvm_pkg`. A front-end rejection takes precedence. |
@@ -439,7 +441,7 @@ All eight checks emit advice for `tb`. Select one with `--profile tb --check KL-
 | [`KL-SVA-006`](guide/KL-SVA-006.md) | An assumption rules out a value or combination required by a `cover property`. A banned conjunction must be required in full. |
 | [`KL-SVA-007`](guide/KL-SVA-007.md) | Two assumptions conflict. For `!at_start \|\| !rst_n` versus `rst_n`, `initialOnly` marks a conditional conflict if the initializer of `at_start` still holds at the first sample. |
 | [`KL-SVA-008`](guide/KL-SVA-008.md) | Add one tick to a leading `##` delay after `\|=>` to get offsets from the antecedent end. An unbounded delay has a null `offsetMax`. |
-| [`KL-SVA-009`](guide/KL-SVA-009.md) | Two terms with a delay range or one nonempty consecutive repetition range allow multiple antecedent ends. Selecting `first_match` changes the obligations. |
+| [`KL-SVA-009`](guide/KL-SVA-009.md) | Two terms with a delay range or one nonempty consecutive repetition range allow multiple antecedent ends. Includes `##[+]`, `##[*]` and `a[+]`. Selecting `first_match` changes the obligations. |
 | [`KL-SVA-010`](guide/KL-SVA-010.md) | After a fixed-length antecedent, `\|=> $past(b)` or `\|=> $past(b,1)` reads the antecedent end while checking one sample later. Comparisons containing `$past` are excluded. |
 | [`KL-SVA-011`](guide/KL-SVA-011.md) | A sequence `and` in the antecedent joins fixed-length branches with different endpoints. Inspect both ends and the consequent start relative to the common start. `intersect` also requires equal endpoints. |
 | [`KL-SVA-012`](guide/KL-SVA-012.md) | On the affected fork, a later `disable iff` can hide an earlier failure or cover hit. Compare `earlyOffset` and `lastOffset` against the trace. |
@@ -611,7 +613,7 @@ All checks are opt-in advice. For example, use `--profile tb --check KL-TB-027` 
 | [`KL-TB-027`](guide/KL-TB-027.md) | One process runs `join_none`, `join_any` and `disable fork` in that order, which also ends the earlier background process. Excludes a race wrapped in its own `fork…join` and code that ends the simulation next. | 9.3.2, 9.6.3 |
 | [`KL-TB-028`](guide/KL-TB-028.md) | A loop randomizes one object constructed before it and repeatedly sends the same handle to a mailbox or queue. Excludes loops with a construction, assignment, timing control or task call. | 8.12, 15.4.3 |
 | [`KL-RAND-005`](guide/KL-RAND-005.md) | A signed remainder such as `$random % 10` can be negative. Excludes `{$random}`, `$urandom` and unsigned divisors. | 11.4.3, 11.8.1, 20.14 |
-| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` uses the opposite level from the asynchronous reset of an `always_ff` in the same module. The assertion is disabled during normal operation. | 9.2.2.4, 16.12 |
+| [`KL-SVA-017`](guide/KL-SVA-017.md) | `disable iff` uses the opposite level from the asynchronous reset of an `always_ff` in the same module. The assertion is disabled during normal operation. Includes comparisons with a constant 0 or 1, such as `rst_n !== '0`. | 9.2.2.4, 16.12 |
 | [`KL-COV-011`](guide/KL-COV-011.md) | A constructed covergroup has no sampling event and no `sample()` call in any analyzed source. | 19.3, 19.8 |
 
 Use `KL-COV-011` when analyzing the complete testbench. It reports a false positive if the file that calls `sample()` is missing. `KL-SVA-017` does not determine the level of a synchronous reset, a reset only observed by an interface or a connection across the hierarchy. `KL-TB-026`–`028` and `KL-COV-011` skip the contents of `uvm_pkg`.
@@ -729,6 +731,22 @@ The four rules named after a tool cover only the measured forms and releases. Th
 | [`KL-UVM-030`](guide/KL-UVM-030.md) | A class overrides `uvm_run_test_callback::pre_abort`. Accellera 2020.3.2 calls it before the `pre_abort` methods of the components. | F.7.3.2 |
 
 Only `KL-UVM-025` reads the library being analyzed. It is silent when that library declares the method virtual. The other five KL-UVM checks report the same code with any library, because the behavior they describe is not visible in declarations. Their findings describe the library, not a defect in the user code. If the library in use follows the clause, or the code does not depend on the difference, record a waiver. The KL-UVM checks skip code inside `uvm_pkg`.
+
+<a name="constant"></a>
+
+## Comparisons decided by constants and X
+
+[Evaluation and reproduction](../EVALUATION.md#constant) · [Two RTL checks](../../examples/rtl-constant.toml) · [One TB check](../../examples/tb-constant.toml)
+
+These three forms come from examples in public code. The code is legal, but the rules for widths and X give a result that never changes or a number that differs from the one written. All are opt-in advice. Select one with `--profile rtl --check KL-RTL-070`. Clause numbers refer to [IEEE 1800-2023](https://standards.ieee.org/ieee/1800/7743/).
+
+| Guide (Japanese) | What to review | Clauses |
+|---|---|---|
+| [`KL-RTL-070`](guide/KL-RTL-070.md) | `~` inverts a value after zeros extend it, as in `~cnt == 0`, and the upper bits alone decide the comparison. Follows values through `&`, `\|`, `^` and casts. Excludes comparisons that depend on the other operand. | 11.4.8, 11.6.1. [Example](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/ptp_td_leaf.v#L914) |
+| [`KL-RTL-071`](guide/KL-RTL-071.md) | Constant arithmetic such as `125_000_000 * 30` exceeds 32 bits and differs from the exact value. Excludes expressions calculated at a greater width, and masks such as `1 << 31` and `2**32 - 1` whose low 32 bits are correct. | 5.7.1, 11.6.1. [Example](https://github.com/alexforencich/verilog-ethernet/blob/77320a9471d19c7dd383914bc049e02d9f4f1ffb/rtl/arp.v#L50) |
+| [`KL-TB-055`](guide/KL-TB-055.md) | An `inside` set or a `case … inside` item has a constant with X digits, or `'z`. A member with only X and Z matches any value. Excludes masks written with `?`. | 11.4.13, 12.5.4. [Example of a fix](https://github.com/lowRISC/opentitan/commit/db7b58618a904a9223fce5dd40d64997b26fba4f) |
+
+`KL-RTL-070` and `KL-RTL-071` use the parameter values of each instance. `~cnt == 0` is silent in a configuration where `cnt` has 32 bits or more. `KL-RTL-071` leaves shifts reported by `slang/shift-count-overflow` to slang.
 
 <a name="experiments"></a>
 
