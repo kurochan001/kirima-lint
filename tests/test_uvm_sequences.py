@@ -112,6 +112,28 @@ class UvmSequencesTest(CliTestCase):
                 path = self.write(LIBRARY + 'nested_seq list[2];' + code + END)
                 self.assertEqual(self.check(0, *OPTIONS, path)['findings'], [])
 
+    def test_branch_with_combined_conditions(self):
+        for code in ('if (child != null && child.is_item()) start_item(child);',
+                     'if (child.is_item() && item != null && key != "") start_item(child);',
+                     'if (child == null || !child.is_item()) base = child; else start_item(child);',
+                     'if (!(child == null || !child.is_item())) start_item(child);',
+                     'if (child != null &&& child.is_item()) start_item(child);',
+                     'if (child.is_item() && other.is_item()) begin start_item(child); '
+                     'finish_item(other); end'):
+            with self.subTest(code=code):
+                path = self.write(LIBRARY + 'nested_seq other;' + code + END)
+                self.assertEqual(self.check(0, *OPTIONS, path)['findings'], [])
+
+    def test_combined_conditions_that_prove_nothing(self):
+        for code in ('if (child == null || child.is_item()) start_item(child);',
+                     'if (child != null && !child.is_item()) base = null; else start_item(child);',
+                     'if (child != null && other.is_item()) start_item(child);',
+                     'if (!(child != null && child.is_item())) start_item(child);',
+                     'if (child != null &&& !child.is_item()) base = null; else start_item(child);',
+                     'if (child != null && child.is_item()) base = null; start_item(child);'):
+            with self.subTest(code=code):
+                self.inspect('nested_seq other;' + code, ITEM, 'child')
+
     def test_branch_that_proves_nothing(self):
         for code, marked in (
                 ('if (!child.is_item()) start_item(child);', 'child'),

@@ -66,6 +66,35 @@ endmodule
                 self.inspect(f'{LOW} {check.format(condition)}')
         self.inspect(f"{LOW} {check.format('off || rst == 1')}", 'rst == 1')
 
+    def test_signed_reset(self):
+        # IEEE 1800-2023 11.8.2. A signed comparison extends the bit to 0 or -1, an unsigned
+        # one to 0 or 1. The last column has the warnings that slang gives by itself.
+        never = 'slang/tautological-range-compare'
+        for condition, level, others in (
+                ("srst == 1'sb1", '1', []), ('srst != 0', '1', []), ('srst == -1', '1', []),
+                ("srst == 32'd1", '1', []), ("srst === 1'b1", '1', ['slang/sign-compare']),
+                ('~srst == 0', '1', []), ('!srst == 0', '1', []),
+                ('srst == 0', '0', []), ("srst != 1'sb1", '0', []), ('-1 != srst', '0', []),
+                ('~srst != 0', '0', []),
+                # These have the same result for both levels.
+                ('srst == 1', None, [never]), ('srst != 1', None, [never]),
+                ("~srst == 32'd0", None, ['slang/sign-conversion']),
+                ("srst == 32'hffff_ffff", None, ['slang/sign-compare', never])):
+            for reset, released in ((LOW, '1'), (HIGH, '0')):
+                with self.subTest(condition=condition, released=released):
+                    path = self.write(f"""module demo(input logic clk, req, ack,
+            input logic signed srst, output logic q);
+  {reset.replace('rst', 'srst')}
+  assert property (@(posedge clk) disable iff ({condition}) req |=> ack);
+endmodule
+""")
+                    result = self.check(bool(others), '--profile', 'tb', '--check', RULE, path)
+                    self.assertCountEqual(ids(result), others + [RULE] * (level == released))
+                    for f in result['findings']:
+                        if f['ruleId'] == RULE:
+                            self.assertEqual(f['evidence'], dict(
+                                reset='srst', activeLow=released == '1', disabledWhen=level))
+
     def test_comparison_without_a_level(self):
         check = 'assert property (@(posedge clk) disable iff ({}) req |=> ack);'
         # At 32 bits ~rst is never 0 or 1. A comparison with X or another signal has no level.

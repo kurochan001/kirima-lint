@@ -31,6 +31,31 @@ struct UpperBits {
     const UnaryExpression *inverted = nullptr; // the operator that made the ones
 };
 
+std::optional<UpperBits> constantBits(const Expression &expr, const Scope &scope) {
+    auto value = integerValue(expr, scope);
+    if (!value || value->hasUnknown())
+        return {};
+    const auto ones = value->countLeadingOnes(), zeros = value->countLeadingZeros();
+    return UpperBits{value->getBitWidth() - std::max(ones, zeros), ones > zeros, nullptr};
+}
+
+// Collect every value that ?: can select, also from a chain of them.
+void addSelectable(const Expression &expr, const Scope &scope,
+                   std::vector<const Expression *> &values) {
+    auto choice = expr.as_if<ConditionalExpression>();
+    if (!choice) {
+        values.push_back(&expr);
+        return;
+    }
+    const auto selected = choice->conditions.size() == 1 && !choice->conditions[0].pattern
+                              ? constantCondition(*choice->conditions[0].expr, scope)
+                              : std::nullopt;
+    if (selected.value_or(true))
+        addSelectable(choice->left(), scope, values);
+    if (!selected.value_or(false))
+        addSelectable(choice->right(), scope, values);
+}
+
 std::optional<UpperBits> upperBits(const Expression &expr, const Scope &scope,
                                    bool constants = true) {
     if (!expr.type->isIntegral())
@@ -51,20 +76,15 @@ std::optional<UpperBits> upperBits(const Expression &expr, const Scope &scope,
             return UpperBits{inner && !inner->one ? inner->from : from, false, nullptr};
         }
     }
-    if (auto unary = expr.as_if<UnaryExpression>()) {
-        if (unary->op != UnaryOperator::BitwiseNot)
-            return {};
+    if (auto unary = expr.as_if<UnaryExpression>(); unary && unary->op == UnaryOperator::BitwiseNot)
         // The value of a full-width constant is not a result of the extension.
-        auto bits = upperBits(unary->operand(), scope, false);
-        if (!bits)
-            return {};
-        return UpperBits{bits->from, !bits->one, bits->one ? nullptr : unary};
-    }
-    if (auto binary = expr.as_if<BinaryExpression>()) {
+        if (auto bits = upperBits(unary->operand(), scope, false))
+            return UpperBits{bits->from, !bits->one, bits->one ? nullptr : unary};
+    auto binary = expr.as_if<BinaryExpression>();
+    if (binary &&
+        (binary->op == BinaryOperator::BinaryAnd || binary->op == BinaryOperator::BinaryOr ||
+         binary->op == BinaryOperator::BinaryXor)) {
         const bool either = binary->op == BinaryOperator::BinaryOr;
-        if (!either && binary->op != BinaryOperator::BinaryAnd &&
-            binary->op != BinaryOperator::BinaryXor)
-            return {};
         auto a = upperBits(binary->left(), scope, constants);
         auto b = upperBits(binary->right(), scope, constants);
         if (binary->op != BinaryOperator::BinaryXor) {
@@ -80,11 +100,30 @@ std::optional<UpperBits> upperBits(const Expression &expr, const Scope &scope,
         return UpperBits{std::max(a->from, b->from), one,
                          one ? (a->inverted ? a->inverted : b->inverted) : nullptr};
     }
-    auto value = constants ? integerValue(expr, scope) : std::nullopt;
-    if (!value || value->hasUnknown())
-        return {};
-    const auto ones = value->countLeadingOnes(), zeros = value->countLeadingZeros();
-    return UpperBits{width - std::max(ones, zeros), ones > zeros, nullptr};
+    if (expr.kind == ExpressionKind::ConditionalOp) {
+        // An unknown condition merges the values, which keeps the bits they share (11.4.11).
+        std::vector<const Expression *> values;
+        addSelectable(expr, scope, values);
+        std::optional<UpperBits> result;
+        bool extended = false;
+        for (auto value : values) {
+            auto bits = upperBits(*value, scope, constants);
+            extended |= bits.has_value();
+            // One of the values can be a full-width constant, as in en ? cnt : 0.
+            if (!bits)
+                bits = constantBits(*value, scope);
+            if (!bits || (result && result->one != bits->one))
+                return {};
+            if (result) {
+                bits->from = std::max(bits->from, result->from);
+                if (result->inverted)
+                    bits->inverted = result->inverted;
+            }
+            result = bits;
+        }
+        return extended ? result : std::nullopt;
+    }
+    return constants ? constantBits(expr, scope) : std::nullopt;
 }
 
 std::optional<bool> decided(BinaryOperator op, bool leftIsGreater) {

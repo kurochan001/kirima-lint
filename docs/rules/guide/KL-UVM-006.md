@@ -66,7 +66,7 @@ build/kirima-lint --profile tb --check KL-UVM-006 --lang ja demo.sv
 
 第 1 引数の `null` リテラルと、暗黙変換前の型が `uvm_sequence_base` またはその派生型の値を調べます。通常のアイテムハンドルの実行時の中身や `start(null)` は対象外です。
 
-`` `uvm_do ``、`` `uvm_send ``、`` `uvm_rand_send `` はシーケンスも受け取れます。ライブラリは、`is_item()` が真のとき、または `uvm_sequence_base` への `$cast` に失敗したときだけ `start_item` を呼びます。同じオブジェクトをこの条件で調べた分岐は、利用者が書いたものも含めて除きます。
+`` `uvm_do ``、`` `uvm_send ``、`` `uvm_rand_send `` はシーケンスも受け取れます。ライブラリは、`is_item()` が真のとき、または `uvm_sequence_base` への `$cast` に失敗したときだけ `start_item` を呼びます。同じオブジェクトをこの条件で調べた分岐は、利用者が書いたものも含めて除きます。`if (child != null && child.is_item())` のように `&&`、`||`、`&&&` で組み合わせた条件でも、その分岐でアイテムと決まれば除きます。
 
 `--format json` を付けると、次の値を確認できます。
 

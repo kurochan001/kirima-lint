@@ -122,13 +122,25 @@ std::optional<Advice> checkDefault(const CallExpression &call, const SubroutineS
 
 // The library's `uvm_do and `uvm_send accept an item or a sequence. They call
 // start_item only after is_item() or a failed cast to uvm_sequence_base.
-const Expression *provenItem(const Expression &condition, bool branch) {
+void addProvenItems(const Expression &condition, bool branch,
+                    std::vector<const Expression *> &items) {
     auto &expr = condition.unwrapImplicitConversions();
-    if (auto unary = expr.as_if<UnaryExpression>(); unary && unary->op == UnaryOperator::LogicalNot)
-        return provenItem(unary->operand(), !branch);
+    if (auto unary = expr.as_if<UnaryExpression>();
+        unary && unary->op == UnaryOperator::LogicalNot) {
+        addProvenItems(unary->operand(), !branch, items);
+        return;
+    }
+    if (auto binary = expr.as_if<BinaryExpression>()) {
+        // Both operands of a true && are true, and both operands of a false || are false.
+        if (binary->op == (branch ? BinaryOperator::LogicalAnd : BinaryOperator::LogicalOr)) {
+            addProvenItems(binary->left(), branch, items);
+            addProvenItems(binary->right(), branch, items);
+        }
+        return;
+    }
     auto call = expr.as_if<CallExpression>();
     if (!call)
-        return nullptr;
+        return;
     auto library = [](const Scope *pkg) {
         auto symbol = pkg ? &pkg->asSymbol() : nullptr;
         return symbol && symbol->kind == SymbolKind::Package && symbol->name == "uvm_pkg";
@@ -137,17 +149,17 @@ const Expression *provenItem(const Expression &condition, bool branch) {
         auto method = std::get<const SubroutineSymbol *>(call->subroutine);
         auto owner = method->getParentScope();
         auto cls = owner ? owner->asSymbol().as_if<ClassType>() : nullptr;
-        return branch && method->name == "is_item" && cls && library(cls->getParentScope())
-                   ? call->thisClass()
-                   : nullptr;
+        if (branch && method->name == "is_item" && cls && library(cls->getParentScope()) &&
+            call->thisClass())
+            items.push_back(call->thisClass());
+        return;
     }
     if (branch || call->getSubroutineName() != "$cast" || call->arguments().size() != 2)
-        return nullptr;
+        return;
     // A failed cast to a derived type does not exclude other sequences.
     auto target = call->arguments()[0]->type->getCanonicalType().as_if<ClassType>();
-    if (!target || target->name != "uvm_sequence_base" || !library(target->getParentScope()))
-        return nullptr;
-    return &call->arguments()[1]->unwrapImplicitConversions();
+    if (target && target->name == "uvm_sequence_base" && library(target->getParentScope()))
+        items.push_back(&call->arguments()[1]->unwrapImplicitConversions());
 }
 
 std::optional<Advice> inspectUvmSequences(const CallExpression &call,

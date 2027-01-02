@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "runtime_checks.h"
+#include <array>
 #include <slang/ast/Compilation.h>
 #include <slang/ast/EvalContext.h>
 #include <slang/ast/expressions/AssertionExpr.h>
+#include <slang/ast/expressions/ConversionExpression.h>
 #include <slang/ast/expressions/MiscExpressions.h>
 #include <slang/ast/expressions/OperatorExpressions.h>
 #include <slang/ast/statements/MiscStatements.h>
@@ -39,6 +41,12 @@ struct Level {
     bool high;
 };
 
+// What an expression is worth while a one-bit signal is 0 and while it is 1.
+struct Values {
+    const Symbol *signal;
+    std::array<SVInt, 2> at;
+};
+
 // Any true term of a top-level OR disables the property on its own.
 void visitTerms(const Expression &condition, function_ref<void(const Expression &)> inspect) {
     auto either = condition.unwrapImplicitConversions().as_if<BinaryExpression>();
@@ -49,30 +57,35 @@ void visitTerms(const Expression &condition, function_ref<void(const Expression 
         inspect(condition);
 }
 
-// The level that a comparison with 0 or 1 selects, as in rst_n !== '0.
-std::optional<bool> comparedWith(const Expression &operand, EvalContext &eval) {
-    auto value = operand.eval(eval);
-    if (!value.isInteger() || value.integer().hasUnknown())
+// Follow a one-bit signal through negation and a comparison with a constant.
+std::optional<Values> valuesOf(const Expression &expr, EvalContext &eval) {
+    if (!expr.type->isIntegral())
         return {};
-    auto number = value.integer().as<uint64_t>();
-    if (!number || *number > 1)
-        return {};
-    return *number == 1;
-}
-
-// A one-bit signal, its negation, or a comparison of either with a constant
-// states the level that disables the property.
-std::optional<Level> disabledAt(const Expression &condition, EvalContext &eval) {
-    auto &expr = condition.unwrapImplicitConversions();
-    if (auto unary = expr.as_if<UnaryExpression>()) {
-        // At a greater width ~ also inverts the extension, so the result is never 0.
-        if (unary->op != UnaryOperator::LogicalNot &&
-            (unary->op != UnaryOperator::BitwiseNot || expr.type->getBitWidth() != 1))
+    const auto width = expr.type->getBitWidth();
+    const bool isSigned = expr.type->isSigned();
+    if (auto conv = expr.as_if<ConversionExpression>()) {
+        auto values = conv->isImplicit() ? valuesOf(conv->operand(), eval) : std::nullopt;
+        if (!values)
             return {};
-        auto level = disabledAt(unary->operand(), eval);
-        if (level)
-            level->high = !level->high;
-        return level;
+        for (auto &value : values->at) {
+            // IEEE 1800-2023 11.8.2. The context extends with the sign of its result.
+            if (conv->conversionKind == ConversionKind::Propagated)
+                value.setSigned(isSigned);
+            value = value.resize(width);
+            value.setSigned(isSigned);
+        }
+        return values;
+    }
+    if (auto unary = expr.as_if<UnaryExpression>()) {
+        const bool logical = unary->op == UnaryOperator::LogicalNot;
+        auto values = logical || unary->op == UnaryOperator::BitwiseNot
+                          ? valuesOf(unary->operand(), eval)
+                          : std::nullopt;
+        if (!values)
+            return {};
+        for (auto &value : values->at)
+            value = logical ? SVInt(!value) : ~value;
+        return values;
     }
     if (auto compare = expr.as_if<BinaryExpression>()) {
         const bool equal =
@@ -82,23 +95,31 @@ std::optional<Level> disabledAt(const Expression &condition, EvalContext &eval) 
             return {};
         for (auto [signal, constant] : {std::pair{&compare->left(), &compare->right()},
                                         std::pair{&compare->right(), &compare->left()}}) {
-            auto level = disabledAt(*signal, eval);
-            // A signed bit would become -1 when it is extended.
-            if (!level || (signal->type->getBitWidth() != 1 &&
-                           signal->unwrapImplicitConversions().type->isSigned()))
+            auto values = valuesOf(*signal, eval);
+            if (!values)
                 continue;
-            if (auto one = comparedWith(*constant, eval)) {
-                if (*one != equal)
-                    level->high = !level->high;
-                return level;
-            }
+            auto other = constant->eval(eval);
+            if (!other.isInteger() || other.integer().hasUnknown())
+                continue;
+            for (auto &value : values->at)
+                value = SVInt(logic_t(exactlyEqual(value, other.integer()) == equal));
+            return values;
         }
         return {};
     }
-    if (expr.kind != ExpressionKind::NamedValue || !expr.type->isIntegral() ||
-        expr.type->getBitWidth() != 1)
+    if (expr.kind != ExpressionKind::NamedValue || width != 1)
         return {};
-    return Level{expr.getSymbolReference(), true};
+    return Values{expr.getSymbolReference(), {SVInt(1, 0, isSigned), SVInt(1, 1, isSigned)}};
+}
+
+// The level that disables the property. A condition that holds at both levels,
+// or at neither, does not depend on the signal.
+std::optional<Level> disabledAt(const Expression &condition, EvalContext &eval) {
+    auto values = valuesOf(condition, eval);
+    if (!values)
+        return {};
+    const bool low(values->at[0].reductionOr()), high(values->at[1].reductionOr());
+    return low == high ? std::nullopt : std::optional(Level{values->signal, high});
 }
 } // namespace
 

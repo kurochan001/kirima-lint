@@ -15,7 +15,7 @@ On 2027-01-02 we used the eighteen new checks on top of [`3e0ab19`](https://gith
 
 All 824 static analyses completed. Rule IDs, locations, severities and exit codes matched the guide. Neither run selected individual slang-tidy checks. The severity counts describe these examples. Merging with an existing warning can affect severity for other inputs. These checks establish reproducibility of the examples and leave real-project precision unmeasured.
 
-Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 716 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
+Both runs on macOS (arm64) used `KL_FULL_MATRIX=1` and the SARIF 2.1.0 schema. The regular build ran 722 tests. The build without slang-tidy instrumented both the CLI and slang with ASan and UBSan. Only `test_ff_temporary` requires slang-tidy and is skipped in this configuration.
 
 ### Evaluations of the 156 additional rules
 
@@ -1003,6 +1003,16 @@ The 10 findings of `KL-UVM-006` were in five tests that pass a child sequence to
 **CTest.** We ran the regular build with slang-tidy, and a build without slang-tidy that instruments both the CLI and slang with ASan and UBSan, with `KL_FULL_MATRIX=1`. All 104 suites passed in both. This run does not include validation against the official SARIF 2.1.0 schema, macOS or x86-64.
 
 **Review before the merge.** Small examples exposed two problems, now corrected. `KL-RTL-070` reported the opposite result for a signed comparison such as `int'(~cnt) > 0`. `KL-RTL-071` also reported constants that a condition such as `W < 32 && …` keeps from being evaluated. The measurements above predate these corrections.
+
+**Corrections after the merge.** The review had left some missed cases and false positives, now corrected.
+
+| Rule | Correction |
+|---|---|
+| `KL-RTL-070` | Missed a value that passes through `?:`, as in `~(en ? cnt : b) == 0`, and a comparison with a calculated constant, as in `~cnt == N - 1` |
+| `KL-UVM-006` | Reported a branch with combined conditions, as in `if (child != null && child.is_item())` |
+| `KL-SVA-017` | Missed comparisons of a signed one-bit reset, such as `srst_n == 1'sb1` and `srst_n != 0` |
+
+We compared the checks with random expressions that constant functions in slang evaluated for every input. `KL-RTL-070` reported 2,699 of 21,200 expressions, all with the right result. For `KL-SVA-017`, the finding and the reset level agreed in all 47,200 conditions. `KL-UVM-006` still reports nothing in 51 files of kirimasim-uvm-tests that completed with the real UVM library. The findings of all other checks were the same in 2,118 runs.
 
 **Not yet confirmed.** We have not measured how many mistakes `KL-TB-055` finds in the assertions of real projects. `KL-RTL-071` also reports a constant that is only compared with 32-bit unsigned signals, where the result can still be right.
 

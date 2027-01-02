@@ -68,6 +68,44 @@ endmodule''', NOT, count)
                 source, (item,) = self.compare(expr, 1)
                 self.assertEqual(span(source, item['location']), site)
 
+    def test_calculated_constant(self):
+        for expr in ('~cnt == N - 1', '~cnt == 2 * N', '~cnt == -(-3)', "~cnt == ~32'hffff_ff00",
+                     '(N > 4 ? N - 5 : cnt) == ~cnt'):
+            with self.subTest(expr=expr):
+                source, (item,) = self.compare(expr, 1)
+                self.assertEqual(span(source, item['location']), '~cnt')
+                self.assertEqual(item['evidence']['operandWidth'], 8)
+        for expr in ('~cnt == N - 6', '~cnt == -N', '~cnt == ~N', '~(N - 1) == 0', '~(N - 1) == cnt'):
+            with self.subTest(expr=expr):
+                self.compare(expr)
+
+    def test_through_a_conditional_operator(self):
+        for expr, site, width, result in (
+                ('~(flag ? cnt : b) == 0', '~(flag ? cnt : b)', 8, False),
+                ('(flag ? ~cnt : ~b) != 0', '~cnt', 8, True),
+                ('~(flag ? cnt : w[3:0]) == 0', '~(flag ? cnt : w[3:0])', 8, False),
+                ('~(flag ? cnt : s[7] ? b : w[9:0]) == 0',
+                 '~(flag ? cnt : s[7] ? b : w[9:0])', 10, False),
+                # A full-width constant has zeros in the upper bits too.
+                ('~(flag ? cnt : 0) == 0', '~(flag ? cnt : 0)', 8, False),
+                ("(flag ? 32'hffff_ffff : ~cnt) == 0", '~cnt', 8, False),
+                ("32'(flag ? cnt : b) == ~w[3:0]", '~w[3:0]', 4, False),
+                # Only the value that the constant selects matters.
+                ('~(N > 4 ? cnt : N) == 0', '~(N > 4 ? cnt : N)', 8, False)):
+            with self.subTest(expr=expr):
+                source, (item,) = self.compare(expr, 1)
+                self.assertEqual(span(source, item['location']), site)
+                self.assertEqual(item['evidence']['operandWidth'], width)
+                self.assertEqual(item['evidence']['result'], result)
+
+    def test_conditional_operator_with_an_open_result(self):
+        for expr in ('(flag ? ~cnt : b) == 0', '(flag ? ~cnt : 0) == 0', '~(flag ? cnt : -1) == 0',
+                     '~(flag ? 1 : 0) == 0', '~(flag ? s : s) == 0', "~(flag ? cnt : b) == 8'd0",
+                     "8'(~(flag ? cnt : b)) == 0", '~(N > 5 ? cnt : N) == 0',
+                     "(flag ? ~cnt : ~b) == -1", "~(flag ? cnt : 32'hx) == 0"):
+            with self.subTest(expr=expr):
+                self.compare(expr)
+
     def test_width_comes_from_the_other_operand(self):
         _, (item,) = self.compare("~cnt == 16'd0", 1)
         self.assertEqual(item['evidence']['comparisonWidth'], 16)
